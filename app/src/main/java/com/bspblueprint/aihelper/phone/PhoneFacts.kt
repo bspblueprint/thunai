@@ -1,5 +1,6 @@
 package com.bspblueprint.aihelper.phone
 
+import com.bspblueprint.aihelper.daily.Skills
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -106,7 +107,7 @@ object PhoneFacts {
         // asked for in a way the app didn't understand: a model would say that it did it
         val more = about(question).map { say(now, it) } + if (ClockTalk.wants(question)) listOf("No alarm, timer or task was set for this request. Don't say that you set one.") else emptyList()
         val all = listOfNotNull(if (needsTime.containsMatchIn(question)) "it is ${time(now)} on ${date(now)}, ${zone(now)}." else null) + more
-        return if (all.isEmpty()) "" else "\n\n(From my phone, right now: ${all.joinToString(" ")})"
+        return (if (all.isEmpty()) "" else "\n\n(From my phone, right now: ${all.joinToString(" ")})") + Skills.note(question)
     }
 
     private fun gb(bytes: Long) = String.format(Locale.ENGLISH, "%.1f GB", bytes / 1e9)

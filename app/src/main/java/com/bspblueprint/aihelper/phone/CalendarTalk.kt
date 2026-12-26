@@ -39,7 +39,7 @@ object CalendarTalk {
     private val tamilLonger = words("வாரம் வாரத்தில் வாரத்துல வாரத்துக்கு மாதம் மாதத்தில் மாசம் வருடம் நேற்று நேத்து அடுத்த கடந்த இந்த வரும்")
 
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
-    private val any = r("\\b(?:calend[ae]rs?|schedules?|agenda|scheduled|events?|meetings?|appointments?|plans?|tasks?|reminders?|program(?:me)?s?|brief(?:ing)?|my day|busy|free|have)\\b|\\bon\\b.*\\?|\\b(?:day|tomorrow) (?:look|like)|enna|" + (tamilNouns + tamilLoose + tamilFree.filter { it[0] > 'z' } + "நாள்" + "என்ன").joinToString("|"))
+    private val any = r("\\b(?:calend[ae]rs?|schedules?|agenda|scheduled|events?|meetings?|appointments?|plans?|tasks?|reminders?|program(?:me)?s?|brief(?:ing)?|my day|busy|free|have)\\b|\\bon\\b.*\\?|\\b(?:day|tomorrow) (?:look|like)|enna|" + (tamilNouns + tamilLoose + tamilFree.filter { it[0] > 'z' } + "நாள்" + "என்ன" + "ஏதாவது" + "ஏதும்").joinToString("|"))
     /** Cheap, for every question. [after] an answer from the calendar, "and tomorrow?" is enough. */
     fun mayBe(q: String, after: Boolean = false) = q.length <= 110 && '\n' !in q && (after && q.length <= 40 || any.containsMatchIn(q))
 
@@ -94,6 +94,6 @@ object CalendarTalk {
         }
     }
 
-    fun oneDay(tamil: Boolean) = if (tamil) "ஒரு நேரத்தில் ஒரு நாளை மட்டுமே என்னால் படிக்க முடியும், இன்றிலிருந்து. உதாரணமாக: “நாளைக்கு என் காலண்டரில் என்ன இருக்கு?”"
-        else "I can read out one day of your calendar at a time, from today on. Ask, for example: \u201cWhat's on my calendar on Friday?\u201d"
+    fun oneDay(tamil: Boolean) = if (tamil) "உங்கள் காலண்டரில் ஒரு நாள், ஒரு வாரம், அல்லது அடுத்த நிகழ்வு மட்டுமே என்னால் படிக்க முடியும், இன்றிலிருந்து. உதாரணமாக: “நாளைக்கு என் காலண்டரில் என்ன இருக்கு?”"
+        else "I can read out a day or a week of your calendar, from today on, what is next, and whether you are free. Ask, for example: \u201cWhat's on my calendar on Friday?\u201d or \u201cAm I free at 5?\u201d"
 }

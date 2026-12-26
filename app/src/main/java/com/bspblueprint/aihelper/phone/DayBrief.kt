@@ -90,7 +90,7 @@ object DayBrief {
         }
         left.take(MOST).forEach { e ->
             val what = e.title.ifEmpty { if (ta) "பெயர் இல்லாத நிகழ்வு" else "an event without a name" }
-            val at = when (e.place) { "" -> ""; LINK -> if (ta) ", இணைப்பு காலண்டரில் உள்ளது" else ", with a link in the calendar"; else -> if (ta) ", இடம் ${e.place}" else ", at ${e.place}" }
+            val at = at(e, ta)
             val whenIs = when {
                 whole(e, from, to) -> if (ta) "நாள் முழுவதும்" else "All day"
                 e.begin < from || today && e.begin <= now.time && e.end > now.time -> if (e.end >= to) (if (ta) "இப்போதிலிருந்து" else "Now")
@@ -106,10 +106,17 @@ object DayBrief {
             lines += if (ta) "இன்னும் ${more.size} உள்ளன$at." else "And ${more.size} more$at."
         }
         if (over.isNotEmpty()) lines += if (ta) (if (over.size == 1) "1 நிகழ்வு முடிந்துவிட்டது." else "${over.size} நிகழ்வுகள் முடிந்துவிட்டன.") else if (over.size == 1) "1 event is over." else "${over.size} events are over."
-        if (!read.google) lines += if (ta) "இந்த போனில் Google காலண்டர் தெரியவில்லை, அதனால் சில நிகழ்வுகள் விடுபட்டிருக்கலாம்." else "Android shows me no Google calendar on this phone, so something may be missing."
-        else if (!read.syncs) lines += if (ta) "இந்த போனில் auto-sync ஆஃப் ஆக இருக்கிறது, அதனால் புதிய மாற்றங்கள் விடுபட்டிருக்கலாம்." else "Auto-sync is off on this phone, so newer changes may be missing."
+        missing(read, ta)?.let { lines += it }
         return lines.joinToString("\n")
     }
+
+    /** What may be missing in the phone's calendar. */
+    internal fun missing(read: DayRead.Events, ta: Boolean): String? =
+        if (!read.google) { if (ta) "இந்த போனில் Google காலண்டர் தெரியவில்லை, அதனால் சில நிகழ்வுகள் விடுபட்டிருக்கலாம்." else "Android shows me no Google calendar on this phone, so something may be missing." }
+        else if (!read.syncs) { if (ta) "இந்த போனில் auto-sync ஆஃப் ஆக இருக்கிறது, அதனால் புதிய மாற்றங்கள் விடுபட்டிருக்கலாம்." else "Auto-sync is off on this phone, so newer changes may be missing." } else null
+
+    /** ", at City Hospital" */
+    internal fun at(e: DayEvent, ta: Boolean) = when (e.place) { "" -> ""; LINK -> if (ta) ", இணைப்பு காலண்டரில் உள்ளது" else ", with a link in the calendar"; else -> if (ta) ", இடம் ${e.place}" else ", at ${e.place}" }
 
     /** "today, Sunday 27 December" */
     private fun name(day: LocalDate, now: PhoneNow, ta: Boolean): String {

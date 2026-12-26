@@ -13,6 +13,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bspblueprint.aihelper.commands.CommandList
+import com.bspblueprint.aihelper.daily.Daily
+import com.bspblueprint.aihelper.daily.DayTalk
+import com.bspblueprint.aihelper.daily.Skills
 import com.bspblueprint.aihelper.llm.ChatResult
 import com.bspblueprint.aihelper.llm.Cores
 import com.bspblueprint.aihelper.llm.Measured
@@ -772,11 +775,13 @@ class Hub(private val app: Application) {
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
         val town = whichTown; whichTown = false
+        if (everyday(q, aloud)) return true
         // a sum whose numbers are all in the question
         Sums.direct(q)?.let { reply(q, it, aloud); return true }
         if (openApp(q, aloud)) return true
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
         if (lookup != null && lookup.live) { live(q, lookup, aloud); return true }
+        Skills.answer(q)?.let { reply(q, it, aloud); return true }
         if (q.length > 100) return false
         if (PhoneFacts.asks(q)) { reply(q, PhoneFacts.answer(q, withContext(Dispatchers.IO) { phone.now() }), aloud); return true }
         if (askForNotes.containsMatchIn(q) && store.useNotes && docs.isEmpty() && noteWork == null) {
@@ -816,20 +821,53 @@ class Hub(private val app: Application) {
         else -> { val yes = CompletableDeferred<Boolean>(); askForCalendar?.invoke { yes.complete(it) }; if (yes.await()) withContext(Dispatchers.IO) { calendar.add(act) } else ClockTalk.Result.NotAllowed }
     }
 
+    // ---------- the small things of a day ----------
+
+    val daily = Daily(app)
+    /** Shows Android's question about the contacts, and tells the answer. Set by the screen while there is one. */
+    var askForContacts: (((Boolean) -> Unit) -> Unit)? = null
+    /** Why the contacts are needed, while that is shown before Android's own question. */
+    var contactsWhy by mutableStateOf<String?>(null); private set
+    private var contactsSaid: CompletableDeferred<Boolean>? = null
+    fun answerContactsWhy(yes: Boolean) { contactsWhy = null; contactsSaid?.complete(yes) }
+
+    private suspend fun mayReadContacts(why: String): Boolean {
+        contactsSaid?.complete(false)
+        val said = CompletableDeferred<Boolean>(); contactsSaid = said; contactsWhy = why
+        val go = try { said.await() } finally { contactsWhy = null; contactsSaid = null }
+        val ask = askForContacts
+        if (!go || ask == null) return false
+        val answered = CompletableDeferred<Boolean>(); ask { answered.complete(it) }
+        return answered.await()
+    }
+
+    /** Lists, the sums of a day, the torch, the volume and the dialer. */
+    private suspend fun everyday(q: String, aloud: Boolean): Boolean {
+        val last = messages.lastOrNull()
+        val said = daily.answer(q, Daily.Here(testing, onScreen, last?.text, last?.sent, asked(), { withContext(Dispatchers.IO) { phone.now() } }, ::mayReadContacts)) ?: return false
+        messages += Msg("user", q); messages += Msg("assistant", said.text, sent = said.sent)
+        keepChat()
+        if (aloud) sayReply(said.text, onPhone = said.sent != null)
+        // nobody wants to be listened to in a phone call
+        if (said.leaves && callOn) endCall()
+        return true
+    }
+
     // ---------- a day of the calendar ----------
 
     /** Reads out the day of the phone's calendar that [q] asks for. The model has no part in it, and doesn't get to see it afterwards. */
     private suspend fun tellDay(q: String, aloud: Boolean): Boolean {
         val after = messages.lastOrNull()?.sent == CalendarTalk.UNSEEN
-        if (!CalendarTalk.mayBe(q, after)) return false
+        if (!CalendarTalk.mayBe(q, after) && !DayTalk.mayBe(q)) return false
         val now = withContext(Dispatchers.IO) { phone.now() }
-        val day = when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
-            is CalendarTalk.Ask.NotOneDay -> { reply(q, CalendarTalk.oneDay(ask.tamil), aloud); return true }
+        val more = DayTalk.asks(q, now, after, messages.lastOrNull()?.text)
+        val day = if (more != null) null else when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
+            is CalendarTalk.Ask.NotOneDay -> { reply(q, Skills.answer(q) ?: CalendarTalk.oneDay(ask.tamil), aloud); return true }
             is CalendarTalk.Ask.OnDay -> ask
         }
         // the self-test has events of its own: its report is made to be shared
-        val read = if (testing) DayBrief.madeUp(now) else if (!mayReadCalendar()) (if (onScreen) DayRead.NotAllowed else DayRead.Behind) else withContext(Dispatchers.IO) { days.read(day.day, now.zone.toZoneId()) }
-        messages += Msg("user", q); messages += Msg("assistant", DayBrief.say(read, day.day, now, day.tamil), sent = CalendarTalk.UNSEEN)
+        val read = if (testing) DayBrief.madeUp(now) else if (!mayReadCalendar()) (if (onScreen) DayRead.NotAllowed else DayRead.Behind) else withContext(Dispatchers.IO) { days.read(more?.first ?: day!!.day, more?.last ?: day!!.day, now.zone.toZoneId()) }
+        messages += Msg("user", q); messages += Msg("assistant", if (more != null) DayTalk.say(read, more, now) else DayBrief.say(read, day!!.day, now, day.tamil), sent = CalendarTalk.UNSEEN)
         keepChat()
         if (aloud) sayReply(messages.last().text, onPhone = true)
         return true
@@ -868,8 +906,8 @@ class Hub(private val app: Application) {
         return false
     }
 
-    /** What the user wrote in this chat, up to now. */
-    private fun asked(history: List<Msg> = messages.toList()) = history.filter { it.role == "user" }.map { it.text }
+    /** What the user wrote in this chat, up to now, without what was about the calendar, lists and contacts: parts of it can go into a search. */
+    private fun asked(history: List<Msg> = messages.toList()) = history.filterIndexed { i, m -> m.role == "user" && history.getOrNull(i + 1)?.sent !in Daily.PRIVATE }.map { it.text }
 
     private val askForNotes = Regex("\\b(?:my|the) (?:notes?|datasheet|data sheet|pdf|manual|document)\\b", RegexOption.IGNORE_CASE)
 
@@ -1691,8 +1729,8 @@ class Hub(private val app: Application) {
 
     fun speak(text: String) {
         stopSpeaking()
-        val fromCalendar = messages.any { it.sent == CalendarTalk.UNSEEN && it.text == text }
-        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), onPhone = fromCalendar) }
+        val mine = messages.any { it.sent in Daily.PRIVATE && it.text == text }
+        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), onPhone = mine) }
     }
 
     private fun quiet() { phoneVoice.stop() }

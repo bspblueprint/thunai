@@ -34,6 +34,9 @@ class MainActivity : ComponentActivity() {
     private var afterCalendar: ((Boolean) -> Unit)? = null
     private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok -> afterCalendar?.invoke(ok.isNotEmpty() && ok.values.all { it }); afterCalendar = null }
 
+    private var afterContacts: ((Boolean) -> Unit)? = null
+    private val askContacts = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> afterContacts?.invoke(ok); afterContacts = null }
+
     private fun withMic(action: () -> Unit) {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) action()
         else { afterMic = action; askMic.launch(Manifest.permission.RECORD_AUDIO) }
@@ -43,6 +46,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         hub.askForCalendar = { then -> afterCalendar?.invoke(false); afterCalendar = then; askCalendar.launch(TaskCalendar.NEEDED) }
+        hub.askForContacts = { then -> afterContacts?.invoke(false); afterContacts = then; askContacts.launch(Manifest.permission.READ_CONTACTS) }
         setContent {
             AppScreen(
                 hub,
@@ -57,7 +61,11 @@ class MainActivity : ComponentActivity() {
     }
 
     // a question that is still open can't be answered any more
-    override fun onDestroy() { hub.askForCalendar = null; afterCalendar?.invoke(false); afterCalendar = null; super.onDestroy() }
+    override fun onDestroy() {
+        hub.askForCalendar = null; afterCalendar?.invoke(false); afterCalendar = null
+        hub.askForContacts = null; afterContacts?.invoke(false); afterContacts = null; hub.answerContactsWhy(false)
+        super.onDestroy()
+    }
     override fun onStart() { super.onStart(); hub.shown(true) }
     override fun onStop() { hub.shown(false); super.onStop() }
     override fun onResume() { super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading() }

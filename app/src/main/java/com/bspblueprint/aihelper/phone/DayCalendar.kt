@@ -17,11 +17,14 @@ import java.time.ZoneId
 class DayCalendar(private val context: Context) {
     fun allowed() = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
-    fun read(day: LocalDate, zone: ZoneId): DayRead {
+    fun read(day: LocalDate, zone: ZoneId) = read(day, day, zone)
+
+    /** The same for the days from [day] to [last]. */
+    fun read(day: LocalDate, last: LocalDate, zone: ZoneId): DayRead {
         if (!allowed()) return DayRead.NotAllowed
         return try {
             // Android works out the days of what repeats. A whole day is counted in UTC, so a day more on each side is asked for; DayBrief picks the right ones
-            val from = day.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(); val to = day.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
+            val from = day.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli(); val to = last.plusDays(2).atStartOfDay(zone).toInstant().toEpochMilli()
             val uri = Instances.CONTENT_URI.buildUpon().also { ContentUris.appendId(it, from); ContentUris.appendId(it, to) }.build()
             val all = mutableListOf<DayEvent>()
             // a calendar that is switched off in the calendar app isn't wanted here either
