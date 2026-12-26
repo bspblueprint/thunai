@@ -232,7 +232,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             itemsIndexed(hub.messages, key = { i, _ -> "${hub.chatId}-$i" }) { i, m ->
                 Box(Modifier.animateItem()) {
                     if (m.role == "user") UserMessage(m, hub::photoFile)
-                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text) }) else null,
+                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text, m.maths) }) else null,
                         onAskBig = if (i == hub.messages.lastIndex && m.model == Models.LFM.short) (hub.big.short to { hub.askBig() }) else null)
                 }
             }
@@ -293,6 +293,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
             Text("  " + (m.model.ifEmpty { "Thunai" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (m.text.isEmpty() && writing) TypingDots()
+        else if (m.maths) MathView(m.text)
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }
@@ -573,26 +574,35 @@ private fun Empty(title: String, about: String) {
 
 @Composable
 private fun NotesPage(hub: Hub, onPickNotes: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card {
-            Text("Add your own notes, documents, manuals or code: text files and PDFs. When you ask a question, the app finds the best matching parts and gives them to the model.", style = MaterialTheme.typography.bodyMedium)
-            Note("Scanned PDFs hold pictures of text, which the app can't read yet. Schematics can't be read either.")
-            Button(onClick = onPickNotes, enabled = hub.noteWork == null) { Text("Add files") }
-            var on by remember { mutableStateOf(hub.store.useNotes) }
-            SwitchRow("Use notes in answers", on) { on = it; hub.store.useNotes = it }
+    // the note that is being changed, 0 for a new one
+    var open by rememberSaveable { mutableStateOf<Long?>(null) }
+    var leaving by rememberSaveable { mutableStateOf<Long?>(null) }
+    val kept = hub.remembered.all
+    open?.let { id -> val k = kept.firstOrNull { it.id == id }; if (k != null || id == 0L) NoteDialog(k, onSave = { hub.keepNote(k?.id, it) }) { open = null } }
+    leaving?.let { id -> kept.firstOrNull { it.id == id }?.let { k -> ForgetDialog(k, onDelete = { hub.forgetNote(id) }) { leaving = null } } }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item { Heading("What you asked me to remember") }
+        item { RememberedCard(kept.isNotEmpty()) { open = 0L } }
+        items(kept, key = { "note-${it.id}" }) { k -> RememberedRow(k, onOpen = { open = k.id }) { leaving = k.id } }
+        item { Heading("Your files") }
+        item {
+            Card {
+                Text("Add your own notes, documents, manuals or code: text files and PDFs. When you ask a question, the app finds the best matching parts and gives them to the model.", style = MaterialTheme.typography.bodyMedium)
+                Note("Scanned PDFs hold pictures of text, which the app can't read yet. Schematics can't be read either.")
+                Button(onClick = onPickNotes, enabled = hub.noteWork == null) { Text("Add files") }
+                var on by remember { mutableStateOf(hub.store.useNotes) }
+                SwitchRow("Use these files in answers", on) { on = it; hub.store.useNotes = it }
+            }
         }
-        hub.noteWork?.let { Text(it, color = MaterialTheme.colorScheme.primary); LinearProgressIndicator(Modifier.fillMaxWidth()) }
-        hub.noteProblem?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        if (hub.docs.isEmpty() && hub.noteWork == null) Empty("No notes yet", "Files that you add are listed here.")
-        LazyColumn(Modifier.weight(1f)) {
-            items(hub.docs, key = { it.id }) { d ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(d.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Note("${d.chunks} parts · ${d.chars / 1000} thousand characters")
-                    }
-                    TextButton(onClick = { hub.deleteNote(d.id) }) { Text("Remove") }
+        hub.noteWork?.let { item { Text(it, color = MaterialTheme.colorScheme.primary); LinearProgressIndicator(Modifier.fillMaxWidth()) } }
+        hub.noteProblem?.let { item { Text(it, color = MaterialTheme.colorScheme.error) } }
+        items(hub.docs, key = { "file-${it.id}" }) { d ->
+            Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(d.name, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Note("${d.chunks} parts · ${d.chars / 1000} thousand characters")
                 }
+                TextButton(onClick = { hub.deleteNote(d.id) }) { Text("Remove") }
             }
         }
     }
