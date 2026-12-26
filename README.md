@@ -19,10 +19,10 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Rules before models:** opening an app, the time, the date and other phone facts are done at once, without a model. See "Which model answers".
 - **Arm's routines:** on phones, llama.cpp is built with [KleidiAI](https://github.com/ARM-software/kleidiai), which newer processors use.
 - **On the processor:** on every phone but a Pixel 9 all answers come from the processor. Nothing looks for a graphics chip there.
-- **Finds its own best speed:** once for each model, while the app is open and idle, Thunai measures the thread counts that fit the phone, with and without tying them to the fast cores, and keeps the fastest for reading and for writing. Settings › Models shows the speed before and after. A question ends a measurement at once.
+- **Finds its own best speed:** once for each model, while the app is open and idle, Thunai measures the thread counts that fit the phone, with and without tying them to the fast cores, and keeps the fastest for reading and for writing. Settings › Advanced shows the speed before and after. A question ends a measurement at once.
 - **Stays loaded:** a quiet notification keeps the models in memory while another app is in front, so that Android doesn't end Thunai. Its button frees the memory, swiping Thunai away closes it, and it can be switched off in Settings › Models.
 - **Quick to start:** the model reads its short instructions once; later starts take that over from a small file. Opening apps, the time and live numbers work while it is still being loaded.
-- **Fast cores only:** until it has measured, Thunai answers on as many threads as the phone has fast cores (2 on a Realme X, 4 on a Pixel 9a). Settings › Models can change the number.
+- **Fast cores only:** until it has measured, Thunai answers on as many threads as the phone has fast cores (2 on a Realme X, 4 on a Pixel 9a). Settings › Advanced can change the number.
 - **On a Pixel 9, 9a or 9 Pro (Tensor G4) only:**
   - **The graphics chip, or the processor: your choice** in Settings › Models. Gemma 4 E2B runs in [LiteRT-LM](https://github.com/google-ai-edge/LiteRT-LM), Google's own engine, and starts on the graphics chip with guessing ahead (speculative decoding). That is fixed and not looked for on each phone. A Pixel 9a measured, in words a second and seconds to the first word: graphics chip with guessing ahead 18.7 and 0.3, graphics chip 13 and 0.3, processor with guessing ahead 11.2 and 1.2, processor 8.8 and 1.2.
   - **Nothing is tested by itself.** Earlier versions tried each way while it was idle, and began again whenever it was interrupted.
@@ -40,7 +40,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Live voice chat:** tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A small robot shows whether it listens, thinks or speaks. Tap it to cut in.
 - **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English, and Thunai says so instead of making a number up.
 - **Past chats** are kept on the phone, in the side panel.
-- **Updates itself** from this project's GitHub releases. Android asks before it installs.
+- **Updates itself** from this project's GitHub releases. Android asks before it installs. A downloaded version stays on the phone until it is installed: if Android's question is missed or cancelled, Settings › About installs it without a second download, also after a restart (`update/KeptUpdate.kt`). Its size, checksum and signature are checked before each try, and a newer version is offered in its place.
 
 Chats, notes and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
@@ -79,7 +79,7 @@ The self-test asks four more questions about these.
 
 ## The voice
 
-Answers are read by the phone's own text-to-speech, in English and Tamil, with voices that work offline (`voice/PhoneVoice.kt`). Each sentence is read in its language. A sentence with any Tamil in it goes to the Tamil voice, which also reads English words. Settings › Voice lists every Tamil voice of the phone with a Play button; the one picked there reads Tamil in Thunai, whatever the phone's own setting says. Without a pick, a woman's voice speaks. Android doesn't tell who is speaking, so that comes from the names of Google's voices and, for any other voice, from how high it sounds (`voice/TamilVoices.kt`). A voice marked "Needs internet" sends the Tamil it reads to its maker; without internet, the voice on the phone reads. If the Tamil voice isn't on the phone, Thunai says so and opens Android's screen for downloading it. The voices of earlier versions (Piper and Kokoro) are deleted from the phone at the first start.
+Answers are read by the phone's own text-to-speech, in English and Tamil, with voices that work offline (`voice/PhoneVoice.kt`). Each sentence is read in its language. A sentence with any Tamil in it goes to the Tamil voice, which also reads English words. Settings › Voice lists each Tamil speaker of the phone once, with a Play button; the one picked there reads Tamil in Thunai, whatever the phone's own setting says. Without a pick, a woman's voice speaks. Android doesn't tell who is speaking, so that comes from the names of Google's voices and, for any other voice, from how high it sounds (`voice/TamilVoices.kt`). Google's engine has the same speaker as a voice for the phone and as one that needs the internet: Thunai uses the one on the phone, and shows the other, marked "Needs internet", only for a speaker the phone doesn't have. That one sends the Tamil it reads to its maker, so it speaks only when it was picked; without internet, the voice on the phone reads. If the Tamil voice isn't on the phone, Thunai says so and opens Android's screen for downloading it. The voices of earlier versions (Piper and Kokoro) are deleted from the phone at the first start.
 
 `voice/SpokenText.kt` prepares the text: units become words ("50 ms", "100 MHz"), code is not read out, and no other word is left out. Names from U-Boot are said without their signs (`${kernel_addr_r}` is "kernel address r"), and the dash of an option is said ("i2cdetect dash l"). Under an answer that was read aloud stands how long it took until the first word was heard.
 
@@ -93,7 +93,7 @@ Percentages, totals, differences and averages are worked out in code (`maths/Sum
 
 ## Self-test
 
-Settings › Models › Run self-test asks 60 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Advanced › Run the self-test asks 60 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
@@ -169,7 +169,7 @@ A model this small is good for everyday questions, short writing and explanation
 
 ## Building
 
-GitHub Actions builds the APK on every push (`.github/workflows/build.yml`). Builds of `main` are published as releases, signed with a permanent key that is locked with the `KEYSTORE_PASSWORD` secret (at least 16 characters). Other builds also run on a test Android 11 phone with real models. Their APK, "Thunai test" with the number of the pull request, installs beside the released app and has its own chats and models. On a Pixel 9 it has a speed test under Settings › App updates, which starts only when it is asked for. It compares every way to answer, and says on which cores and at which clock the phone really worked.
+GitHub Actions builds the APK on every push (`.github/workflows/build.yml`). Builds of `main` are published as releases, signed with a permanent key that is locked with the `KEYSTORE_PASSWORD` secret (at least 16 characters). Other builds also run on a test Android 11 phone with real models. Their APK, "Thunai test" with the number of the pull request, installs beside the released app and has its own chats and models. On a Pixel 9 it has a speed test under Settings › About, which starts only when it is asked for. It compares every way to answer, and says on which cores and at which clock the phone really worked.
 
 ## Licences
 
