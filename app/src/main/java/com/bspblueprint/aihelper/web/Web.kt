@@ -8,6 +8,7 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -104,7 +105,7 @@ object Web {
             coroutineScope {
                 val f = async { if (o.fund) null else if (r != null) soon(15_000) { blocking { t!!.years(r) } } ?: r.numbers else fundamentals(c, 6 * 3600_000L) }
                 val warned = async { if (r == null || o.fund) null else soon(15_000) { blocking { t!!.warnings(r) } } }
-                val news = async { if (o.fund) null else soon(6000) { News.read(get(News.search(c.name)), c) } }
+                val news = async { if (o.fund) null else headlines(c) }
                 val numbers = f.await(); val (day, week) = prices(c, r?.price ?: numbers?.price)
                 // a fund has no numbers, but Tickertape knows its price
                 val s = StockAnswers.Stock(c, day, week, numbers ?: r?.numbers.takeIf { day == null })
@@ -161,7 +162,7 @@ object Web {
         })
         planStep("Reading the news about them…")
         val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> soon(5000) { News.read(get(News.search(j.name)), j.it.stock.company) }.let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
+        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> headlines(j.it.stock.company).let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
         val own = mine?.await()
         val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.size, unread, own)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
@@ -185,6 +186,16 @@ object Web {
             val said = l.of.map { i -> i to async { price(i.symbol) } }.map { (i, q) -> MarketAnswers.metal(i, q.await(), rupees.await(), zone, clock24, l.grams, l.carat) }
             Found(said.joinToString("\n"), listOf("Yahoo Finance"), l.words)
         }
+    }
+
+    /** The news of the last hours about companies, so that the same question gets the same answer when the news service is busy. Gone when the app closes. */
+    private val newsLately = object : LinkedHashMap<String, Pair<Long, Pair<News.Item?, News.Item?>>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Pair<News.Item?, News.Item?>>>) = size > 100 }
+
+    /** What the headlines say about [c], see [News.read]. Null when they can't be read, also not at the second try. */
+    private suspend fun headlines(c: Company): Pair<News.Item?, News.Item?>? {
+        synchronized(newsLately) { newsLately[c.symbol] }?.let { (at, n) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return n }
+        suspend fun ask() = soon(5000) { News.read(get(News.search(c.name)), c) }
+        return (ask() ?: run { delay(1500); ask() })?.also { n -> synchronized(newsLately) { newsLately[c.symbol] = System.currentTimeMillis() to n } }
     }
 
     /** The numbers of the companies that were asked about last. They change once a day, and "and its P/E ratio?" shouldn't fetch the page again. Gone when the app closes. */
