@@ -16,6 +16,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Everyday English:** corrects grammar, explains the mistake, and turns a sentence into a professional one.
 - **Live numbers with their time:** temperature, NIFTY, SENSEX, shares, mutual funds, gold, silver, oil, Bitcoin and money rates come straight from free sources, never from the model. When a source has no answer, or there is no internet, the app says so. See "Gold, shares and other money questions".
 - **Companies on the stock market:** "What is ITC current price?", "P/E ratio of Infosys", "Tata Motors fundamentals", then just "and its dividend?" or "What about TCS?". The answer is short, so that it can be said aloud, and a card under it shows the price chart (1 month to 5 years), the fundamentals, a few common checks, growth, sales and profit by year, and who owns the shares.
+- **What to buy with an amount:** "I want to invest 25,000 today", then "and for 1,000?", "only IT" or "without Infosys". Thunai analyses companies' numbers, judges today's price ("buy now", "fair price" or "wait"), and splits the money into whole shares. Some days the answer is to buy nothing. See "Investing an amount".
 - **Rules before models:** opening an app, the time, the date and other phone facts are done at once, without a model. See "Which model answers".
 - **Arm's routines:** on phones, llama.cpp is built with [KleidiAI](https://github.com/ARM-software/kleidiai), which newer processors use.
 - **On the processor:** on every phone but a Pixel 9 all answers come from the processor. Nothing looks for a graphics chip there.
@@ -38,7 +39,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Looks up small things** when the phone is online, so that a small model can answer them too: "who is…", news, the weather in a town, and money rates. See "What is sent". It can be switched off in Settings, and without internet nothing changes.
 - **Voice, offline:** answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See "The voice". To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English.
 - **Live voice chat:** tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A small robot shows whether it listens, thinks or speaks. Tap it to cut in.
-- **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English, and Thunai says so instead of making a number up.
+- **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English (what to buy with an amount works in Tamil too), and Thunai says so instead of making a number up.
 - **Past chats** are kept on the phone, in the side panel.
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
 
@@ -60,6 +61,7 @@ With "Look up small things online" on, and only for a question that `web/WebQues
 | A company's numbers (P/E ratio, fundamentals) | Screener.in | the company's symbol. Its page is read as in a browser, for personal use. |
 | A mutual fund's NAV | MFapi.in | the fund's name |
 | Rates and events of the day (repo rate, IPOs, top gainers) | Google News | the search words. The headlines are shown as they are, without a model. |
+| Which shares to buy | Screener.in or, if you connected it, your Tickertape account; Yahoo Finance; Google News | the names of the companies that are looked at. Never the amount, or how long it can stay. |
 | Money rates | Frankfurter | the two currencies, not the amount |
 
 The services also see the phone's internet address, as every website does. Never sent: earlier messages, notes, voice, anything longer than 160 characters or with line breaks, code, links, e-mail addresses or long numbers, and questions with "my", "this" or board work in them, unless they start with "search for". Questions about a text you pasted or about an earlier message are not looked up either. Each answer shows what was sent, and names a source only if the answer came from it.
@@ -75,7 +77,23 @@ No number in these answers comes from a model, and each has its time.
 - **Names:** `web/Companies.kt` lists more than 200 companies by the names people say, so that "ITC current price" is understood without the word "share". Others are found when "share" or "stock" is said. Add a line there for more. "Tata Motors" gives both companies that it became in 2025. The microphone writes "I2C" for "ITC"; with a word like "share price" next to it, ITC is meant.
 - **Not used:** the NSE's own website, because its terms forbid reading it automatically, and Google Finance, which shows an app only a page that checks for a browser.
 
-The self-test asks four more questions about these.
+The self-test asks nine more questions about these.
+
+## Investing an amount
+
+"I want to invest 25k", "I have 1,000 rupees today, which stocks should I pick?" or "25 ஆயிரம் ரூபாய் முதலீடு செய்ய வேண்டும்". `web/Invest.kt` understands the question, `web/Planner.kt` works out the answer. No model has a say in it, and no company is written down as a pick: the numbers of the day decide. Thunai places no orders.
+
+1. **The business.** The checks of a company's card, over years and for the last quarter. Out goes a company with a loss, a return on equity under 12%, debts of 1.5 times the owners' money or more (not for banks), 10% or more of the promoters' shares pledged, a last quarter with 15% less profit than a year before, fewer than 6 in 10 good checks, or too few numbers. So does one with news of the last 60 days about fraud, a regulator's probe or a new owner (`News`). News about leaders or a poorer outlook is shown. A CEO's character can't be measured.
+2. **Today's price.** The P/E ratio against what was usual for this company in five years. Up to that: buy now. Up to 15% over it: fair. More: wait, with the price at which to look again. Without five years of prices, the P/E of its trade is used. A price more than 25% over its 60-day average, or a P/E over 60, also means wait. This says whether a price is fair, not when it will rise.
+3. **The money.** One company of each trade, in whole shares, 2 to 6 companies by the amount, and no more than 40% in one from ₹10,000 on. A fair price gets less than a good one. If too few companies are good and fairly priced, the rest of the money waits.
+
+Money that is needed within three years gets no shares, but the advice to use a bank deposit.
+
+**Three ways of thinking** are shown for each company, also where they disagree: low price first (after Anand Srinivasan), quality first (after [Warren Buffett](https://www.berkshirehathaway.com/2001ar/acq.html): steady earnings, good return on equity, little debt) and growth at a fair price (after Raamdeo Agrawal's [QGLP](https://www.motilaloswalmf.com/motilal-oswal-edge/qglp)). The limits (`Planner.views`) are this app's own; none of it is these people's advice. For Anand Srinivasan no published rules were found: the limits are ones that people who follow him use (P/E below 22, up to 25 for steady companies; banks up to 1.5 times book value).
+
+**Where the numbers come from.** Without an account: the public pages of about 25 well-known companies at Screener.in, listed by trade in `Sector`. That list is where the search begins, not a list of good shares; change it there.
+
+**With your Tickertape account** (Settings › Internet › Connect Tickertape) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password. It asks for the scope `market_data` only, not for `portfolio` or `trade`, and `Tickertape.READS` in the code is the whole list of tools it can call: three that read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
 
 ## The voice
 
@@ -93,7 +111,7 @@ Percentages, totals, differences and averages are worked out in code (`maths/Sum
 
 ## Self-test
 
-Settings › Models › Run self-test asks 60 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
