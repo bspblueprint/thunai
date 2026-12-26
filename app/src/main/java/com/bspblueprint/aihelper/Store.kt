@@ -75,6 +75,10 @@ class Store(context: Context) {
     var bubbleTurnedDown: Boolean
         get() = p.getBoolean("bubbleTurnedDown", false)
         set(v) = p.edit().putBoolean("bubbleTurnedDown", v).apply()
+    /** The chat has offered once to make Thunai the phone's assistant. */
+    var assistantOffered: Boolean
+        get() = p.getBoolean("assistantOffered", false)
+        set(v) = p.edit().putBoolean("assistantOffered", v).apply()
     /** "system", "light" or "dark". */
     var theme: String
         get() = p.getString("theme", "system") ?: "system"
