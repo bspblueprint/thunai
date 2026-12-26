@@ -42,9 +42,19 @@ object News {
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
     private val serious = r("\\b(?:fraud|scam|forensic audit|insolvency|bankruptcy|money laundering|embezzl\\w+|(?:ed|cbi|income tax) raids?|raided by|auditor (?:resigns|quits)|sebi (?:bars|bans|probe|probes|penalt\\w+)|(?:accounting|governance) (?:lapse|lapses|irregularit\\w+|probe)|defaults? on)\\b")
     private val person = "(?:ceo|cfo|md|managing director|chairman|chairperson|chief executive|chief financial officer)"
-    private val leaders = r("\\b$person\\b.{0,50}\\b(?:resigns?|resigned|quits?|steps? down|stepping down|exits?|sacked|removed|ousted|retires?)\\b|\\b(?:new|names|appoints|picks) .{0,30}\\b$person\\b|\\bresignation of\\b.{0,30}\\b$person\\b")
+    private val leaders = r("\\b$person\\b.{0,50}\\b(?:resigns?|resigned|quits?|steps? down|stepping down|exits?|sacked|removed|ousted|retires?)\\b|\\b(?:new|names|appoints|picks) .{0,30}\\b$person\\b|\\b(?:resigns?|resigned|quits?|steps? down|stepping down|sacked|removed)\\b.{0,20}\\bas\\b.{0,30}\\b$person\\b|\\bresignation of\\b.{0,30}\\b$person\\b")
     private val outlook = r("\\b(?:cuts?|lowers?|slash(?:es)?|trims?)\\b.{0,25}\\b(?:guidance|outlook|forecast)\\b|\\bprofit warning\\b|\\bprofit (?:falls|drops|slumps|plunges|declines|slides|tanks)\\b|\\bmargins? (?:to|may|will|could) (?:fall|shrink|drop|come under)\\b")
     private fun control(name: String) = r("\\b(?:open offer for|takeover of|(?:controlling|majority|promoter) stake in|control of|to (?:acquire|buy) .{0,25}stake in)\\s+(?:\\p{L}+ ){0,2}${Regex.escape(name)}")
+
+    /** In a tax headline, "ITC" is input tax credit: "GST ITC fraud" isn't about the company. */
+    private val tax = r("\\bGST\\b|input[ -]tax|tax credit|(?:fake|bogus|wrongful|ineligible) (?:ITC|invoices?|bills?)|ITC (?:claims?|refunds?)|claim\\w* (?:of )?ITC")
+    private val before = Regex("(\\p{Lu}[\\p{L}\\p{N}&.]*)(?:['’]s)? (?i:$person)\\b"); private val common = "new former ex its group interim the as top acting indian vice deputy current outgoing chief founder co-founder after with and".split(' ').toSet()
+
+    /** Whether a headline about a leader is about [names]' own: not "Ola Slides, NVIDIA CEO Quits". */
+    private fun own(title: String, names: List<String>): Boolean {
+        val parts = title.split(Regex("[,;|:] | & | - ")).filter { leaders.containsMatchIn(it) }
+        return parts.isEmpty() || parts.any { p -> names.any { p.contains(it, true) } || before.find(p)?.groupValues?.get(1)?.lowercase().let { it == null || it in common } }
+    }
 
     fun search(name: String) = WebAnswers.news("\"$name\" (CEO OR resigns OR stake OR probe OR SEBI OR fraud OR profit) when:60d")
 
@@ -52,8 +62,8 @@ object News {
     fun read(xml: String, c: Company): Pair<Item?, Item?> {
         val names = (listOf(c.name) + c.name.removeSuffix(" of India").removeSuffix(" Industries")).distinct()
         // "17 Dec 2026: Headline - Paper"
-        val all = WebAnswers.readNews(xml, 30).mapNotNull { l -> Regex("^(\\d{1,2} \\p{L}{3}) \\d{4}: (.+)$").find(l)?.let { Item(it.groupValues[2].substringBeforeLast(" - ").trim(), it.groupValues[1]) } }.filter { i -> names.any { i.title.contains(it, true) } }
-        return all.firstOrNull { i -> serious.containsMatchIn(i.title) || names.any { control(it).containsMatchIn(i.title) } } to all.firstOrNull { leaders.containsMatchIn(it.title) || outlook.containsMatchIn(it.title) }
+        val all = WebAnswers.readNews(xml, 30).mapNotNull { l -> Regex("^(\\d{1,2} \\p{L}{3}) \\d{4}: (.+)$").find(l)?.let { Item(it.groupValues[2].substringBeforeLast(" - ").trim(), it.groupValues[1]) } }.filter { i -> names.any { n -> Regex("(?<![\\p{L}\\p{N}])${Regex.escape(n)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(i.title) } && !(c.symbol == "ITC" && tax.containsMatchIn(i.title)) }
+        return all.firstOrNull { i -> serious.containsMatchIn(i.title) || names.any { control(it).containsMatchIn(i.title) } } to all.firstOrNull { leaders.containsMatchIn(it.title) && own(it.title, names) || outlook.containsMatchIn(it.title) }
     }
 }
 
