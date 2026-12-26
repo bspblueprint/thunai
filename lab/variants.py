@@ -18,3 +18,10 @@ def build(v,q):
     if v=="hint": return [{"role":"system","content":SYS},{"role":"user","content":q+STEPS.format(ta=" Write in simple Tamil." if TA(q) else "")}],{}
     if v=="shots": return [{"role":"system","content":MS}]+ex(EXT if TA(q) else EX)+[u],{}
     if v=="shots0": return [{"role":"system","content":MS}]+ex(EXT if TA(q) else EX)+[u],{"temp":0}
+    if v=="setup": return [{"role":"system","content":SET}]+ex(SETEX)+[u],{"temp":0,"n":120}
+SET=("Turn the maths problem into signs, so that a computer can solve it. Do not solve it. If something is unknown, write \"x = what x stands for\" and an equation with x in the next line. "
+ "The last line is \"answer:\" and what is asked, as a calculation. Use only numbers, x, + - * / ^ ( ) sqrt and =.")
+SETEX=[("A shop sells 6 pens for \u20b990. Ravi buys 10 pens and pays with a \u20b9200 note. How much does he get back?","answer: 200 - 90 / 6 * 10"),
+("Two numbers add up to 50. One of them is 8 more than the other. Find the numbers.","x = the smaller number\nx + (x + 8) = 50\nanswer: x, x + 8"),
+("\u0b92\u0bb0\u0bc1 \u0bb5\u0b95\u0bc1\u0baa\u0bcd\u0baa\u0bbf\u0bb2\u0bcd 40 \u0bae\u0bbe\u0ba3\u0bb5\u0bb0\u0bcd\u0b95\u0bb3\u0bcd. \u0b85\u0bb5\u0bb0\u0bcd\u0b95\u0bb3\u0bbf\u0bb2\u0bcd 30% \u0baa\u0bc7\u0bb0\u0bcd \u0baa\u0bc7\u0bb0\u0bc1\u0ba8\u0bcd\u0ba4\u0bbf\u0bb2\u0bcd \u0bb5\u0bb0\u0bc1\u0b95\u0bbf\u0bb1\u0bbe\u0bb0\u0bcd\u0b95\u0bb3\u0bcd. \u0bae\u0bb1\u0bcd\u0bb1\u0bb5\u0bb0\u0bcd\u0b95\u0bb3\u0bcd \u0b8e\u0ba4\u0bcd\u0ba4\u0ba9\u0bc8 \u0baa\u0bc7\u0bb0\u0bcd?","answer: 40 - 40 * 30 / 100"),
+("The square of a number is 12 more than the number. Find the positive number.","x = the number\nx^2 = x + 12\nanswer: x")]
