@@ -1,0 +1,123 @@
+package com.bspblueprint.aihelper
+
+import com.bspblueprint.aihelper.web.Access
+import com.bspblueprint.aihelper.web.Http
+import com.bspblueprint.aihelper.web.KeyBox
+import com.bspblueprint.aihelper.web.Sector
+import com.bspblueprint.aihelper.web.SignIn
+import com.bspblueprint.aihelper.web.SignInNeeded
+import com.bspblueprint.aihelper.web.Tickertape
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
+import org.junit.Test
+import java.io.IOException
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
+import java.net.URL
+
+/** Signs in at a small server that behaves as the MCP and OAuth standards say, and reads from it. The real Tickertape isn't asked, and all numbers are made up. */
+class TickertapeTest {
+    private class Box : KeyBox { var kept: String? = null; override fun load() = kept?.let { Access.fromJson(JSONObject(it)) }; override fun save(a: Access?) { kept = a?.toJson()?.toString() } }
+
+    /** One request to the server below, and its answer. */
+    private class Exchange(private val s: Socket) {
+        private val input = s.getInputStream().bufferedReader(); private val first = input.readLine().split(' ')
+        val headers = generateSequence { input.readLine()?.takeIf { it.isNotEmpty() } }.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+        val uri = URI(first[1]); val body = CharArray(headers["content-length"]?.toInt() ?: 0).also { b -> var n = 0; while (n < b.size) n += input.read(b, n, b.size - n) }.concatToString()
+        val more = mutableListOf<String>()
+        fun say(code: Int, text: String, type: String = "application/json") { val b = text.toByteArray(); s.getOutputStream().apply { write(("HTTP/1.1 $code X\r\nContent-Type: $type\r\nContent-Length: ${b.size}\r\nConnection: close\r\n" + more.joinToString("") { "$it\r\n" } + "\r\n").toByteArray()); write(b); flush() } }
+    }
+    /** Every test has a small server of its own, on this computer only. */
+    private class Server {
+        private val door = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1")); private val pages = mutableMapOf<String, (Exchange) -> Unit>(); val port get() = door.localPort
+        fun page(path: String, answer: (Exchange) -> Unit) { pages[path] = answer }
+        fun start() { Thread { while (!door.isClosed) runCatching { door.accept() }.onSuccess { s -> Thread { s.use { runCatching { val x = Exchange(it); (pages[x.uri.path] ?: { e -> e.say(404, "") })(x) }.onFailure { e -> e.printStackTrace() } } }.start() } }.apply { isDaemon = true }.start() }
+        fun stop() = door.close()
+    }
+
+    private var challenge = ""; private var token = "key-1"; private var renewed = 0; private var refuse = false; private var events = true; private val asked = mutableListOf<String>(); private var scopes = ""; private var back = ""
+    private val server = Server().apply {
+        fun fields(s: String) = s.split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
+        val me = "http://127.0.0.1:$port"
+        page("/.well-known/oauth-protected-resource") { it.say(200, """{"resource":"$me","authorization_servers":["$me/"],"scopes_supported":["market_data","portfolio","trade"]}""") }
+        page("/.well-known/oauth-authorization-server") { it.say(200, """{"authorization_endpoint":"$me/authorize","token_endpoint":"$me/token","registration_endpoint":"$me/register"}""") }
+        page("/register") { x -> val o = JSONObject(x.body); assertEquals("none", o.getString("token_endpoint_auth_method")); back = o.getJSONArray("redirect_uris").getString(0); x.say(201, """{"client_id":"thunai-1"}""") }
+        page("/authorize") { x -> val f = fields(x.uri.rawQuery); challenge = f.getValue("code_challenge"); scopes = f.getValue("scope"); assertEquals(back, f["redirect_uri"]); x.say(200, f.getValue("state"), "text/plain") }
+        page("/token") { x ->
+            val f = fields(x.body)
+            if (f["grant_type"] == "refresh_token") { if (f["refresh_token"] != "again") x.say(400, """{"error":"invalid_grant"}""") else { renewed++; token = "key-2"; x.say(200, """{"access_token":"key-2","expires_in":3600}""") } }
+            else if (f["code"] == "abc" && SignIn.challenge(f.getValue("code_verifier")) == challenge && f["resource"] == me) x.say(200, """{"access_token":"key-1","refresh_token":"again","expires_in":3600}""")
+            else x.say(400, """{"error":"invalid_grant"}""")
+        }
+        page("/mcp") { x ->
+            val o = JSONObject(x.body)
+            if (refuse || x.headers["authorization"] != "Bearer $token") return@page x.say(401, "")
+            if (!o.has("id")) return@page x.say(202, "")
+            val result = if (o.getString("method") == "initialize") JSONObject().put("protocolVersion", "2025-06-18").also { x.more += "Mcp-Session-Id: s1" }
+            else {
+                assertEquals("s1", x.headers["mcp-session-id"]); val p = o.getJSONObject("params"); asked += p.toString()
+                JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", answer(p.getString("name"), p.getJSONObject("arguments")))))
+            }
+            val body = JSONObject().put("jsonrpc", "2.0").put("id", o.getInt("id")).put("result", result).toString()
+            if (events) x.say(200, "event: message\ndata: {\"jsonrpc\":\"2.0\",\"method\":\"notifications/progress\"}\n\nevent: message\ndata: $body\n\n", "text/event-stream") else x.say(200, body)
+        }
+        start()
+    }
+    private val box = Box()
+    private fun tape(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }) = Tickertape(box, "http://127.0.0.1:${server.port}/mcp", ours)
+    @After fun stop() = server.stop()
+
+    /** The phone's browser: opens the page, and comes back with [code]. */
+    private fun browser(page: String, code: String = "code=abc", state: String? = null) {
+        Thread { val s = Http.get(page).body; runCatching { Http.get("$back".replace("localhost", "127.0.0.1").replace("/callback", "/favicon.ico")) }; Http.get("${back.replace("localhost", "127.0.0.1")}?$code&state=${state ?: s}") }.start()
+    }
+    private fun signedIn() = tape().also { t -> SignIn.door().use { d -> d.soTimeout = 10_000; t.connect(d) { browser(it) } } }
+
+    private fun answer(tool: String, a: JSONObject) = when (tool) {
+        "in_screen_stocks_read" -> """{"results":[{"sid":"INFY","ticker":"INFY","name":"Infosys Limited","metrics":{"subindustry":"IT Services & Consulting","lastPrice":1000,"mrktCapf":400000,"roe":30,"5Yroe":29,"roce":38,"5YrevChg":12,"epsGwth":11,"dbtEqt":0.1,"aint":90,"ttmPe":20,"pbr":6,"pePremSi":-15,"promShrPled":0,"breco":55,"totalAnalysts":36,"divDps":3}},{"sid":"XY","ticker":"XYBANK","name":"XY Bank Ltd","metrics":{"subindustry":"Private Banks","lastPrice":100,"roe":15,"ttmPe":null}}],"stats":{"count":2}}"""
+        "in_stock_financials_read" -> if (a.getJSONObject("income").getString("period") == "annual") JSONArray((2021..2026).map { JSONObject("""{"displayPeriod":"FY $it","endDate":"$it-03-31T00:00:00.000Z","incTrev":${1000 + (it - 2021) * 100},"incNinc":${100 + (it - 2021) * 20},"incEps":${40 + (it - 2021) * 2}}""") } + JSONObject("""{"displayPeriod":"TTM","endDate":"","incEps":50,"incNinc":210}""")).toString()
+            else JSONArray(listOf("2025-09-30" to 100, "2025-12-31" to 101, "2026-03-31" to 99, "2026-06-30" to 90, "2026-09-30" to 81).map { (d, v) -> JSONObject("""{"endDate":"${d}T00:00:00.000Z","qIncNinc":$v}""") }).toString()
+        else -> """{"scorecard":[{"name":"Growth","type":"score","elements":[{"title":"Revenue","flag":null}]},{"name":"Red flags","type":"redFlag","elements":[{"title":"ASM","flag":"High","description":"Stock is not in ASM list"},{"title":"GSM","flag":"Low","description":"Stock is in GSM list"}]}]}"""
+    }
+
+    @Test fun signsInAndReads() {
+        val t = signedIn(); assertTrue(t.connected); assertEquals("nothing but market data is asked for", "market_data", scopes); assertTrue(box.kept!!.contains("key-1"))
+        for (e in listOf(true, false)) { events = e
+            val r = t.search(Sector.It, 1000.0); assertEquals(listOf("Infosys", "XY Bank"), r.map { it.company.name }); assertEquals("INFY.NS", r[0].company.yahoo); assertEquals(55.0 to 36, r[0].brokers)
+            val f = t.years(r[0]); assertEquals(listOf(20.0, 50.0, 30.0, 0.1, 12.0), listOf(f.pe, f.epsNow, f.roe, f.debtToEquity, f.sales5)); assertEquals("Mar 2026" to 200.0, f.profit.entries.last().toPair()); assertEquals(6, f.eps.size); assertEquals(14.87, f.profit5!!, 0.01); assertEquals("Sep 2026", f.quarter); assertEquals(-19.0, f.quarterProfit!!, 0.01); assertFalse(f.lender); assertFalse(f.oneOff)
+            assertTrue(r[1].numbers.lender); assertNull(r[1].numbers.pe); assertEquals(listOf("Stock is in GSM list"), t.warnings(r[0]))
+        }
+        JSONObject(JSONObject(asked.first()).getJSONObject("arguments").getString("match")).let { m -> assertEquals(1000, m.getJSONObject("lastPrice").getInt("l")); m.keys().forEach { k -> assertTrue("what is matched must be shown: $k", k in Tickertape.FIELDS) } }
+        // the next time the app opens
+        assertTrue(tape().connected); assertEquals(2, tape().search(Sector.It, null).size)
+    }
+
+    @Test fun nothingThatWritesCanBeCalled() {
+        val t = signedIn()
+        for (tool in listOf("us_trade_place_write", "us_trade_cancel_write", "wl_write", "screener_manage_write", "pf_stocks_holdings_read", "in_stock_search_read; us_trade_place_write")) try { t.read(tool, JSONObject()); fail(tool) } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("only read")) }
+        assertTrue(asked.isEmpty()); assertTrue(Tickertape.READS.all { it.startsWith("in_") && it.endsWith("_read") })
+    }
+
+    @Test fun anOldKeyIsRenewedAndALostSignInIsTold() {
+        val t = signedIn(); token = "key-2"
+        assertEquals("the server forgot the first key", 2, t.search(Sector.It, null).size); assertEquals(1, renewed); assertTrue(box.kept!!.contains("key-2")); assertTrue("the old one is still good", box.kept!!.contains("again"))
+        refuse = true; try { t.search(Sector.It, null); fail() } catch (e: SignInNeeded) { }
+        refuse = false; box.save(Access("c", "x", "gone", 0, "http://127.0.0.1:${server.port}/token", "r"))
+        val late = tape(); try { late.search(Sector.It, null); fail() } catch (e: SignInNeeded) { }; assertFalse(late.connected); assertNull(box.kept)
+    }
+
+    @Test fun aSignInThatGoesWrongConnectsNothing() {
+        fun tries(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }, open: (String) -> Unit): String = tape(ours).let { t -> SignIn.door().use { d -> d.soTimeout = 1500; try { t.connect(d, open); fail(); "" } catch (e: IOException) { assertFalse(t.connected); assertNull(box.kept); e.message.orEmpty() } } }
+        assertEquals("it wasn't allowed", tries { browser(it, "error=access_denied") }); assertTrue(tries { browser(it, "code=wrong") }.startsWith("the sign-in wasn't completed"))
+        tries { browser(it, state = "someone else's") } // is ignored, and nobody else comes
+        assertEquals("the sign-in led to another site", tries({ false }) { fail("no page is opened") })
+    }
+}
