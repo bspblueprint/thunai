@@ -37,6 +37,7 @@ object Llm {
     private external fun nativeThreads(slot: Int, write: Int, read: Int, writeCores: Long, readCores: Long)
     private external fun nativeSpeed(slot: Int, read: Int, write: Int): LongArray
     private external fun nativeWarm(slot: Int, roles: Array<String>, texts: Array<ByteArray>, kept: String): Int
+    private external fun nativeAside(slot: Int): Int
     private external fun nativeStop()
     private external fun nativeTids(slot: Int): IntArray
     private external fun nativeClocks(cores: IntArray, ms: Int): DoubleArray
@@ -89,6 +90,9 @@ object Llm {
         nativeWarm(slot, start.map { it.first }.toTypedArray(), start.map { it.second.toByteArray(Charsets.UTF_8) }.toTypedArray(), kept)
 
     fun warm(slot: Int, system: String, kept: String = ""): Int = warm(slot, listOf("system" to system), kept)
+
+    /** Before the model in [slot] reads something that doesn't belong to the open chat: it then goes on with the chat without reading it again. Takes some milliseconds. */
+    fun aside(slot: Int): Int = nativeAside(slot)
 
     fun unload(slot: Int) = nativeUnload(slot)
     fun stop() = nativeStop()

@@ -93,7 +93,7 @@ class GemmaOnPhoneTest {
         assertTrue("Gemma isn't in memory twice, nor the parts that stay in its file: ${then.memoryUsed}", then.memoryUsed!! < 2_600_000_000)
         val m = ask(then, "What is the difference between a mutex and a spinlock?")
         log("gemma: ${m.stats}: ${m.text.replace("\n", " / ")}"); assertEquals(Models.GEMMA.short, m.model); assertTrue(m.text, "spin" in m.text.lowercase())
-        assertEquals("short corrections stay with the small one", Models.LFM.short, ask(then, "Correct my English: I am having two brothers.").model)
+        assertEquals("short rewordings stay with the small one", Models.LFM.short, ask(then, "Reword this: I am hungry now").model)
         assertTrue(qwen.isFile)
         until("looking again") { then.oldQwen }
         inst.runOnMainSync { then.deleteOldModels() }

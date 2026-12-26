@@ -7,7 +7,7 @@ object Models {
     /** LFM Open License 1.0: free, also for companies with less than 10 million dollars of revenue a year. */
     val LFM = ModelChoice(
         "lfm2.5-350m", "LFM2.5 350M", "LFM2.5", "LFM2.5-350M-Q4_K_M.gguf",
-        "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf", 229_312_224L, 0, "Does short grammar fixes and rewordings.",
+        "https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf", 229_312_224L, 0, "Does short rewordings.",
     )
     /**
      * Apache-2.0. Google's Gemma 4 E2B from its 4-bit training, as a file by Unsloth. Text only: the parts for pictures and sound are other

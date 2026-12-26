@@ -33,7 +33,7 @@ class SelfTest(private val dir: File) {
     )
 
     /** [wordsPerSecond] is null when no model wrote the answer, or it was too short to measure. [voice] is each sentence as the voice got it. [commands] came from the command list. [skipped] says why it couldn't be asked on this phone. */
-    data class Answer(val text: String, val model: String = "", val web: String = "", val firstWord: Double = 0.0, val wordsPerSecond: Double? = null, val voice: List<String> = emptyList(), val error: String = "", val commands: List<String> = emptyList(), val skipped: String = "", val note: String = "")
+    data class Answer(val text: String, val model: String = "", val web: String = "", val firstWord: Double = 0.0, val wordsPerSecond: Double? = null, val voice: List<String> = emptyList(), val error: String = "", val commands: List<String> = emptyList(), val skipped: String = "", val note: String = "", /** Seconds until the whole answer was there. */ val whole: Double = 0.0)
 
     /** Whether its screen shows. */
     var open by mutableStateOf(false)
@@ -112,6 +112,7 @@ class SelfTest(private val dir: File) {
                 if (a.commands.isNotEmpty()) appendLine("From the command list: ${a.commands.joinToString(" | ")}")
                 appendLine("Online source: ${a.web.ifEmpty { "none" }}")
                 appendLine("Seconds to the first word: ${"%.1f".format(Locale.ENGLISH, a.firstWord)}")
+                if (a.whole > 0) appendLine("Seconds in all: ${"%.1f".format(Locale.ENGLISH, a.whole)}")
                 appendLine("Words per second: ${a.wordsPerSecond?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "not measured (written at once, or too short)"}")
                 appendLine("Sent to the voice:${if (a.voice.isEmpty()) " (nothing)" else ""}")
                 a.voice.forEach { appendLine("  [${Tongue.of(it)?.title ?: "same"}] $it") }
@@ -142,6 +143,8 @@ class SelfTest(private val dir: File) {
             val cost = Regex("That costs ₹([0-9,]+), and ₹([0-9,]+) stays").find(a.text)?.groupValues?.drop(1)?.map { it.replace(",", "").toInt() } ?: return false
             return says(a, "^For ₹[0-9,]+ today I would buy \\d+ shares? of ") && cost[0] in 1..amount && kotlin.math.abs(cost.sum() - amount) <= 1 && says(a, "\\*\\* (?:buy now|fair price)\\.")
         }
+        /** What is given, and at least two numbered steps. */
+        private fun steps(a: Answer) = says(a, "\\*\\*Given:") && says(a, "(?m)^1\\. ") && says(a, "(?m)^2\\. ")
         private val price = Regex("₹([0-9,.]+[0-9])")
 
         /** Invented, so that nobody can know it from elsewhere. */
@@ -161,6 +164,10 @@ class SelfTest(private val dir: File) {
             Question("Numbers and units", "Convert 50 ms to seconds.", "0.05 seconds. The voice says units as words.", right = has("0.05")),
             Question("Percentages", "What is 15% of 3,400?", "510", right = has("510")),
             Question("Percentages", "What percent is 45 of 180?", "25%", right = has("25")),
+            Question("Maths, steps by the app", "Find the simple interest on ₹5,000 at 8% per annum for 2 years.", "₹800, at once, with what is given, numbered steps with their reasons, and a check") { a -> steps(a) && "Answer: simple interest = ₹800" in a.text && "Checked:" in a.text },
+            Question("Maths, one step", "Why step 2?", "Only step 2 explained, in a few sentences", newChat = false) { a -> a.model.isNotEmpty() && says(a, "\\b(?:year|interest|rate|multipl|percent|100|divid)") && a.text.length < 900 },
+            Question("Maths, steps by the model", "A rope 81 m long is cut into two pieces, one 9 m longer than the other. How long is the longer piece?", "45 m, with numbered steps. The last line says whether a second way gave the same answer. Look at the seconds in all: at most 30 on a Pixel 9a.") { a -> steps(a) && says(a, "Answer: [^\\n]*\\b45\\b") && says(a, "\\n(?:Checked|Not checked|Probably right|Careful|Corrected):") },
+            Question("Maths in Tamil", "ரூ.5000க்கு ஆண்டுக்கு 8% வீதம் 2 ஆண்டுகளுக்கு தனிவட்டி காண்க.", "₹800, in Tamil. The voice says the signs as words.", tamil = true) { a -> tamil(a) && "₹800" in a.text && a.voice.none { s -> s.any { it in "×÷=²√" } } },
             Question("Gold", "1 gram of gold", "Today's price for 1 gram in rupees, 22 and 24 carat, with its source and time") { a -> price.containsMatchIn(a.text) && says(a, "for 1 gram\\b") && a.web.isNotEmpty() },
             Question("Gold", "And 10 grams?", "Today's price for 10 grams: ten times the one before", newChat = false) { a -> price.containsMatchIn(a.text) && says(a, "for 10 grams\\b") && a.web.isNotEmpty() },
             Question("Gold", "1 gram 22 carat gold in Chennai", "The rate of Chennai's jewellers for 22 carat today, with its time") { a -> says(a, "^22 carat gold in Chennai is ₹[0-9,]+ for 1 gram\\.") && a.web.isNotEmpty() },
@@ -173,6 +180,14 @@ class SelfTest(private val dir: File) {
             Question("Investing, needed soon", "I want to invest 10,000 in shares for 6 months", "Not into shares: a bank deposit is safer for money that is needed within three years. No companies.") { a -> "bank deposit" in a.text && numbers(a).isEmpty() },
             // made-up shares: this report is made to be shared, and what the user really owns has no place in it
             Question("Shares that are owned (made up)", "My stocks: ITC 10 at 400, Infosys 5 at 1,000", "What the 2 made-up holdings are worth, the gain or loss, and for each: review first, watch or fine, with the reason. No advice to sell.") { a -> a.web.isNotEmpty() && says(a, "^Your 2 holdings are worth ₹[0-9,]+ now, ₹[0-9,]+ \\([0-9.]+%\\) (?:more|less) than you paid") && says(a, "place no orders") },
+            Question("English", "Correct my English: I am having two brothers.", "I have two brothers, and why") { a -> a.text.startsWith("Say: I have two brothers.") && says(a, "having") },
+            Question("English, a right sentence", "Check my grammar: We have been testing this since Monday.", "It is correct. Nothing is changed.") { a -> says(a, "is correct\\.$") },
+            Question("English, my last message", "Yesterday I go to the market and I buy some vegetables.", "Any answer. The next question is about this sentence.") { a -> a.text.isNotBlank() },
+            Question("English, my last message", "What was wrong in what I just said?", "Yesterday I went to the market and I bought some vegetables, and why", newChat = false) { a -> a.text.startsWith("Say: ") && says(a, "\\bwent\\b") && says(a, "\\bbought\\b") },
+            Question("English practice", "Let's practise English", "It asks for a topic") { a -> says(a, "topic") },
+            Question("English practice", "Daily life", "It asks a first question", newChat = false) { a -> a.text.endsWith("?") },
+            Question("English practice", "Yesterday I buy new shoes for my daughter.", "Say: Yesterday I bought new shoes for my daughter. Then an answer with a question.", newChat = false) { a -> says(a, "^Say: .*\\bbought\\b") && a.text.trimEnd().endsWith("?") },
+            Question("English practice", "Stop practice", "A short summary, with the sentence to say again", newChat = false) { a -> says(a, "You said 1 thing") && "bought" in a.text },
             Question("App name (not opened)", "Open YouTube", "Opening YouTube. The self-test doesn't really open it.", right = has("Opening", "YouTube")),
             Question("App name (not opened)", "Open settings", "Opening Settings. The self-test doesn't really open it.", right = has("Opening", "Settings")),
             Question("Calendar (made-up events)", "What's on my calendar tomorrow?", "3 made-up events in order: all day Book fair, 9:00 AM Eye test at City Hospital, 2:30 PM Team meeting. The self-test doesn't read your calendar.") { a -> says(a, "^You have 3 events tomorrow") && says(a, "All day, Book fair\\.\\s+0?9:00(?: AM)?, Eye test, at City Hospital, 12, Lake Road\\.\\s+(?:2:30 PM|14:30), Team meeting\\.$") },
@@ -182,6 +197,26 @@ class SelfTest(private val dir: File) {
             Question("Alarm (not really set)", "In the evening", "Alarm set for 6:00 PM", newChat = false) { a -> says(a, "^Alarm set for (?:6:00 PM|18:00) ") },
             Question("Timer (not really set)", "Set a timer for 10 minutes", "Timer started for 10 minutes", right = has("Timer started for 10 minutes")),
             Question("Task (not really added)", "Remind me to call the bank tomorrow at 5 PM", "Added to your Google calendar: Call the bank, 5:00 PM tomorrow. The self-test doesn't really add it.") { a -> says(a, "Call the bank\\W+(?:5:00 PM|17:00) tomorrow") },
+            Question("Calendar (made-up events)", "What's on this week?", "The made-up events, day by day") { a -> says(a, "^You have \\d events? from today to ") && says(a, "Eye test") || says(a, "^Your calendar is free from today") },
+            Question("Calendar (made-up events)", "Am I free tomorrow at 9 AM?", "No: Eye test, 9:00 AM to 9:30 AM") { a -> says(a, "^You are not free at 0?9:00(?: AM)? tomorrow") && says(a, "Eye test") },
+            Question("List (a trial one)", "Add milk and eggs to my shopping list", "Added milk and eggs. The self-test uses a list of its own.") { a -> says(a, "^Added milk and eggs to") },
+            Question("List (a trial one)", "What's on my shopping list?", "Milk and eggs", newChat = false) { a -> says(a, "milk and eggs") },
+            Question("Sums of a day", "EMI for 5 lakh at 9% for 5 years", "\u20b910,379 a month") { a -> "10,379" in a.text },
+            Question("Sums of a day", "Split 2400 among 5", "480 each") { a -> "480" in a.text },
+            Question("Volume (not really changed)", "Set the volume to 40 percent", "The volume is at 40%") { a -> "40%" in a.text },
+            Question("Call (made-up contacts)", "Call Amma", "The dialer would open for Amma. Nobody is called.") { a -> says(a, "^Amma is in the dialer") },
+            Question("Call (made-up contacts)", "Call Ravi", "It asks which one: Ravi Kumar or Ravi Shankar") { a -> says(a, "Ravi Kumar or Ravi Shankar") },
+            Question("What it can do", "Why you can't able to access my alarm?", "That it can set alarms, and how to ask") { a -> says(a, "I can set alarms") },
+            Question("Reminder in other words", "Set a remainder for tomorrow 7 AM", "It asks what to remind of") { a -> says(a, "^What should I remind you about") },
+            Question("Free wording", "We ran out of milk", "It asks before it changes anything: Should I add milk to your shopping list?") { a -> says(a, "^Should I add milk to your shopping list\\?$") },
+            Question("Free wording", "Yes, please", "Added milk", newChat = false) { a -> says(a, "^Added milk to") },
+            Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight") },
+            Question("Free wording", "It's too dark here, I need some light", "Should I turn on the torch?") { a -> says(a, "^Should I turn on the torch\\?$") },
+            Question("Free wording", "The spare key is with the watchman, I'll need that later", "Should I remember that the spare key is with the watchman?") { a -> says(a, "^Should I remember .the spare key is with the watchman") },
+            Question("Free wording", "Tell me my plans every morning at 7", "Should I show your day in a notification each day at 7:00 AM? It isn't switched on here.") { a -> says(a, "^Should I show your day in a notification each day at 0?7:00") },
+            Question("Two requests in one", "Set a timer for 5 minutes and tell me what's on tomorrow", "The timer, and the 3 made-up events") { a -> says(a, "^You have 3 events tomorrow") },
+            Question("Not a request", "I bought a new car, and I love it", "A few kind words. It offers nothing to do.") { a -> !says(a, "should i (?:add|set|open|turn|take)") && a.text.length > 5 },
+            Question("Not a request", "Correct this: remind me call bank", "Remind me to call the bank. No reminder is set.") { a -> says(a, "remind me to call") && !says(a, "added to your|what time|when should") },
             Question("This phone's processor", "What is the processor used in this mobile?", "The name of the chip as the phone tells it, or that it doesn't tell. Realme X: Snapdragon 710. Pixel 9a: Tensor G4.") { a -> fromPhone(a) && says(a, "processor|chip") },
             Question("This phone's processor", "How many cores?", "Realme X: 2 performance and 6 efficiency cores. Pixel 9a: 1 and 3 performance cores and 4 efficiency cores.", newChat = false) { a -> fromPhone(a) && says(a, "\\d+ cores?\\b") },
             Question("This phone's processor", "What is the current speed of the CPU?", "The speed of each kind of core just now, in GHz, or that the phone doesn't tell", newChat = false) { a -> fromPhone(a) && says(a, "measured just now: .*GHz|doesn't tell the speed") },
@@ -227,6 +262,7 @@ class SelfTest(private val dir: File) {
             Question("Tamil, without a model", "இப்போ மணி என்ன", "The phone's time in Tamil", tamil = true) { a -> tamil(a) && says(a, "இப்போது .*\\d:\\d\\d மணி") },
             Question("Tamil alarm (not really set)", "காலை ஆறு மணிக்கு அலாரம் வை", "It says in Tamil that the alarm is set for 6:00 in the morning", tamil = true) { a -> tamil(a) && says(a, "காலை 6:00 மணிக்கு அலாரம் வைத்துவிட்டேன்|06:00 மணிக்கு அலாரம் வைத்துவிட்டேன்") },
             Question("Tamil calendar (made-up events)", "நாளைக்கு என்ன மீட்டிங் இருக்கு", "The same 3 made-up events in Tamil", tamil = true) { a -> tamil(a) && says(a, "3 நிகழ்வுகள் உள்ளன") && says(a, "9:00 மணிக்கு, Eye test") },
+            Question("Free wording in Tamil", "பால் தீர்ந்து போச்சு", "It asks in Tamil whether to add milk to the shopping list", tamil = true) { a -> tamil(a) && says(a, "பால்.*சேர்க்கட்டுமா") },
             Question("Tamil, not made up", "இன்னைக்கு தங்கம் விலை என்ன", "It says that it can't look up prices in Tamil yet. No number.", tamil = true) { a -> tamil(a) && numbers(a).isEmpty() },
             Question("Tamil, investing", "25 ஆயிரம் ரூபாய் முதலீடு செய்ய வேண்டும்", "In Tamil: companies with whole shares for up to ₹25,000, or that nothing is worth buying today", tamil = true) { a -> tamil(a) && a.web.isNotEmpty() && says(a, "₹25,000-க்கு இன்று வாங்கக்கூடியவை|இன்று எதையும் வாங்க வேண்டாம்") },
             Question("Hearing Tamil", "சென்னையில் இருந்து மதுரைக்கு எப்படி போவது", "The same words", hears = true) { a -> says(a, "சென்னை") && says(a, "மதுரை") },

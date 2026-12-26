@@ -258,7 +258,7 @@ private fun AdvancedPage(hub: Hub) {
     var threads by remember { mutableStateOf(hub.store.threads) }
     Section("Processor") {
         FreeRow {
-            RowText("Cores for answers", if (lite) "Only for ${Models.LFM.name}, which does the short corrections." else "Auto is the fastest on this phone. Try 2 if it gets hot.")
+            RowText("Cores for answers", if (lite) "Only for ${Models.LFM.name}, which does the short rewordings." else "Auto is the fastest on this phone. Try 2 if it gets hot.")
             Choices(listOf(0, 2, 4, 6).map { it to if (it == 0) "Auto" else "$it" }, threads) { threads = it; hub.setThreads(it) }
         }
         // measured for llama.cpp only

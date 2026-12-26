@@ -182,6 +182,35 @@ class ClockTalkTest {
         chat("அம்மாவுக்கு போன் பண்ண ஞாபகப்படுத்து" to "? எப்போது*", "நாளை காலை பத்து மணிக்கு" to "Sun 27 10:00 | அம்மாவுக்கு போன் பண்ண")
     }
 
+    // Sunday, 27 December 2026, 12:06 AM
+    private val night = PhoneNow(1_798_310_160_000, india, false)
+    private fun talk(at: PhoneNow, vararg l: Pair<String, String?>) { var p: Pending? = null; for ((q, w) in l) { val s = ClockTalk.step(q, at, p); p = (s as? Step.Ask)?.next; val g = told(s); assertTrue("$q\n   wanted $w\n   got    $g", g == w || w != null && w.endsWith("*") && g?.startsWith(w.dropLast(1)) == true) } }
+
+    @Test fun tomorrowAfterMidnight() {
+        val which = "? It is past midnight. Do you mean 7:00 AM this morning, Sunday 27 December, or on Monday 28 December?"
+        for (a in listOf("This morning", "today", "Sunday", "this morning please", "the 27th", "yes, this morning")) talk(night, "I want to set alarm for tomorrow seven AM." to which, a to "Sun 07:00")
+        for (a in listOf("Monday", "tomorrow", "on Monday", "28th")) talk(night, "I want to set alarm for tomorrow seven AM." to which, a to "? The Clock app takes*")
+        talk(night, "wake me up at 7 AM tomorrow" to which, "no" to "- Okay, I haven't set anything."); talk(night, "wake me up at 7 AM tomorrow" to which, "What is I2C?" to null)
+        talk(night, "remind me to call the bank tomorrow at 5 PM" to "? It is past midnight. Do you mean 5:00 PM today, Sunday 27 December, or on Monday 28 December?", "Monday" to "Mon 28 17:00 | Call the bank")
+        talk(night, "remind me to call the bank tomorrow at 5 PM" to "? It is past midnight*", "today" to "Sun 27 17:00 | Call the bank")
+        talk(night, "wake me tomorrow at 7" to "? 7 in the morning or 7 in the evening?", "morning" to which, "this morning" to "Sun 07:00")
+        talk(night, "நாளை காலை 7 மணிக்கு அலாரம் வை" to "? காலை 7:00 மணி: இன்றா, ஞாயிற்றுக்கிழமை? நாளையா, திங்கட்கிழமை?", "இன்று" to "Sun 07:00")
+        talk(night, "நாளைக்கு காலைல 7 மணிக்கு பேங்க் போக ஞாபகப்படுத்து" to "? காலை 7:00 மணி: இன்றா*", "நாளைக்கு" to "Mon 28 07:00 | *")
+        // there is no doubt
+        talk(night, "set an alarm for 7 AM" to "Sun 07:00"); talk(night, "set an alarm for today at 7 AM" to "Sun 07:00"); talk(night.copy(time = night.time + 5 * 3_600_000L), "set an alarm for tomorrow at 4 AM" to "Mon 04:00"); talk(now, "set an alarm for tomorrow at 6 AM" to "Sun 06:00")
+        // seven has passed: tomorrow can only be tomorrow
+        talk(night.copy(time = night.time + 3 * 3_600_000L), "set an alarm for tomorrow at 2 AM" to "Mon 02:00")
+    }
+
+    @Test fun remindersInOtherWords() {
+        val bank = "Sun 27 17:00 | Call the bank"
+        listOf("Set a remainder to call the bank tomorrow at 5 PM", "You have to remind me tomorrow 5 PM to call the bank", "Don't let me forget to call the bank tomorrow at 5 PM", "Don't forget to remind me to call the bank tomorrow at 5 PM", "remind call the bank tomorrow 5 PM",
+            "reminder to call the bank tomorrow at 5 PM", "Tomorrow at 5 PM remind me to call the bank", "tomorrow 5 PM, please remind me to call the bank", "set the reminder at 5 PM tomorrow as call the bank", "I would like to set a reminder to call the bank tomorrow at 5 PM").forEach { assertEquals(it, bank, ask(it)) }
+        assertEquals("Sun 27 10:00 | Meeting", ask("Tomorrow I have a meeting at 10 AM, remind me")); assertEquals("Sat 26 20:00 | Medicine", ask("kindly remind me at 8 PM regarding the medicine")); assertEquals("? What should I remind you about?", ask("Set a remainder for tomorrow 7 AM"))
+        assertEquals("? At what time should I remind you?", ask("remind me call bank tomorrow")); assertEquals("Sun 07:00", ask("tomorrow set an alarm for 7 AM"))
+        listOf("What is the remainder of 17 divided by 5?", "find the remainder when 7 is divided by 2", "Correct this: remind me call bank", "Don't forget to add a semicolon", "remind yourself to be brief", "I have a meeting at 10 AM tomorrow", "Yesterday I set a reminder and it didn't ring").forEach { assertEquals(it, null, ask(it)) }
+    }
+
     @Test fun saysWhereATaskWent() {
         fun said(q: String, how: Result) = (ClockTalk.step(q, now) as Step.Do).let { ClockTalk.done(it.act, how, now, it.tamil) }
         val q = "remind me to call the bank tomorrow at 5 pm"

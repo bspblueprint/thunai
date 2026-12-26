@@ -42,9 +42,9 @@ object ClockTalk {
     }
 
     /** What is wanted, as far as it was said. */
-    data class Wish(val kind: Kind, val heard: Heard, val label: String, val tamil: Boolean, /** "Remind me" needs a time, a task only a day. */ val reminds: Boolean = false) { val timer get() = kind == Kind.Timer }
+    data class Wish(val kind: Kind, val heard: Heard, val label: String, val tamil: Boolean, /** "Remind me" needs a time, a task only a day. */ val reminds: Boolean = false, /** After midnight it was asked which day "tomorrow" is. */ val sureDay: Boolean = false) { val timer get() = kind == Kind.Timer }
     /** After a question. [yes] is what a plain "yes" would mean. [asked] is the question, by which one knows whether it was the last thing said. */
-    data class Pending(val wish: Wish, val asked: String, val yes: Wish? = null, /** Then "yes" opens this. */ val opens: Act? = null)
+    data class Pending(val wish: Wish, val asked: String, val yes: Wish? = null, /** Then "yes" opens this. */ val opens: Act? = null, /** The day that is about to begin, when "tomorrow" was said after midnight. [wish] is the day after it. */ val sooner: Wish? = null)
 
     sealed interface Step {
         data class Do(val act: Act, val tamil: Boolean) : Step
@@ -53,7 +53,7 @@ object ClockTalk {
     }
 
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
-    internal const val POLITE = "(?:(?:hey|hi|ok|okay|please|kindly|just|now|so|and|also|then|thunai|துணை|can you|could you|will you|would you|i want you to|i want to|i need to|i'd like to|help me|let us|let's|you|to)[ ,]+)*"
+    internal const val POLITE = "(?:(?:hey|hi|ok|okay|please|kindly|just|now|so|and|also|then|thunai|துணை|can you|could you|will you|would you|i want you to|i want to|i need to|i'd like you to|i'd like to|i would like you to|i would like to|you have to|you need to|you must|you should|make sure to|help me|let us|let's|you|to)[ ,]+)*"
     private const val ALARM = "(?:alarms?(?: ?clock)?|அலாரம்|அலாரத்தை|அலார்ம்|அலாரம|அலாரமை|ஆலாரம்|அலரம்)"
     private const val TIMER = "(?:timers?|டைமர்|டைமரை|டைமர|டைம்மர்)"
     private const val VERB = "(?:set(?: up)?|put|keep|create|add|make|schedule|fix|start|give|turn on|switch on|i need|i want|need|want|get|run|செட்|வை)"
@@ -85,6 +85,12 @@ object ClockTalk {
         val q = question.trim().trimEnd('.', '!', '?', ' ').replace(Regex("\\s+"), " ")
         if (before != null) answered(q, before, now)?.let { return it }
         if (!mayBe(q)) return null
+        val r = Rewording.of(q, now)
+        if (r != q) return plainStep(r, now) ?: plainStep(q, now)
+        return plainStep(q, now)
+    }
+
+    private fun plainStep(q: String, now: PhoneNow): Step? {
         if (undo.containsMatchIn(q) && !work.containsMatchIn(q) && !notThis.containsMatchIn(q)) return Step.Say(
             if (isTamil(q)) "அலாரத்தையும் டைமரையும் என்னால் வைக்க மட்டுமே முடியும். மாற்றவோ நிறுத்தவோ Clock app ஐ திறக்கவும்." else "I can set alarms and timers, but not change or stop them. Say \u201copen Clock\u201d to do that there.",
         )
@@ -152,6 +158,13 @@ object ClockTalk {
         val w = p.wish
         if (no.matches(q)) return Step.Say(if (w.tamil || isTamil(q)) "சரி, எதுவும் வைக்கவில்லை." else if (w.kind == Kind.Task) "Okay, I haven't added anything." else "Okay, I haven't set anything.")
         if (p.opens != null) return if (yes.matches(q) || r("^(?:please )?open (?:it|them|the (?:sync )?settings|sync settings|(?:google |the )*calendar(?: app)?)(?: please)?$").matches(q)) Step.Do(p.opens, w.tamil) else null
+        if (p.sooner != null) {
+            if (soonest.matches(q)) return go(p.sooner, now)
+            if (latest.matches(q)) return go(w, now)
+            // "Monday" and "the 28th" name one of the two
+            val day = Times.find(q, now.clock24).takeIf { it.rest.replace(around, "").isBlank() }?.day
+            if (day is Day.Weekday || day is Day.Date) for (one in listOf(p.sooner, w)) { val c = calendar(now, first(one.heard.clock!!, one.heard.day, now)!!); if (day is Day.Weekday && c.get(Calendar.DAY_OF_WEEK) == day.day || day is Day.Date && c.get(Calendar.DAY_OF_MONTH) == day.day) return go(one, now) }
+        }
         if (yes.matches(q)) return p.yes?.let { go(it, now) }
         if (q.length > 60) return null
         // a whole new request
@@ -182,6 +195,17 @@ object ClockTalk {
         return go(w.copy(heard = old.copy(clock = clock, seconds = h.seconds ?: old.seconds.takeIf { h.clock == null }, day = h.day ?: old.day, unclear = h.unclear, several = h.several, part = h.part ?: old.part)), now)
     }
 
+    /** For what the model picked out of free wording: the same questions and checks as for a request that the rules know. */
+    fun make(kind: Kind, heard: Heard, label: String, tamil: Boolean, now: PhoneNow): Step = go(Wish(kind, heard, label, tamil, reminds = kind == Kind.Task), now)
+
+    /** [act] as something that is still to be agreed to: "an alarm for 6:00 AM tomorrow, Sunday". */
+    fun offer(act: Act, now: PhoneNow, tamil: Boolean): String = when (act) {
+        is Act.Alarm -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d ${tamilTime(now, act.at)} மணிக்கு அலாரம்" else "an alarm for ${PhoneFacts.time(now, act.at)} $d" }
+        is Act.Timer -> if (tamil) "${long(act.seconds, true, forIt = true)} டைமர்" else "a timer for ${long(act.seconds, false)}"
+        is Act.Task -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d${if (act.timed) " ${tamilTime(now, act.at)} மணிக்கு" else ""} \u201c${act.title}\u201d நினைவூட்டல்" else "a reminder, \u201c${act.title}\u201d, ${if (act.timed) PhoneFacts.time(now, act.at) + " " else ""}$d" }
+        else -> ""
+    }
+
     private fun go(w: Wish, now: PhoneNow): Step {
         val h = w.heard; val ta = w.tamil
         fun ask(text: String, wish: Wish = w, yes: Wish? = null) = Step.Ask(text, Pending(wish, text, yes))
@@ -208,6 +232,7 @@ object ClockTalk {
             val left = both(clock).let { l -> if (h.day == Day.In(0)) l.filter { first(it, Day.In(0), now)!! > now.time } else l }
             clock = left.singleOrNull() ?: return ask(if (ta) halvesTamil(clock) else halves(clock))
         }
+        whichMorning(w, clock, now)?.let { return it }
         val at = first(clock, h.day, now) ?: return ask(if (ta) "அந்த நாள் புரியவில்லை. எந்த நாளில், எத்தனை மணிக்கு?" else "I don't know that day. For which day and time should I set it?", w.copy(heard = Heard(null, null, null, "")))
         val soon = next(clock.hour, clock.minute, now)
         val days = (h.day as? Day.Every)?.days.orEmpty()
@@ -246,6 +271,7 @@ object ClockTalk {
             val left = both(clock).let { l -> if (h.day == Day.In(0)) l.filter { first(it, h.day, now)!! > now.time } else l }
             clock = left.singleOrNull() ?: return ask(if (ta) halvesTamil(clock) else halves(clock))
         }
+        whichMorning(w, clock, now)?.let { return it }
         val at = first(clock, h.day, now) ?: return ask(if (ta) "அந்த நாள் புரியவில்லை. எப்போது?" else "I don't know that day. When is it?", w.copy(heard = Heard(null, null, null, "")))
         if (at <= now.time) return ask(
             if (ta) "இன்று ${tamilTime(now, at)} மணி கடந்துவிட்டது. நாளைக்கு வைக்கட்டுமா?" else "${PhoneFacts.time(now, at)} today has already passed. Should I make it tomorrow?",
@@ -253,6 +279,22 @@ object ClockTalk {
         )
         return Step.Do(Act.Task(w.label, at, true, (h.day as? Day.Every)?.days.orEmpty()), ta)
     }
+
+    /** Before anyone has slept, "tomorrow at 7" is mostly the morning that comes next, although the calendar calls that today. */
+    private fun whichMorning(w: Wish, clock: Times.Clock, now: PhoneNow): Step? {
+        if (w.sureDay || w.heard.day != Day.In(1) || calendar(now).get(Calendar.HOUR_OF_DAY) >= LATE) return null
+        val soon = first(clock, Day.In(0), now)!!; val later = first(clock, Day.In(1), now)!!
+        if (soon <= now.time) return null
+        val a = calendar(now, soon); val b = calendar(now, later); val time = PhoneFacts.time(now, soon)
+        val text = if (w.tamil) "${tamilTime(now, soon)} மணி: இன்றா, ${TAMIL_DAYS[a.get(Calendar.DAY_OF_WEEK) - 1]}? நாளையா, ${TAMIL_DAYS[b.get(Calendar.DAY_OF_WEEK) - 1]}?"
+            else "It is past midnight. Do you mean $time ${if (clock.hour < 12) "this morning" else "today"}, ${date(now, soon)}, or on ${date(now, later)}?"
+        fun on(d: Int) = w.copy(heard = w.heard.copy(clock = clock, day = Day.In(d)), sureDay = true)
+        return Step.Ask(text, Pending(on(1), text, sooner = on(0)))
+    }
+    private fun date(now: PhoneNow, at: Long) = PhoneFacts.date(now, at).substringBeforeLast(' ').replace(",", "")
+    private const val LATE = 4
+    private val soonest = r("^(?:(?:for|on|i mean|the|it's|yes|yeah)[ ,]+)*(?:this (?:coming )?morning|today(?:'s)?(?: morning)?|this one|first(?: one)?|1st|now|the next one|in the morning|morning|இன்று$|இன்னைக்கு$|இன்னிக்கு$|இன்றைக்கு$|இன்று காலை|இன்னைக்கு காலை|இந்த காலை|முதல்)[ ,.]?(?: itself| please| only| [\\p{L}\\p{M}]+)?$")
+    private val latest = r("^(?:(?:for|on|i mean|the|it's|no)[ ,]+)*(?:tomorrow(?: morning)?|second(?: one)?|2nd|last(?: one)?|later(?: one)?|the day after|நாளை|நாளைக்கு|இரண்டாவது)[ ,.]?(?: itself| please| only)?$")
 
     private fun both(c: Times.Clock) = listOf(Half.AM, Half.PM).map { c.copy(hour = c.hour % 12 + if (it == Half.PM) 12 else 0, half = it) }
 
