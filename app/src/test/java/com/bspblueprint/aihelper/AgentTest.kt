@@ -85,6 +85,10 @@ class AgentTest {
         check("My door code is 4521, I'll need it some day", "note: my door code is 4521", null); check("குடை ஆபீஸ்ல இருக்கு, அப்புறம் தேடுவேன்", "note: குடை ஆபீஸ்ல இருக்கு", "“குடை ஆபீஸ்ல இருக்கு”: இதை நினைவில் வைக்கட்டுமா?")
         check("Tell me my plans every morning at 7", "brief: on ; 7 AM", "Should I show your day in a notification each day at 7:00 AM?"); check("I want my day read out each morning", "brief: on", "Should I show your day in a notification each day?")
         check("No more morning updates please", "brief: off", "Should I switch the morning brief off?"); check("I like your voice", "brief: on ; 7 AM", null); check("காலை அறிவிப்பை நிறுத்து", "brief: off", "காலைச் சுருக்கத்தை நிறுத்தட்டுமா?")
+        // the calendar's rules know these, and no model is asked
+        fun each(q: String) = Agent.eachMorning(q, now)?.let { Agent.offer(listOf(it), now) }
+        assertEquals("Should I show your day in a notification each day at 7:00 AM?", each("Tell me my plans every morning at 7")); assertEquals("Should I show your day in a notification each day at 6:30 AM?", each("Read my calendar to me daily at 6:30 AM"))
+        for (q in listOf("What's on my calendar tomorrow?", "Do I have meetings every Monday?", "Don't tell me my plans every morning", "I run every morning at 6", "Tell me a joke every morning", "Remind me every day at 7 to take my medicine")) assertNull(q, each(q))
         assertEquals("I'll show your day in a notification each day at 7:15 AM. Before that, allow notifications under Settings, Morning brief.", Agent.brief(true, 435, false, true, now, false))
     }
 }
