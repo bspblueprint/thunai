@@ -1,6 +1,9 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.SelfTest.Answer
+import com.bspblueprint.aihelper.notes.NoteKeeper
+import com.bspblueprint.aihelper.notes.Remembered
+import com.bspblueprint.aihelper.phone.PhoneNow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -24,6 +27,16 @@ class SelfTestTest {
         assertTrue(right("How do I open a core dump in GDB?", "gdb ./app core")); assertFalse(right("How do I open a core dump in GDB?", "gdb core"))
         assertFalse(right("How do I debug a program on my board with gdbserver?", "target remote 192.168.1.50:2345"))
         assertFalse(right("How do I boot an arm64 kernel in U-Boot?", "bootz arm64"))
+    }
+
+    /** The questions about notes, answered as the app answers them. */
+    @Test fun notesAreChecked() {
+        val keeper = NoteKeeper(Remembered(null)); val now = PhoneNow(1_798_262_780_000, java.util.TimeZone.getTimeZone("Asia/Kolkata"), false); var last: String? = null
+        val asked = SelfTest.QUESTIONS.filter { it.group.startsWith("Remembering") || it.group.startsWith("Forgetting") }; assertEquals(7, asked.size)
+        for (q in asked) {
+            val a = (keeper.act(q.ask, now, last.takeUnless { q.newChat }) ?: keeper.find(q.ask, now) ?: keeper.nothing(q.ask, emptyList()))!!.text; last = a
+            assertTrue("${q.ask}: $a", SelfTest.right(q, Answer(a, "no model", voice = listOf(a)))); assertFalse("made up by the model", SelfTest.right(q, Answer(a, "Gemma 4", voice = listOf(a))))
+        }
     }
 
     /** All of these were written by a phone. */
