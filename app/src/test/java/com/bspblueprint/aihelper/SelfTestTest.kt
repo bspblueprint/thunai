@@ -60,6 +60,14 @@ class SelfTestTest {
         assertTrue(ok("What is the P/E ratio?", "ITC's P/E ratio is 19.7: the price is 19.7 times the profit of a year.")); assertFalse(ok("What is the P/E ratio?", "I couldn't get ITC's P/E ratio just now, so I won't guess."))
     }
 
+    @Test fun plansAreChecked() {
+        fun ok(ask: String, text: String, web: String = "Screener.in") = SelfTest.right(q(ask), Answer(text, web = web))
+        val q = "I want to invest 25,000 rupees today"
+        val plan = "For ₹25,000 today I would buy 9 shares of Infosys. That costs ₹9,752, and ₹15,248 stays.\n\n- **Infosys:** buy now. P/E is 14.3."
+        assertTrue(ok(q, plan)); assertFalse("made up by the model", ok(q, plan, web = "")); assertFalse("too much", ok(q, plan.replace("9,752", "29,752"))); assertFalse("no plan", ok(q, "You could put 60% in index funds and 40% in debt funds.")); assertTrue(ok(q, "I wouldn't buy anything today. I looked at the numbers of 25 companies."))
+        assertTrue(ok("I want to invest 10,000 in shares for 6 months", com.bspblueprint.aihelper.web.PlanAnswers.soon(false), web = "")); assertFalse(ok("I want to invest 10,000 in shares for 6 months", "Buy 5 shares of Infosys.", web = ""))
+    }
+
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {
         val all = SelfTest.QUESTIONS.take(2).map { it to Answer("200 boards") } + (SelfTest.QUESTIONS.first { it.hears } to Answer("", skipped = "Tamil for the live chat isn't on this phone"))
         val r = SelfTest.report("head", all, "")

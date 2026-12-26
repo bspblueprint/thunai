@@ -49,6 +49,7 @@ class Fundamentals(
     val debt: Double?, val debtToEquity: Double?, /** How many times the profit covers the interest. */ val cover: Double?,
     val owners: Map<String, Double>, /** In points, over a year. */ val promoterChange: Double?, val pledged: Double?,
     /** A bank or lender: its debts are its business. */ val lender: Boolean,
+    /** The newest quarter, "Sep 2026", and by how many percent its profit is over that of the same quarter a year before. */ val quarter: String? = null, val quarterProfit: Double? = null,
 ) {
     /**
      * A one-time gain or loss is in the year's profit, as when a company splits in two. The P/E ratio leaves it out and the profit per share doesn't, so the two no longer
@@ -99,6 +100,7 @@ object StockReader {
         val lender = pl.any { label(it[0]).startsWith("Financing", true) }
         // quarterly numbers come first, and one year is four quarters
         val firstOwners = sh.drop(1).indexOfFirst { it.isNotEmpty() && it[0].isEmpty() }.let { if (it < 0) sh else sh.take(it + 1) }
+        val quarter = sameQuarter(row(Page.part(html, "quarters", "</section>")?.let(Page::rows).orEmpty(), "Net Profit"))
         val owners = listOf("Promoters", "FIIs", "DIIs", "Government", "Public").mapNotNull { n -> last(row(firstOwners, n))?.let { n to it } }.toMap(LinkedHashMap())
         val promoters = row(firstOwners, "Promoters").values.toList()
         val book = one("Book Value")
@@ -113,7 +115,16 @@ object StockReader {
             cover = year?.let { y -> interest.getValue(y).takeIf { it > 0 }?.let { i -> (before.getValue(y) + i) / i } },
             owners = owners, promoterChange = if (promoters.size >= 5) promoters.last() - promoters[promoters.size - 5] else null,
             pledged = Regex("pledged[^%<]{0,40}?([0-9]+(?:\\.[0-9]+)?)\\s*%", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.toDoubleOrNull(), lender = lender,
+            quarter = quarter?.first, quarterProfit = quarter?.second,
         )
+    }
+
+    /** From profits by quarter, "Sep 2026": the newest one, and its growth in percent over the same months a year before. Null when that can't be told. */
+    fun sameQuarter(profits: Map<String, Double>): Pair<String, Double>? {
+        val (name, now) = profits.entries.lastOrNull() ?: return null
+        val year = name.takeLast(4).toIntOrNull() ?: return null
+        val before = profits[name.dropLast(4) + (year - 1)]?.takeIf { it > 0 } ?: return null
+        return name to (now / before - 1) * 100
     }
 
     /** What Yahoo's chart holds: the price now, the last close before that, and the closing prices. */
@@ -164,10 +175,10 @@ object StockAnswers {
 
     private fun n(v: Double, digits: Int = 2) = MarketAnswers.number(v, true, digits)
     /** Three digits are enough: 19.7, 1.20, 2,340. */
-    private fun short(v: Double) = n(v, if (abs(v) >= 100) 0 else if (abs(v) >= 10) 1 else 2)
-    private fun pc(v: Double) = (if (abs(v) >= 10) String.format(Locale.ENGLISH, "%.1f", v).removeSuffix(".0") else String.format(Locale.ENGLISH, "%.2f", v).trimEnd('0').trimEnd('.')) + "%"
+    internal fun short(v: Double) = n(v, if (abs(v) >= 100) 0 else if (abs(v) >= 10) 1 else 2)
+    internal fun pc(v: Double) = (if (abs(v) >= 10) String.format(Locale.ENGLISH, "%.1f", v).removeSuffix(".0") else String.format(Locale.ENGLISH, "%.2f", v).trimEnd('0').trimEnd('.')) + "%"
     private fun crore(v: Double) = if (v >= 100_000) "₹${String.format(Locale.ENGLISH, "%.2f", v / 100_000)} lakh crore" else if (v < 0) "-₹${n(-v, 0)} crore" else "₹${n(v, 0)} crore"
-    private const val ONE_OFF = "A one-time gain or loss is in the profit"
+    internal const val ONE_OFF = "A one-time gain or loss is in the profit"
     private fun rupees(v: Double, s: Stock) = if (s.company.index) n(v) else MarketAnswers.sign(s.currency) + n(v)
 
     /** The usual questions about a business, answered from its numbers with common rules of thumb. A question whose number is missing is left out. */
@@ -180,6 +191,8 @@ object StockAnswers {
         if (!f.lender) check(f.roce, { it >= 15 }) { v, _ -> "Return on capital is ${pc(v)} (good from 15%)" }
         check(f.sales5 ?: f.sales3, { it >= 10 }) { v, _ -> "Sales grew ${pc(v)} a year over ${if (f.sales5 != null) 5 else 3} years (good from 10%)" }
         if (!f.oneOff) check(f.profit5 ?: f.profit3, { it >= 10 }) { v, _ -> "Profit grew ${pc(v)} a year over ${if (f.profit5 != null) 5 else 3} years (good from 10%)" }
+        // a year's numbers can hide that it went wrong since
+        check(f.quarterProfit?.takeIf { abs(it) < 300 }, { it >= -5 }) { v, _ -> "Profit in the last quarter${f.quarter?.let { " ($it)" }.orEmpty()} was ${pc(abs(v))} ${if (v < 0) "lower" else "higher"} than a year before" }
         if (!f.lender) check(f.debtToEquity, { it <= 0.5 }) { v, _ -> if (v < 0.01) "Almost no debt" else "Debt is ${String.format(Locale.ENGLISH, "%.2f", v)} times the owners' money (good up to 0.5)" }
         if (!f.lender) check(f.cover?.takeIf { (f.debtToEquity ?: 0.0) >= 0.01 }, { it >= 3 }) { v, _ -> "Profit covers the interest ${if (v > 99) "more than 99" else short(v)} times (good from 3)" }
         val pe = f.pe; val usual = s.usualPe
@@ -254,8 +267,9 @@ object StockAnswers {
         if (f == null) missing += "fundamentals"
         val main = f?.let { listOfNotNull(it.pe?.let { v -> "P/E ratio ${short(v)}" }, it.cap?.let { v -> "market value ${crore(v)}" }, it.roe?.takeIf { _ -> !it.oneOff }?.let { v -> "return on equity ${pc(v)}" }, it.dividend?.let { v -> "dividend yield ${pc(v)}" }) }.orEmpty()
         return listOf(
-            if (advice) "Whether to buy or sell is your decision; I can only show the numbers." else null,
+            if (advice) "Whether to buy or sell is your decision; I can show the numbers and what they say." else null,
             price(s, zone, clock24),
+            if (advice) PlanAnswers.about(s) else null,
             if (main.isEmpty()) null else main.joinToString(", ").replaceFirstChar { it.uppercase() } + ".",
             if (c.size < 3) null else "${c.count { it.first }} of ${c.size} common checks look good." + (c.filter { !it.first }.takeIf { it.isNotEmpty() }?.let { l -> " To watch: " + l.take(2).joinToString("; ") { it.second.substringBefore(" (").replaceFirstChar { ch -> if (it.second.startsWith("P/E")) ch else ch.lowercaseChar() } } + "." } ?: ""),
             if (f != null) "The chart and the details are on the screen." else null,

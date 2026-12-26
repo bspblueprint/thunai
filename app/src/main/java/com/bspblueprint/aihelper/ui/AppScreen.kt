@@ -213,7 +213,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
     val last = hub.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(hub.messages.size, last) { 
         // a card can be longer than the screen: then the question and the answer above it show, and not its end
-        if (hub.messages.lastOrNull()?.cards?.isNotEmpty() == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
+        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
         else if (hub.messages.isNotEmpty()) list.scrollToItem(hub.messages.size - 1, Int.MAX_VALUE / 2)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -292,6 +292,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
         if (m.text.isEmpty() && writing) TypingDots()
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
+        m.plan?.let { PlanView(it) }
         if (m.sources.isNotEmpty()) Text("From your notes: " + m.sources.joinToString("; "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         // the right command stands here also when the model garbled it
         if (m.commands.isNotEmpty() && !writing) SelectionContainer { Text(bold("From the command list: " + m.commands.joinToString(", ") { "`$it`" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
@@ -390,7 +391,7 @@ private fun VoiceLine(hub: Hub) {
         hub.transcribing -> "Turning your words into text…"
         hub.speaking -> "Speaking… tap stop to end it."
         hub.waiting != null -> "Your question waits until the models are loaded: ${hub.waiting}"
-        hub.checking -> "Getting the latest value…"
+        hub.checking -> hub.checkingWhat.ifEmpty { "Getting the latest value…" }
         else -> null
     } ?: return
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
