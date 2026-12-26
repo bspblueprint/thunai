@@ -103,6 +103,7 @@ object MathPrompt {
     // ---------- what is said about the check ----------
 
     fun checked(tamil: Boolean) = if (tamil) "சரிபார்த்தது: செயலி இந்தக் கணக்கை வேறு வழியிலும் செய்தது. அதே விடை வந்தது." else "Checked: the app worked the problem out in a second way and got the same answer."
+    fun likely(tamil: Boolean, other: String) = if (tamil) "இரண்டு முறை செய்தபோதும் இதே விடை வந்தது, ஆனால் வேறு வழியில் $other வந்தது. உங்கள் புத்தகத்துடன் ஒப்பிடுங்கள்." else "Probably right: I got this answer twice, but another way gave $other. Compare it with your book."
     fun twice(tamil: Boolean) = if (tamil) "சரிபார்த்தது: இரண்டாவது முறை செய்தபோதும் அதே விடை வந்தது." else "Checked: a second try gave the same answer."
     fun checking(tamil: Boolean) = if (tamil) "சரிபார்க்கிறேன்…" else "Checking the answer…"
     fun onceMore(tamil: Boolean) = if (tamil) "வேறு வழியில் வேறு விடை வந்தது. மீண்டும் ஒருமுறை செய்கிறேன்…" else "A second way gave another answer. Working it out once more…"

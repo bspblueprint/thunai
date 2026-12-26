@@ -27,10 +27,11 @@ fun main(a: Array<String>) {
         while (true) { val g = ask(turn, 400); wrote += g.wrote; lines.add(g.text); lines.end(); val s = lines.slip ?: break; if (++goes > 3) break; turn = MathPrompt.goOn(chat, lines, s); lines.goOn() }
         val g2 = ask(MathPrompt.inSigns(q), 120); wrote += g2.wrote
         val second = MathCheck.setup(g2.text); val answer = MathCheck.answer(lines.text)
-        val how = if (answer == null) "none" else if (second == null) "unchecked" else when (MathCheck.agree(answer, second)) { null -> "unchecked"; true -> "agree"; false -> "differ" }
-        var again = ""
-        if (how == "differ") for (seed in 2..3) { val l = MathLines(ta) {}; val g = ask(chat, 400, 0.7, seed); l.add(g.text); l.end(); val an = MathCheck.answer(l.text).orEmpty(); again += " || AGAIN $seed ${if (l.slip != null) "slip" else ""} ${MathCheck.agree(an, second!!)} $an" }
-        listOf(id, how, "$wrote", "${lines.fixed}", "$goes", answer.orEmpty(), g2.text + " => " + second?.shown + again, lines.text)
+        var how = if (answer == null) "none" else if (second == null) "unchecked" else when (MathCheck.agree(answer, second)) { null -> "unchecked"; true -> "agree"; false -> "differ" }
+        var text = lines.text; var shown = answer
+        if (how == "differ") { val m = MathLines(ta) {}; val g = ask(chat, 400, 0.7, 2); wrote += g.wrote; m.add(g.text); m.end(); val now = MathCheck.answer(m.text)
+            if (m.slip == null && now != null && MathCheck.agree(now, second!!) == true) { how = "corrected"; text = m.text + "\nBEFORE: $answer"; shown = now } else if (now != null && MathCheck.sameAnswer(answer!!, now)) how = "likely" }
+        listOf(id, how, "$wrote", "${lines.fixed}", "$goes", shown.orEmpty(), g2.text + " => " + second?.shown, text)
     }) }.forEach { println("@@[" + it.get().joinToString(",") { x -> esc(x) } + "]") }
     pool.shutdown()
 }

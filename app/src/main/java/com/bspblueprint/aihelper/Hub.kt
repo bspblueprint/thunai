@@ -1160,6 +1160,7 @@ class Hub(private val app: Application) {
                 val done = write(chat, MAX_MATHS, temp = 0.7f) { more.add(it) }; more.end()
                 val now = MathCheck.answer(more.text)
                 if (done.code == ChatResult.DONE && more.slip == null && now != null && MathCheck.agree(now, second) == true) { shown = more.text; note = MathPrompt.corrected(tamil, now) }
+                else if (now != null && MathCheck.sameAnswer(answer, now)) note = MathPrompt.likely(tamil, second.shown)
                 Log.i("AiHelper", "maths: once more gives '$now'")
             }
             Log.i("AiHelper", "maths: second way '${written.toString().replace("\n", " / ")}' gives ${second?.answers}, answer '$answer', ${lines.fixed} put right")

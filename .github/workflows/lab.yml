@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        k: [0, 1, 2, 3, 4, 5]
+        k: [0, 1, 2]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
@@ -21,7 +21,8 @@ jobs:
           sed -n '1p' lab/args
           curl -fsSL -o /tmp/k.zip https://github.com/JetBrains/kotlin/releases/download/v2.3.21/kotlin-compiler-2.3.21.zip; unzip -q /tmp/k.zip -d /tmp/k
           p=app/src/main/java/com/bspblueprint/aihelper
-          /tmp/k/kotlinc/bin/kotlinc -nowarn $p/maths/{Exact,Algebra,Solution,SolveSigns,SolveWords,MathText,Tutor,MathCheck,MathLines}.kt lab/kt/Lab.kt -d /tmp/lab.jar -include-runtime
+          /tmp/k/kotlinc/bin/kotlinc -nowarn $p/maths/{Exact,Algebra,Solution,SolveSigns,SolveWords,MathText,Tutor,MathCheck,MathLines,MathParts}.kt lab/kt/Lab.kt -d /tmp/lab.jar -include-runtime
           ~/lab/llama-server -m ~/lab/g.gguf -c 12288 -np 4 --port 8080 > server.log 2>&1 &
           for i in $(seq 90); do curl -sf localhost:8080/health > /dev/null && break; sleep 1; done
-          cd lab; java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -cp /tmp/lab.jar LabKt "$(sed -n 1p args)" ${{ matrix.k }} 6 $(sed -n 2p args) || tail -30 ../server.log
+          cd lab; java -Dstdout.encoding=UTF-8 -Dfile.encoding=UTF-8 -cp /tmp/lab.jar LabKt "$(sed -n 1p args)" ${{ matrix.k }} 3 $(sed -n 2p args) || tail -30 ../server.log
+          python3 run.py "$(sed -n 1p args)" today 2 ${{ matrix.k }} 3

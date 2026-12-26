@@ -8,16 +8,23 @@ object MathCheck {
     /** A sum in a line that isn't right. [wrong] stands in the line at [at]; it should be [right]. */
     class Slip(val sum: String, val wrong: String, val right: String, val at: IntRange)
 
-    private val clause = Regex("[;→⇒]|, (?=[^0-9]|[0-9.]+\\s*[-+×÷*/=(])|\\. |\\bso\\b|\\band\\b|\\bor\\b|:(?=\\s)|\\bமற்றும்\\b|\\bஎனவே\\b", RegexOption.IGNORE_CASE)
+    private val clause = Regex("[;→⇒]|, (?=[^0-9]|[0-9.]+\\s*[-+×÷*/=(])|\\. |\\bso\\b|\\band\\b|\\bor\\b|:(?=\\s)|(?<=\\s)(?:மற்றும்|எனவே|என்பதால்|ஆகும்)(?=[\\s.,]|$)", RegexOption.IGNORE_CASE)
     private val word = Regex("[\\p{L}\\p{M}]{2,}[²³]?|°|[₹$€]|\\\\|(?<=[0-9)])(?:\\s[mh](?![\\p{L}(^])|\\s?m[²³])|(?<=[0-9)])\\s?(?:cm|km|mm)(?:\\^?[23²³])?")
 
     /** A side as signs only: "₹90 for 6 pens" is "90 6", which then isn't a calculation. */
     private fun clean(s: String): String = (if ('%' in s && Regex("[0-9](?!\\s*%|[0-9.,])").containsMatchIn(s)) s else s.replace(Regex("%(?!\\s*(?:of|×))"), "")).replace(Regex("(?<=[0-9])\\s*(?:%|percent)\\s*(?:of|×)\\s*(?=[0-9₹(])"), "/100 × ").replace(Regex("(?<=[0-9])\\s+of\\s+(?=[0-9₹(])"), " × ").replace("**", "").replace(Regex("(?<=[0-9])\\s+x\\s+(?=[0-9(₹])"), " × ").replace(Regex("sqrt\\s*(?=\\()"), "√").replace(Regex("\\([^()0-9]*[\\p{L}\\p{M}]{2}[^()0-9]*\\)"), " ").replace(word, " ").replace(Regex("\\s+"), " ").trim()
 
+    /** Units of one kind each: two of a kind in one sum mean that it changes from one to the other. */
+    private val units = listOf("mm|cm|km|m|met(?:er|re)s?|kilomet(?:er|re)s?|centimet(?:er|re)s?|மீ|செ\\.? ?மீ|கி\\.? ?மீ", "mg|kg|g|grams?|kilograms?|quintals?|tonnes?|கிராம்|கி\\.? ?கி", "seconds?|secs?|s|minutes?|mins?|hours?|hrs?|h|days?|weeks?|months?|years?|நிமிட\\S*|மணி\\S*|நாட்?\\S*|மாத\\S*|ஆண்டு\\S*|வருட\\S*|வினாடி\\S*", "ml|l|lit(?:er|re)s?|kl|cm³|m³|cm\\^3|m\\^3", "paise|rupees?|rs", "cm²|m²|km²|hectares?|acres?")
+        .map { Regex("(?<=[0-9)] ?)(?:$it)(?![\\p{L}\\p{M}²³^])", RegexOption.IGNORE_CASE) }
+
     private class Side(val text: String, val range: IntRange, val value: Double?, val exact: Exact?, val works: Boolean, val decimals: Int?)
 
+    /** "tan(30)" has no value here, and "Distance 1" is a name. */
+    private val unclear = Regex("\\b(?:sin|cos|tan|cot|sec|log|ln)\\b|^[^0-9=]*[\\p{L}\\p{M}]{2,} [0-9]+\\s*$", RegexOption.IGNORE_CASE)
+
     private fun side(line: String, range: IntRange): Side {
-        val raw = if (range.isEmpty()) "" else line.substring(range); val t = clean(raw).trimEnd('.', ',', ' ')
+        val raw = if (range.isEmpty()) "" else line.substring(range).let { if (unclear.containsMatchIn(it) || '÷' in it && '/' in it) "" else it }; val t = clean(raw).trimEnd('.', ',', ' ')
         val percent = t.endsWith("%"); val e = Ex.read(t.removeSuffix("%").trim())?.takeIf { it.letters().isEmpty() }
         val number = Regex("-?[0-9][0-9,]*(?:\\.([0-9]+))?").matchEntire(t.removeSuffix("%").trim())
         return Side(raw, range, e?.about(), e?.value(), e != null && e !is Ex.Num, if (number != null) number.groupValues[1].length else null).also { if (percent && e == null) return it }
@@ -39,6 +46,8 @@ object MathCheck {
                 val r = sides[i]; if (r.value == null) continue
                 // the nearest side before it that is only numbers; one with a letter in it doesn't count
                 val l = sides.subList(0, i).lastOrNull { it.value != null } ?: continue
+                // "6 m = 600 cm" and "2 km + 500 m = 2500 m" change the unit
+                if (units.any { u -> (u.findAll(l.text) + u.findAll(r.text)).map { it.value.trim().lowercase().removeSuffix("s") }.toSet().size > 1 }) continue
                 if (!l.works && !r.works) { if (sides[i - 1] !== l || same(l.value!!, r, line[marks[i - 1]] == '≈')) continue else if (l.decimals == null || r.decimals == null) continue }
                 if (same(l.value!!, r, line[marks[i - 1]] == '≈') || same(l.value * 100, r, true) && ('%' in r.text || '%' in l.text) || same(l.value / 100, r, true) && ('%' in r.text || '%' in l.text)) continue
                 // only a plain number is put right; two sums that differ are a slip without a cure
@@ -145,6 +154,12 @@ object MathCheck {
 
     /** Units and words are left out, but not the letters of "24xy". */
     private fun expression(s: String): Ex? { val p = MathText.plain(s).trim().trimEnd('.'); return if (Regex("(?<![A-Za-z])[abpqxyz]{2}(?![A-Za-z])").containsMatchIn(p)) Ex.read(p) else Ex.read(clean(p)) }
+
+    /** Whether two answers have the same numbers in them, in whatever order and words. */
+    fun sameAnswer(a: String, b: String): Boolean {
+        val x = numbers(a).distinct().sorted(); val y = numbers(b).distinct().sorted()
+        return x.isNotEmpty() && x.size == y.size && x.zip(y).all { (p, q) -> abs(p - q) <= abs(p) * 0.006 + 1e-9 }
+    }
 
     /** Whether the [answer] of an explanation holds what the second way gave. Null when the two can't be compared. */
     fun agree(answer: String, second: Setup): Boolean? {
