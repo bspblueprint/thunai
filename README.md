@@ -36,16 +36,19 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Remembers what you tell it:** "remember that my exam is on Feb 2", and weeks later "when is my exam?", typed or spoken, in English or Tamil. "What did I ask you to remember?" shows the list, and "forget my exam" deletes a note after a yes. See "What you ask it to remember".
 - **Knows what the phone knows:** a question that can need it carries the phone's date and time, so the model doesn't make them up. Questions about the battery, storage, memory, internet connection, phone model, language or next alarm carry those too. All of it stays on the phone.
 - **Opens apps:** say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
+- **Tells your day:** "what's my day?", "what's on my calendar tomorrow?", "do I have a meeting on Friday?", or "இன்னைக்கு என்ன மீட்டிங் இருக்கு", typed or spoken, offline. And each morning as a notification, if you switch it on. See "The day and the morning brief".
 - **Sets alarms and timers:** "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
 - **Adds tasks and reminders:** "remind me to call the bank tomorrow at 5 PM", "add a task to buy milk on Monday", or "நாளை காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு". They go into the phone's Google calendar, and the calendar app reminds you at the time. Android asks for the calendar the first time. If no Google calendar is on the phone, Thunai adds nothing, says so and offers to open Google Calendar: being signed in to Google isn't enough. In the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on, and Calendar sync for the account. A task in a Google calendar goes to your Google account when the phone syncs, like anything else in it.
+- **Knows its own processor:** "what is the processor in this mobile?", "how many cores?", "which are the efficient cores?", "what is the CPU speed now?" or "test the CPU speed", typed or spoken, in English or Tamil. See "The phone's processor".
 - **Looks up small things** when the phone is online, so that a small model can answer them too: "who is…", news, the weather in a town, and money rates. See "What is sent". It can be switched off in Settings, and without internet nothing changes.
 - **Voice, offline:** answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See "The voice". To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English.
 - **Live voice chat:** tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A small robot shows whether it listens, thinks or speaks. Tap it to cut in.
 - **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English (what to buy with an amount works in Tamil too), and Thunai says so instead of making a number up.
 - **Past chats** are kept on the phone, in the side panel.
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
+- **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 
-Chats, notes and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
+Chats, notes, voice and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
 ## What is sent
 
@@ -122,17 +125,63 @@ Answers are read by the phone's own text-to-speech, in English and Tamil, with v
 
 `voice/SpokenText.kt` prepares the text: units become words ("50 ms", "100 MHz"), code is not read out, and no other word is left out. Names from U-Boot are said without their signs (`${kernel_addr_r}` is "kernel address r"), and the dash of an option is said ("i2cdetect dash l"). Under an answer that was read aloud stands how long it took until the first word was heard.
 
+## The assistant button
+
+Settings › Assistant button opens Android's own page for the default assistant. An app can't ask for this role with a question of its own. Choosing Thunai there means that the assistant before it, such as Gemini, no longer opens with the button; choose it again on the same page to go back.
+
+- **Nothing waits in the background.** Android takes a plain screen as an assistant ([its rules](https://source.android.com/docs/core/permissions/android-roles)), and `AssistActivity.kt` is one. The other way, a voice interaction service, would be kept running all day and would have to be the phone's speech to text for every other app. There is no wake word.
+- **The first words aren't lost.** `voice/EarlySound.kt` records from the moment the screen is there, while speech to text and the models are still being loaded.
+- **If it can't begin**, because the microphone isn't allowed or something isn't downloaded, a page says what is missing, with a button for it.
+- **Over the lock screen** a screen of its own shows a new live chat, without the earlier chats and the notes. It answers general questions and sums, the time, the date and the battery. Whatever is about the owner, opens an app, sets an alarm or needs live prices waits: Thunai asks for the code, and then does it (`Locked` in `Assistant.kt`). It ends when the screen goes off, or after 40 seconds without a word.
+- **What was on the screen** can be handed to an assistant by Android. Thunai doesn't read it.
+
+`tools/test-assistant.sh` tries it from outside on a test phone, with its power button.
+
 ## The live chat in other apps
 
 Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. A small robot floats over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
+
+## The phone's processor
+
+A model makes these facts up: asked on a Realme X, it named a chip of another maker. So `phone/Processor.kt` reads them from the phone, and `phone/ProcessorTalk.kt` puts them into words. Nothing is sent, and Android asks for no permission.
+
+| | Read from |
+|---|---|
+| Name of the chip | Android's `Build.SOC_MODEL` (Android 12 and later). Before that, the chip's number in `Build.BOARD` or `/proc/cpuinfo`, such as "sdm710", and a small table of the names Qualcomm sells them under |
+| Cores and their kinds | `/proc/cpuinfo` and each core's `cpuinfo_max_freq` |
+| Speed now | each core's `scaling_cur_freq`, the middle one of five looks within a third of a second |
+
+What the phone doesn't tell, Thunai says it doesn't know: a chip's number that isn't in the table is given as the number. A question is answered this way only if every word of it is known to `ProcessorTalk`, so one about another phone, a board or processors in general goes to the model, without this phone's facts. Speech to text often writes "calls" or "cause" for "cores"; after a question about the processor that is understood.
+
+**The test** takes about four seconds: simple sums on one core of each kind, then on all cores, then the clock that all cores really reach together. A clock well under the top speed means that Android holds the cores back, for heat or to save battery. No model works meanwhile. It is this app's own test: its numbers can't be compared with those of benchmark apps, or with the speed test of the models.
+
+The self-test asks six more questions about these.
 
 ## Sums
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
+## The day and the morning brief
+
+`phone/CalendarTalk.kt` understands which day is asked for, `phone/DayCalendar.kt` reads that day from the phone's calendars, and `phone/DayBrief.kt` puts it into a few short sentences: whole days, then the events by their time, each with its place. Declined and cancelled events, calendars that are hidden in the calendar app, and the second copy of an event that is in two calendars are left out. Up to six events are named; then it says how many more there are. No model has a part in this, so no event, time or name can be made up. A question about more than one day gets the answer that Thunai reads one day at a time.
+
+The names of events can come from anyone who sends an invitation. They are only read out: the model gets a note in their place (`CalendarTalk.UNSEEN`), also for later questions in the same chat. They stay in that chat on the phone. Nothing from the calendar is sent or logged, and a Tamil voice that needs the internet isn't used for it.
+
+**Each morning** (`Morning.kt`, Settings › Morning brief, off at first, 7:30 AM until you change it): Android wakes the app at that time, without the models, and it reads the calendar then and shows a notification. A tap opens Thunai, which reads the calendar once more and the brief aloud. It never speaks by itself. A locked phone that hides private notifications only shows that the brief is ready. It is planned again after a restart (once the phone is unlocked), an update of the app, and a changed clock. If its time was missed, it comes up to four hours later, at the latest when Thunai is opened.
+
+| | How punctual |
+|---|---|
+| Android 11 and older | at the minute |
+| Android 12 and newer | within a minute or two, by a detour (`MorningTime.wake`): to the minute would need a permission meant for alarm clocks, which Thunai doesn't ask for. If Android's battery saving gets in the way, later, or when the phone is picked up. |
+| Realme, Oppo and OnePlus | only if the phone's own battery settings let Thunai start by itself and work in the background. Settings › Morning brief says where. |
+
+If Android shows no Google calendar, Thunai says so and never calls the day free: in the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on.
+
+The self-test asks three questions about this, with made-up events. It doesn't read your calendar.
+
 ## Self-test
 
-Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 81 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
@@ -167,7 +216,7 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 
 ## Which model answers
 
-1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `web/WebQuestion.kt`) do apps, time, date, weather and prices without a model.
+1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `phone/ProcessorTalk.kt`, `web/WebQuestion.kt`) do apps, time, date, the processor, weather and prices without a model.
 2. `route/Route.kt` looks whether the request can be a correction or rewording of one short sentence. If not, Gemma answers at once.
 3. If it can, LFM2.5 replies with one label, SIMPLE or COMPLEX. Only a clear SIMPLE is answered by LFM2.5.
 

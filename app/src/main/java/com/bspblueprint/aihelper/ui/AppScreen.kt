@@ -143,7 +143,9 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
                 }
             }
         }
-        AnimatedVisibility(hub.callOn, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        // over the lock screen it has a screen of its own
+        AnimatedVisibility(hub.callOn && !hub.locked, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        if (hub.assistant.hurdle != null) HurdleScreen(hub)
         }
         BackHandler(hub.callOn) { hub.endCall() }
     }
@@ -237,6 +239,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             }
         }
         if (hub.askForTamil) TamilVoiceOffer(hub)
+        AssistantOffer(hub) { openSettings(SettingsPart.Assistant) }
         VoiceLine(hub)
         InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
     }
@@ -386,6 +389,7 @@ private fun TamilVoiceOffer(hub: Hub) {
 @Composable
 private fun VoiceLine(hub: Hub) {
     val line = when {
+        hub.testingCpu -> "Testing the processor…"
         hub.hearingText.isNotEmpty() -> hub.hearingText
         hub.listening -> "Listening… tap stop when you're done, or just pause."
         hub.transcribing -> "Turning your words into text…"
