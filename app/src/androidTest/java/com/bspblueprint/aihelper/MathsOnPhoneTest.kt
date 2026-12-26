@@ -43,7 +43,7 @@ object Explained {
         assertTrue(why.text, why.model != "no model" && why.text.length in 30..1200 && "Given:" !in why.text)
 
         // steps by the model
-        val story = "Ten years ago a mother was 5 times as old as her daughter. Now the mother is 35. How old is the daughter now?"
+        val story = "A rope 81 m long is cut into two pieces, one 9 m longer than the other. How long is the longer piece?"
         val model = ask(story)
         assertTrue(model.text, model.model != "no model" && "Given:" in model.text && Regex("(?m)^2\\. ").containsMatchIn(model.text) && Regex("\\*\\*Answer: .*\\*\\*\n(?:Checked|Not checked|Probably right|Careful|Corrected):").containsMatchIn(model.text))
         assertTrue("never looked up", model.web.isEmpty()); assertFalse(model.text, "$$" in model.text || "\\frac" in model.text); assertTrue("${model.voice}", model.voice.none { s -> s.any { it in "×÷=" } })

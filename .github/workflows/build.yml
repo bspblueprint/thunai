@@ -208,6 +208,7 @@ jobs:
         run: |
           mkdir -p pictures
           for f in $(adb shell run-as com.bspblueprint.aihelper ls files/pictures | tr -d '\r'); do adb exec-out run-as com.bspblueprint.aihelper cat "files/pictures/$f" > "pictures/$f"; done
+          for f in pictures/*maths*; do echo "@@PIC $(basename $f) $(base64 -w0 $f)"; done # temporary
       - uses: actions/upload-artifact@v4
         if: always()
         with:

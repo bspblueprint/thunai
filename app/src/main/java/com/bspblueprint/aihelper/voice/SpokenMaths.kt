@@ -27,10 +27,10 @@ object SpokenMaths {
             .replace(Regex("(?<=[0-9a-z])\\((?=[^()]*[-+])"), w("times", "பெருக்கல்") + "(")
             .replace(Regex("\\s*×\\s*"), w("times", "பெருக்கல்")).replace(Regex("\\s*÷\\s*"), w("divided by", "வகுத்தல்"))
             .replace(Regex("\\s*=\\s*"), w("equals", "சமம்")).replace(Regex("\\s*≈\\s*"), w("is about", "ஏறக்குறைய")).replace(Regex("\\s*±\\s*"), w("plus or minus", "கூட்டல் அல்லது கழித்தல்"))
-            .replace(Regex("\\s+\\+\\s+"), w("plus", "கூட்டல்")).replace(Regex("(?<=[0-9a-z)%²³ ])\\s+-\\s+(?=[-0-9a-z(₹])"), w("minus", "கழித்தல்"))
+            .replace(Regex("\\s+\\+\\s+"), w("plus", "கூட்டல்")).replace(Regex("(?<=[0-9A-Za-z)%²³ ])\\s+-\\s+(?=[-0-9A-Za-z(₹√])"), w("minus", "கழித்தல்"))
             .replace(Regex("(?<![0-9A-Za-z\\p{L}\\p{M}])-(?=[0-9a-z(])"), if (ta) "கழித்தல் " else "minus ").replace("π", if (ta) "பை" else "pi")
             // 3x and 2ab are read letter by letter
-            .replace(Regex("(?<=[0-9])(?=[a-z](?![A-Za-z]))"), " ").replace(Regex("(?<![A-Za-z])([a-z])([a-z])(?![A-Za-z])")) { m -> if (m.value in WORDS) m.value else "${m.groupValues[1]} ${m.groupValues[2]}" }
+            .replace(Regex("(?<=[0-9])(?=[A-Za-z](?![A-Za-z]))"), " ").replace(Regex("(?<![A-Za-z])([a-z])([a-z])(?![A-Za-z])")) { m -> if (m.value in WORDS) m.value else "${m.groupValues[1]} ${m.groupValues[2]}" }
         // the brackets of a calculation are a short pause
         s = s.replace(Regex("\\s*[()]\\s*(?=[.,]|$)"), "").replace(Regex("\\s*[()]\\s*"), ", ").replace(Regex("(?:, )+(?=,)"), "").replace(Regex("^, "), "")
         return number + s.replace(Regex("[ \\t]{2,}"), " ").trim()
