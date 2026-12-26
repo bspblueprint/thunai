@@ -110,6 +110,8 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
             withContext(Dispatchers.IO) { download(r) { p -> scope.launch { if (state is UpdateState.Getting) state = UpdateState.Getting(r, p) } } }
         }
         withContext(Dispatchers.IO) { inspect(kept.file) }?.let { withContext(Dispatchers.IO) { kept.delete() }; state = UpdateState.Problem(it, r); return@start }
+        // Android ends an app at the moment it is allowed to install others. The file is on the phone by then, and waits
+        if (!allowed()) { state = UpdateState.Ready(r); return@start }
         state = UpdateState.Asking(r)
         withContext(Dispatchers.IO) { hand(kept.file) }
     }

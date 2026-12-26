@@ -161,6 +161,8 @@ jobs:
           adb shell chmod -R a+rX /data/local/tmp/models
           adb shell run-as com.bspblueprint.aihelper sh -c "'mkdir -p files && rm -rf files/models && cp -r /data/local/tmp/models files/models && ls -lR files/models'"
           adb shell rm -rf /data/local/tmp/models
+          # for the test of the app's own updates. Android ends the app when this changes, so not within a test
+          adb shell appops set com.bspblueprint.aihelper REQUEST_INSTALL_PACKAGES allow
           adb logcat -c
           adb shell am instrument -w com.bspblueprint.aihelper.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -120

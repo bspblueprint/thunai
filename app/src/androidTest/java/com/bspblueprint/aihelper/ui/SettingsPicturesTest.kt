@@ -92,7 +92,9 @@ class SettingsPicturesTest {
             }
             text = 1f
         }
-        allowed = false; screen.waitForIdle(); screen.onNodeWithText("Allow installing updates").performClick(); screen.runOnIdle { assertEquals(1, asked); assertEquals(3, installs) }
+        // the download comes first; what Android wants to be allowed is asked for when the file is here
+        allowed = false; state = UpdateState.Found(r); screen.waitForIdle(); screen.onNodeWithText("Download and install").assertExists()
+        state = UpdateState.Ready(r); screen.waitForIdle(); screen.onNodeWithText("Allow installing updates").performClick(); screen.runOnIdle { assertEquals(1, asked); assertEquals(3, installs) }
     }
 
     @Test fun everyPageOpensAndCanBeRead() {

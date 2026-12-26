@@ -317,7 +317,7 @@ private fun LookPage(hub: Hub) = Section("Theme") { looks.forEach { (id, name) -
 private fun AboutPage(hub: Hub) {
     val context = LocalContext.current
     // a version that waits to be installed may have been overtaken by a newer one
-    LaunchedEffect(Unit) { hub.updater.checkQuietly(10 * 60 * 1000L) }
+    LaunchedEffect(Unit) { hub.updater.checkQuietly(60 * 1000L) }
     if (BuildConfig.TRIAL) Section("Test version", "New versions come to Thunai itself, so uninstall this one when you have tried it.") {
         InfoRow("Thunai ${BuildConfig.VERSION_NAME}", "Installed beside Thunai, with its own chats and models")
         if (Tensor.here) ActionRow("Speed test") { hub.compareAgain() }
@@ -333,15 +333,15 @@ private fun AboutPage(hub: Hub) {
 internal fun UpdateSection(state: UpdateState, allowed: Boolean, check: () -> Unit, install: (Release) -> Unit, allow: () -> Unit) = Section("App updates") {
     InfoRow("Version ${BuildConfig.VERSION_NAME}", when (state) { UpdateState.Checking -> "Checking for a newer one…"; UpdateState.Newest -> "This is the newest version"; else -> "Installed" })
     /** A version, what is to know about it, and its button. */
-    @Composable fun offer(r: Release, about: String, button: String) = FreeRow {
+    @Composable fun offer(r: Release, about: String, button: String, here: Boolean = true) = FreeRow {
         RowText("Version ${r.name}", about)
-        if (allowed) Button(onClick = { install(r) }) { Text(button) }
+        if (allowed || !here) Button(onClick = { install(r) }) { Text(button) }
         else { Note("Android wants you to allow Thunai to install updates first."); Button(onClick = allow) { Text("Allow installing updates") } }
     }
     when (state) {
         UpdateState.Idle, UpdateState.Newest -> ActionRow("Check for a new version", onClick = check)
         UpdateState.Checking -> {}
-        is UpdateState.Found -> offer(state.release, "Ready to download" + if (state.release.size > 0) ", ${mb(state.release.size)}" else "", "Download and install")
+        is UpdateState.Found -> offer(state.release, "Ready to download" + if (state.release.size > 0) ", ${mb(state.release.size)}" else "", "Download and install", here = false)
         is UpdateState.Getting -> FreeRow { RowText("Version ${state.release.name}", "Downloading: ${state.percent}%"); LinearProgressIndicator(progress = { state.percent / 100f }, modifier = Modifier.fillMaxWidth()) }
         is UpdateState.Ready -> offer(state.release, state.note ?: "Downloaded. Android asks you before it installs.", "Install")
         is UpdateState.Asking -> offer(state.release, "Downloaded. Android asks whether to install it.", "Ask again")

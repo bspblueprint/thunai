@@ -57,7 +57,7 @@ class UpdateOnPhoneTest {
     private fun updater(mine: Int = 1): Updater { lateinit var u: Updater; inst.runOnMainSync { u = Updater(app, scope, Store(app), source, mine, KeptUpdate(dir)); Updater.current = u; u.begin() }; return u }
     private fun Updater.does(what: Updater.() -> Unit) = inst.runOnMainSync { what() }
 
-    @Before fun ready() { dir.deleteRecursively(); shell("appops set ${app.packageName} REQUEST_INSTALL_PACKAGES allow"); toApp() }
+    @Before fun ready() { dir.deleteRecursively(); assertTrue("the workflow allows it beforehand: Android ends the app when that changes", app.packageManager.canRequestPackageInstalls()); toApp() }
     @After fun tidy() {
         if (question()) shell("input keyevent KEYCODE_BACK")
         Updater.current = before; scope.cancel(); dir.deleteRecursively()

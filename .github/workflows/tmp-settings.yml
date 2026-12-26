@@ -47,7 +47,7 @@ jobs:
       - name: Test
         run: |
           p=com.bspblueprint.aihelper
-          adb install -r phone/app.apk; adb install -r phone/test.apk; adb logcat -c
+          adb install -r phone/app.apk; adb install -r phone/test.apk; adb shell appops set $p REQUEST_INSTALL_PACKAGES allow; adb logcat -c
           adb shell am instrument -w -e class $p.UpdateOnPhoneTest,$p.ui.SettingsPicturesTest,$p.ui.ChoicesLayoutTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -120 | cut -c1-600
           grep -q "^OK (" result.txt
