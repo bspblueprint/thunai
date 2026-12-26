@@ -30,7 +30,7 @@ class MathLines(private val tamil: Boolean, private val onLine: (String) -> Unit
     fun goOn() { slip = null; pending.clear() }
 
     private fun take(raw: String): Boolean {
-        val line = MathText.plain(raw).trimEnd()
+        val line = MathText.plain(raw).replace(Regex("(?<=[0-9A-Za-z)²³]) ?\\* ?(?=[-0-9A-Za-z(√])(?!\\*)"), " × ").trimEnd()
         if (line.isBlank() || line.trim() in setOf("```", "---")) return true
         // nothing comes after the answer
         if (shown.any(::isAnswer)) return true
@@ -105,6 +105,13 @@ object MathPrompt {
     fun checked(tamil: Boolean) = if (tamil) "சரிபார்த்தது: செயலி இந்தக் கணக்கை வேறு வழியிலும் செய்தது. அதே விடை வந்தது." else "Checked: the app worked the problem out in a second way and got the same answer."
     fun unchecked(tamil: Boolean) = if (tamil) "இந்த விடையை என்னால் வேறு வழியில் சரிபார்க்க முடியவில்லை. உங்கள் புத்தகத்துடன் ஒப்பிடுங்கள்." else "Not checked: I couldn't check this answer in a second way, so compare it with your book."
     fun unsure(tamil: Boolean, other: String) = if (tamil) "கவனம்: வேறு வழியில் செய்தபோது வேறு விடை வந்தது ($other). எனவே இந்த விடை தவறாக இருக்கலாம்." else "Careful: a second way gave another answer, $other. So this answer may be wrong."
+
+    /** The line under an explanation: whether the answer was found a second way, and if not, that it wasn't. */
+    fun note(tamil: Boolean, answer: String?, second: MathCheck.Setup?, lines: MathLines): String = when {
+        answer == null || second == null || lines.doubtful -> unchecked(tamil)
+        MathCheck.agree(answer, second) -> checked(tamil)
+        else -> unsure(tamil, second.shown)
+    }
 
     /** What goes with "why step 2?", so that the model explains that step and nothing else. */
     fun aboutStep(q: String, n: Int, step: String) = if (Tutor.isTamil(q)) "\n\n(உங்கள் விளக்கத்தில் படி $n: \"${step.replace("\n", " ")}\". இந்த ஒரு படியை மட்டும், ஏன் அப்படிச் செய்கிறோம் என்று எளிய தமிழில் 2 முதல் 4 சிறு வாக்கியங்களில் விளக்கவும்.)"

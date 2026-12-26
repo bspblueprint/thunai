@@ -156,6 +156,11 @@ object Tutor {
         return n >= 2 && Regex("\\b(?:how (?:many|much|long|far|old)|in how many|by how much)\\b|எத்தனை|எவ்வளவு", RegexOption.IGNORE_CASE).containsMatchIn(t)
     }
 
+    /** Whether [q] asks to solve what is in a photo. */
+    fun inPhoto(q: String) = r("\\b(?:solve|maths?|mathematics|sums?|problem|equation|calculate|step by step|homework|find the (?:value|area|answer))\\b|கணக்கு|தீர்|விடை").containsMatchIn(q)
+    /** Whether [q] speaks of the problem before it. */
+    fun goesOn(q: String) = r("\\b(?:same|instead|this|that|it|its|now|what if|and if|then|these|those)\\b|அதே|இப்போது|அப்போது").containsMatchIn(q)
+
     // ---------- a question about one step ----------
 
     private val stepWords = listOf("one|first|1st|1|முதல்|ஒன்றாவது" to 1, "two|second|2nd|2|இரண்டாவது|இரண்டாம்|ரெண்டாவது" to 2, "three|third|3rd|3|மூன்றாவது|மூன்றாம்" to 3, "four|fourth|4th|4|நான்காவது|நான்காம்" to 4, "five|fifth|5th|5|ஐந்தாவது|ஐந்தாம்" to 5, "six|sixth|6th|6|ஆறாவது" to 6, "seven|seventh|7th|7|ஏழாவது" to 7)

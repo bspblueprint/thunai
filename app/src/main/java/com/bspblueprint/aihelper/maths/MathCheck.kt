@@ -76,7 +76,9 @@ object MathCheck {
     }.filter { it.isFinite() }
 
     /** A problem that the model has only put into signs: an equation, when something is unknown, and what is asked. All the working out is done here. */
-    class Setup(val answers: List<Double>)
+    class Setup(val answers: List<Double>) {
+        val shown get() = answers.joinToString(", ") { java.math.BigDecimal(it).setScale(2, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() }
+    }
 
     fun setup(written: String): Setup? {
         val lines = written.replace("**", "").lines().map { it.trim() }.filter { it.isNotEmpty() }
