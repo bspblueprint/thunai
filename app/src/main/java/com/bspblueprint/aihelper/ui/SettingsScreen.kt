@@ -65,6 +65,7 @@ import com.bspblueprint.aihelper.Hub
 import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.SelfTest
+import com.bspblueprint.aihelper.TapeState
 import com.bspblueprint.aihelper.VoiceState
 import com.bspblueprint.aihelper.llm.ModelChoice
 import com.bspblueprint.aihelper.llm.Models
@@ -336,15 +337,33 @@ private fun InternetPage(hub: Hub) {
         SwitchRow("Look up small things online", web) { web = it; hub.store.useWeb = it }
         Note("Temperature, market prices, money rates, news and questions like \"who is…\", when the phone has internet. Weather and prices come straight from their source, with the time they were taken; no model ever makes them up.")
     }
+    Heading("Tickertape")
+    Card { TapeCard(hub.tape, { hub.connectTape() }, { hub.stopTape() }, { hub.disconnectTape() }) }
     Heading("What is sent")
     Card {
         Note("Only the search words of that question, and every answer shows them:")
-        listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Money rates" to "Frankfurter, the two currencies only").forEach { (what, where) ->
+        listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Money rates" to "Frankfurter, the two currencies only").forEach { (what, where) ->
             Column { Text(what, style = MaterialTheme.typography.bodyMedium); Note(where) }
         }
     }
     Heading("What is never sent")
     Card { Note("Your chats, notes, what you say to the microphone, logs and location. As with any website, these services see your internet address. Without internet, or with this off, nothing is sent." + if (hub.tamilVoices.any { it.name == hub.tamilVoice && it.online }) " The online Tamil voice you picked under Voice is apart from this: the Tamil it reads aloud is sent to its maker." else "") }
+}
+
+/** The owner's account at Tickertape, for questions about which shares to buy. */
+@Composable
+internal fun TapeCard(state: TapeState, connect: () -> Unit, stop: () -> Unit, disconnect: () -> Unit) {
+    when (state) {
+        TapeState.On -> { Text("Connected", fontWeight = FontWeight.Medium); Note("When you ask which shares to buy, Thunai searches the 500 biggest companies with your account."); TextButton(onClick = disconnect) { Text("Disconnect") } }
+        TapeState.Signing -> { Text("Waiting for you to sign in…", fontWeight = FontWeight.Medium); Note("Tickertape's page is open in your browser. Sign in there, allow Thunai, then come back."); TextButton(onClick = stop) { Text("Cancel") } }
+        else -> {
+            Text("Not connected", fontWeight = FontWeight.Medium)
+            (state as? TapeState.Problem)?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            Note("With your Tickertape account, Thunai chooses among 500 companies. Without it, it looks at about 25 well-known ones on Screener.in.")
+            Button(onClick = connect) { Text("Connect Tickertape") }
+        }
+    }
+    Note("You sign in on Tickertape's own page, so Thunai never sees your password. It asks only for market data. It can't see your portfolio and can't place orders. The key stays locked on this phone; you can also end the access in Tickertape.")
 }
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")

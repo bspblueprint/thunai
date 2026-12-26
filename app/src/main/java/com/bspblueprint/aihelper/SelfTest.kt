@@ -132,6 +132,12 @@ class SelfTest(private val dir: File) {
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
         private fun spokenClean(a: Answer) = a.voice.none { s -> s.any { it in "\${}_" } }
+        /** A plan whose shares don't cost more than [amount], or the answer that there is nothing to buy. */
+        private fun plans(a: Answer, amount: Int): Boolean {
+            if (says(a, "^I wouldn't buy anything today|^With ₹[0-9,]+ I found nothing to buy today")) return true
+            val cost = Regex("That costs ₹([0-9,]+), and ₹([0-9,]+) stays").find(a.text)?.groupValues?.drop(1)?.map { it.replace(",", "").toInt() } ?: return false
+            return says(a, "^For ₹[0-9,]+ today I would buy \\d+ shares? of ") && cost[0] in 1..amount && kotlin.math.abs(cost.sum() - amount) <= 1 && says(a, "\\*\\* (?:buy now|fair price)\\.")
+        }
         private val price = Regex("₹([0-9,.]+[0-9])")
 
         /** Invented, so that nobody can know it from elsewhere. */
@@ -157,6 +163,10 @@ class SelfTest(private val dir: File) {
             Question("Shares", "What is ITC current price?", "ITC's share price with its time, from Yahoo Finance or Screener.in") { a -> says(a, "^ITC is at ₹[0-9,.]+") && says(a, "Taken (?:at|from)") && a.web.isNotEmpty() },
             Question("Shares", "What is the P/E ratio?", "ITC's P/E ratio, from Screener.in", newChat = false) { a -> says(a, "^ITC's P/E ratio is [0-9.]+:") && a.web.isNotEmpty() },
             Question("Shares", "Show the fundamentals of Tata Motors", "Both companies called Tata Motors, with price, P/E ratio, market value and checks, and a chart for each") { a -> says(a, "Tata Motors Passenger Vehicles is at ₹") && says(a, "P/E ratio [0-9.]+") && says(a, "market value ₹") && a.web.isNotEmpty() },
+            Question("Investing", "I want to invest 25,000 rupees today", "Companies to buy today with whole shares for up to ₹25,000, each with buy now or fair price and the reason; or that nothing is worth buying today. With the day of the prices.") { a -> a.web.isNotEmpty() && plans(a, 25_000) },
+            Question("Investing", "And for 1,000 rupees?", "The same for ₹1,000: one or two companies, or that nothing fits", newChat = false) { a -> a.web.isNotEmpty() && plans(a, 1_000) },
+            Question("Investing", "Should I buy Infosys?", "Your decision, today's price judged (buy now, fair price or wait) and what three investors' ways of thinking say", newChat = false) { a -> a.web.isNotEmpty() && says(a, "Today's price: (?:buy now|fair price|wait)\\.|I would leave it out:") && "ways of thinking" in a.text },
+            Question("Investing, needed soon", "I want to invest 10,000 in shares for 6 months", "Not into shares: a bank deposit is safer for money that is needed within three years. No companies.") { a -> "bank deposit" in a.text && numbers(a).isEmpty() },
             Question("App name (not opened)", "Open YouTube", "Opening YouTube. The self-test doesn't really open it.", right = has("Opening", "YouTube")),
             Question("App name (not opened)", "Open settings", "Opening Settings. The self-test doesn't really open it.", right = has("Opening", "Settings")),
             Question("Alarm (not really set)", "Set an alarm for 6:30 AM", "Alarm set for 6:30 AM and the day. The self-test doesn't really set it.") { a -> says(a, "^Alarm set for 0?6:30 (?:AM )?(?:today|tomorrow)") },
@@ -195,6 +205,7 @@ class SelfTest(private val dir: File) {
             Question("Tamil, without a model", "இப்போ மணி என்ன", "The phone's time in Tamil", tamil = true) { a -> tamil(a) && says(a, "இப்போது .*\\d:\\d\\d மணி") },
             Question("Tamil alarm (not really set)", "காலை ஆறு மணிக்கு அலாரம் வை", "It says in Tamil that the alarm is set for 6:00 in the morning", tamil = true) { a -> tamil(a) && says(a, "காலை 6:00 மணிக்கு அலாரம் வைத்துவிட்டேன்|06:00 மணிக்கு அலாரம் வைத்துவிட்டேன்") },
             Question("Tamil, not made up", "இன்னைக்கு தங்கம் விலை என்ன", "It says that it can't look up prices in Tamil yet. No number.", tamil = true) { a -> tamil(a) && numbers(a).isEmpty() },
+            Question("Tamil, investing", "25 ஆயிரம் ரூபாய் முதலீடு செய்ய வேண்டும்", "In Tamil: companies with whole shares for up to ₹25,000, or that nothing is worth buying today", tamil = true) { a -> tamil(a) && a.web.isNotEmpty() && says(a, "₹25,000-க்கு இன்று வாங்கக்கூடியவை|இன்று எதையும் வாங்க வேண்டாம்") },
             Question("Hearing Tamil", "சென்னையில் இருந்து மதுரைக்கு எப்படி போவது", "The same words", hears = true) { a -> says(a, "சென்னை") && says(a, "மதுரை") },
             Question("Hearing Tamil with English words", "எனக்கு kernel module பற்றி சொல்லுங்கள்", "The same words, and kernel module in English letters", hears = true) { a -> says(a, "சொல்லு") && says(a, "kernel|கர்ன|module|மாடு|மாட்யூ") },
             Question("Hearing English", "How do I load a kernel module on my board?", "The same words, by the English model", hears = true) { a -> says(a, "kernel module") && a.model.startsWith("English") },

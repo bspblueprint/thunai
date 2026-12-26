@@ -49,6 +49,7 @@ import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.TamilFiles
+import com.bspblueprint.aihelper.web.PlanCard
 import com.bspblueprint.aihelper.web.StockCard
 import kotlinx.coroutines.delay
 
@@ -69,7 +70,10 @@ fun CallScreen(hub: Hub) {
         val small = MaterialTheme.typography.bodySmall
         // what was just said about a company, to look at
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
-        if (cards.isNotEmpty()) StockCards(cards)
+        val plan = hub.messages.lastOrNull()?.plan
+        if (cards.isNotEmpty() || plan != null) StockCards(cards, plan)
+        // a plan takes longer than other answers
+        else if (hub.checkingWhat.isNotEmpty()) Text(hub.checkingWhat, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
             d != null -> Text("Downloading Tamil: ${d.percent}%" + if (d.paused) ", waiting for the network" else "", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
             hub.tamilProblem != null -> Text(hub.tamilProblem.orEmpty(), style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
@@ -77,7 +81,7 @@ fun CallScreen(hub: Hub) {
         }
         if (d == null && !hub.tamilReady && (asked || hub.tamilProblem != null)) TextButton(onClick = { hub.downloadTamil() }) { Text("Download Tamil (${mb(TamilFiles.bytes)})") }
         // there isn't room for both
-        if (cards.isEmpty() && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
+        if (cards.isEmpty() && plan == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
     }
 }
 
@@ -144,8 +148,8 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
 
 /** Companies' numbers in the live chat. They scroll in a part of the screen, so that the robot and the End button stay. */
 @Composable
-internal fun StockCards(cards: List<StockCard>) {
-    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) } }
+internal fun StockCards(cards: List<StockCard>, plan: PlanCard? = null) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards, plan) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) }; plan?.let { PlanView(it) } }
 }
 
 /** True from the first sound of a voice, which is before its first words have been made out. */

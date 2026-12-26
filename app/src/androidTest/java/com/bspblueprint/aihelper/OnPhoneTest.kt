@@ -16,6 +16,7 @@ import com.bspblueprint.aihelper.voice.VoiceFiles
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -252,6 +253,30 @@ class OnPhoneTest {
             f?.cards?.forEach { c -> Log.i("AiHelperTest", "market card: ${c.name} ${c.symbol} ${c.price} ${c.change}, ${c.time}, ${c.daily.size} days, ${c.weekly.size} weeks, ${c.facts}, ${c.checks}, ${c.growth}, ${c.years}, ${c.owners}") }
             if (f != null) assertTrue(f.text, Regex("Taken (?:at|on|from)|value of|headlines").containsMatchIn(f.text) && Regex("\\d").containsMatchIn(f.text))
         }
+    }
+
+    /** What the app really answers with today's numbers from the real sites, without a Tickertape account. The numbers change, so they are only written down for whoever reads the log. */
+    @Test fun investmentPlans() = kotlinx.coroutines.runBlocking {
+        for (q in listOf("I want to invest 25,000 today", "I have 1,000 rupees today, which stocks should I pick?", "invest 25,000 in IT and finance stocks", "invest 2 lakh for 10 years")) {
+            val began = SystemClock.elapsedRealtime(); val steps = mutableListOf<String>(); com.bspblueprint.aihelper.web.Web.planStep = { steps += it }
+            val f = com.bspblueprint.aihelper.web.Web.find(WebQuestion.of(q)!!)
+            Log.i("AiHelperTest", "plan: $q in ${(SystemClock.elapsedRealtime() - began) / 1000} s, $steps")
+            f?.text?.lines()?.filter { it.isNotEmpty() }?.forEach { Log.i("AiHelperTest", "plan| $it") }; f?.tamil?.lines()?.filter { it.isNotEmpty() }?.forEach { Log.i("AiHelperTest", "plan| $it") }
+            f?.plan?.let { p -> p.picks.forEach { Log.i("AiHelperTest", "plan pick: ${it.name} ${it.buy} ${it.cost} ${it.call} ${it.good} ${it.watch} ${it.ways}") }; Log.i("AiHelperTest", "plan wait: ${p.wait}"); Log.i("AiHelperTest", "plan out: ${p.out}") }
+            if (f != null) assertTrue(f.text, f.plan != null && Regex("^For ₹|^I wouldn't buy|^With ₹").containsMatchIn(f.text))
+        }
+    }
+
+    /** The key store of a real Android locks the key for Tickertape. */
+    @Test fun theTickertapeKeyIsKeptLocked() {
+        val box = com.bspblueprint.aihelper.web.TokenBox(ctx); val file = File(ctx.noBackupFilesDir, "tickertape")
+        assertNull(box.load())
+        try {
+            box.save(com.bspblueprint.aihelper.web.Access("app", "a-very-secret-key", "another", 5, "https://example.com/token", "https://example.com"))
+            assertFalse("a-very-secret-key" in String(file.readBytes(), Charsets.ISO_8859_1)); com.bspblueprint.aihelper.web.TokenBox(ctx).load()!!.let { assertEquals("a-very-secret-key", it.token); assertEquals("another", it.refresh); assertEquals(5L, it.until) }
+            file.writeBytes(ByteArray(40)); assertNull("a damaged file is no key", box.load())
+        } finally { box.save(null) }
+        assertFalse(file.exists())
     }
 
     @Test fun oldModelsCanBeDeleted() {
