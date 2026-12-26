@@ -76,6 +76,8 @@ android {
         resources.excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "/META-INF/DEPENDENCIES", "/META-INF/LICENSE*", "/META-INF/NOTICE*")
     }
     testOptions { unitTests.isReturnDefaultValues = true }
+    // tests of plain rules that run on the computer and on the test phones
+    for (t in listOf("test", "androidTest")) sourceSets.getByName(t).java.srcDir("src/sharedTest/java")
     lint {
         abortOnError = false
         checkReleaseBuilds = false
