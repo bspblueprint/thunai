@@ -65,6 +65,7 @@ class PlannerTest {
         judge(company("Infosys", Sector.It, 1200.0, 30.0, 20.0)).let { assertEquals(Call.Wait, it.call); assertEquals("P/E is 30.0, and about 20.0 was usual over 5 years", it.callWhy); assertEquals(840.0, it.again!!, 1.0) }
         judge(company("Infosys", Sector.It, 1300.0, 20.0, 24.0, before = 1.4)).let { assertEquals("after a jump", Call.Wait, it.call); assertTrue(it.callWhy, "60-day average" in it.callWhy) }
         assertEquals("dear for anyone", Call.Wait, call(company("Infosys", Sector.It, 1300.0, 70.0, 90.0)))
+        judge(company("Hindalco", Sector.Metals, 700.0, 8.0, 12.0)).let { assertEquals("cheapest when metal prices are high", Call.Fair, it.call); assertTrue(it.callWhy, "but that can mislead" in it.callWhy) }
         // without five years of prices, its trade tells
         assertEquals(Call.Buy, call(company("Infosys", Sector.It, 1083.5, 14.3, null, over = -20.0))); assertEquals(Call.Wait, call(company("Infosys", Sector.It, 1083.5, 34.0, null, over = 60.0)))
         assertEquals(Call.Wait, call(company("Infosys", Sector.It, 1083.5, 34.0, null)))
@@ -98,7 +99,7 @@ class PlannerTest {
     @Test fun saysItInWords() {
         val p = plan(25000.0); val t = say(p); println(t); println(say(p, true)); println(PlanAnswers.sayTamil(p, india, false)); println(say(plan(1000.0))); println(say(plan(null)))
         assertTrue(t, t.startsWith("For ₹25,000 today I would buy ")); for (x in listOf("Infosys:** buy now.", "P/E is 14.3, below the 24.0 that was usual", "These are the prices of 3:30 PM, 24 December, the last ones before today", "five years", "nobody can promise a gain", "You place the order yourself")) assertTrue("$x in $t", x in t)
-        assertTrue(t, "Hindustan Zinc:** fair price" in t && "a low P/E can mislead" in t); assertTrue(say(p, true).length < t.length * 0.85); assertTrue(say(plan(1000.0)), "index fund" in say(plan(1000.0)))
+        assertTrue(t, "Hindustan Zinc:** fair price" in t); assertTrue(say(p, true).length < t.length * 0.85); assertTrue(say(plan(1000.0)), "index fund" in say(plan(1000.0)))
         Planner.plan(Lookup.Plan(25000.0), good, false, unread = setOf("Infosys", "Lupin")).let { assertTrue(say(it), "I couldn't read the news about Infosys just now" in say(it)) }
         val none = plan(25000.0, good.filter { it.name == "Bharat Electronics" }); assertTrue(say(none), say(none).startsWith("I wouldn't buy anything today.") && "I would look again at Bharat Electronics (below about ₹273)." in say(none))
         assertTrue(PlanAnswers.tooSoon(Lookup.Plan(1000.0, 1.0))); assertFalse(PlanAnswers.tooSoon(Lookup.Plan(1000.0, 5.0))); assertFalse(PlanAnswers.tooSoon(Lookup.Plan(1000.0)))

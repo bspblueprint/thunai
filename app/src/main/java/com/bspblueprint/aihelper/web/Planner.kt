@@ -150,9 +150,9 @@ object Planner {
         }
         val over = c.overTrade ?: return if (views.any { it.style == Style.Price && it.mark != Mark.No }) Priced(Call.Fair, "P/E is ${short(pe)}; what was usual isn't known") else Priced(Call.Wait, "P/E is ${short(pe)}, and I can't tell if that is usual for it")
         return when {
-            over > 15 -> Priced(Call.Wait, "P/E is ${short(pe)}, ${pc(over)} over its trade", now * 1.1 / (1 + over / 100))
-            over <= 0 && !doubts -> Priced(Call.Buy, "P/E is ${short(pe)}, ${if (over < -0.5) "${pc(-over)} below" else "like"} its trade")
-            else -> Priced(Call.Fair, "P/E is ${short(pe)}, close to its trade")
+            over > 15 -> Priced(Call.Wait, "P/E is ${short(pe)}, ${pc(over)} over its industry", now * 1.1 / (1 + over / 100))
+            over <= 0 && !doubts -> Priced(Call.Buy, "P/E is ${short(pe)}, ${if (over < -0.5) "${pc(-over)} below" else "like"} its industry")
+            else -> Priced(Call.Fair, "P/E is ${short(pe)}, close to its industry")
         }
     }
 
@@ -160,10 +160,12 @@ object Planner {
         val checks = StockAnswers.checks(c.stock); val views = views(c.stock); val f = c.stock.numbers
         val out = out(c, f, checks) ?: if (views.size == 3 && views.all { it.mark == Mark.No }) "none of the three ways of thinking would choose it" else null
         if (f?.pe == null || c.stock.price == null || f.pe <= 0) return Judged(c, checks, views, out ?: "too many of its numbers are missing", Call.Wait, "", null, 0.0)
-        val p = price(c, views)
+        // such companies look cheapest when metal prices are high, just before their profit falls again
+        val swings = c.sector == Sector.Metals
+        val p = price(c, views).let { if (swings && it.call == Call.Buy) Priced(Call.Fair, it.why + ", but that can mislead: its profit rises and falls with metal prices") else it }
         val marks = if (views.isEmpty()) 0.0 else views.sumOf { v -> when (v.mark) { Mark.Yes -> 1.0; Mark.Maybe -> 0.5; Mark.No -> 0.0 } } / views.size
         val brokers = c.brokers?.takeIf { it.second >= 10 }?.let { (it.first - 50) / 50 * 0.05 } ?: 0.0
-        val score = 0.45 * checks.count { it.first } / maxOf(1, checks.size) + 0.4 * marks + (if (p.call == Call.Buy) 0.15 else if (p.call == Call.Fair) 0.07 else 0.0) + brokers - if (c.note != null) 0.05 else 0.0
+        val score = 0.45 * checks.count { it.first } / maxOf(1, checks.size) + 0.4 * marks + (if (p.call == Call.Buy) 0.15 else if (p.call == Call.Fair) 0.07 else 0.0) + brokers - (if (c.note != null) 0.05 else 0.0) - if (swings) 0.1 else 0.0
         return Judged(c, checks, views, out, p.call, p.why, p.again, score)
     }
 
@@ -264,8 +266,8 @@ object PlanAnswers {
             j.it.brokers?.takeIf { it.second >= 10 && it.first >= 70 }?.let { "${it.first.roundToInt()}% of ${it.second} analysts say buy" },
         )
     }
-    private fun weak(j: Judged): List<String> = listOfNotNull(if (j.it.sector == Sector.Metals) "its profit rises and falls with the world's metal prices, so a low P/E can mislead" else null) + listOfNotNull(j.it.note?.let { "news of ${it.day}: \u201c${it.title}\u201d" }) +
-        j.checks.filter { !it.first && !it.second.startsWith("P/E") }.map { it.second.substringBefore(" (good").replaceFirstChar(Char::lowercase) } +
+    private fun weak(j: Judged): List<String> = listOfNotNull(j.it.note?.let { "news of ${it.day}: \u201c${it.title}\u201d" }) +
+        j.checks.filter { !it.first && !it.second.startsWith("P/E") }.map { it.second.substringBefore(" (good").replace(" grew ", " grew only ").replaceFirstChar(Char::lowercase) } +
         listOfNotNull(j.it.brokers?.takeIf { it.second >= 10 && it.first < 40 }?.let { "only ${it.first.roundToInt()}% of ${it.second} analysts say buy" }) +
         j.views.filter { it.mark == Mark.No && it.style == Style.Price }.map { "by ${it.style.person}'s way of thinking it is a no: ${it.why}" }
 
