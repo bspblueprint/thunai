@@ -29,6 +29,16 @@ class SelfTestTest {
         assertFalse(right("How do I boot an arm64 kernel in U-Boot?", "bootz arm64"))
     }
 
+    /** The questions about notes, answered as the app answers them. */
+    @Test fun notesAreChecked() {
+        val keeper = NoteKeeper(Remembered(null)); val now = PhoneNow(1_798_262_780_000, java.util.TimeZone.getTimeZone("Asia/Kolkata"), false); var last: String? = null
+        val asked = SelfTest.QUESTIONS.filter { it.group.startsWith("Remembering") || it.group.startsWith("Forgetting") }; assertEquals(7, asked.size)
+        for (q in asked) {
+            val a = (keeper.act(q.ask, now, last.takeUnless { q.newChat }) ?: keeper.find(q.ask, now) ?: keeper.nothing(q.ask, emptyList()))!!.text; last = a
+            assertTrue("${q.ask}: $a", SelfTest.right(q, Answer(a, "no model", voice = listOf(a)))); assertFalse("made up by the model", SelfTest.right(q, Answer(a, "Gemma 4", voice = listOf(a))))
+        }
+    }
+
     /** All of these were written by a phone. */
     @Test fun translationsAndTheVoiceAreChecked() {
         val meeting = "Translate to Tamil: The meeting is at 10 AM tomorrow."; val thanks = "Translate to Tamil: Thank you for your help."; val tftp = "How do I load a kernel over TFTP in U-Boot?"
@@ -56,14 +66,12 @@ class SelfTestTest {
         assertTrue(ok("What is the P/E ratio?", "ITC's P/E ratio is 19.7: the price is 19.7 times the profit of a year.")); assertFalse(ok("What is the P/E ratio?", "I couldn't get ITC's P/E ratio just now, so I won't guess."))
     }
 
-    /** The questions about notes, answered as the app answers them. */
-    @Test fun notesAreChecked() {
-        val keeper = NoteKeeper(Remembered(null)); val now = PhoneNow(1_798_262_780_000, java.util.TimeZone.getTimeZone("Asia/Kolkata"), false); var last: String? = null
-        val asked = SelfTest.QUESTIONS.filter { it.group.startsWith("Remembering") || it.group.startsWith("Forgetting") }; assertEquals(7, asked.size)
-        for (q in asked) {
-            val a = (keeper.act(q.ask, now, last.takeUnless { q.newChat }) ?: keeper.find(q.ask, now) ?: keeper.nothing(q.ask, emptyList()))!!.text; last = a
-            assertTrue("${q.ask}: $a", SelfTest.right(q, Answer(a, "no model", voice = listOf(a)))); assertFalse("made up by the model", SelfTest.right(q, Answer(a, "Gemma 4", voice = listOf(a))))
-        }
+    @Test fun plansAreChecked() {
+        fun ok(ask: String, text: String, web: String = "Screener.in") = SelfTest.right(q(ask), Answer(text, web = web))
+        val q = "I want to invest 25,000 rupees today"
+        val plan = "For ₹25,000 today I would buy 9 shares of Infosys. That costs ₹9,752, and ₹15,248 stays.\n\n- **Infosys:** buy now. P/E is 14.3."
+        assertTrue(ok(q, plan)); assertFalse("made up by the model", ok(q, plan, web = "")); assertFalse("too much", ok(q, plan.replace("9,752", "29,752"))); assertFalse("no plan", ok(q, "You could put 60% in index funds and 40% in debt funds.")); assertTrue(ok(q, "I wouldn't buy anything today. I looked at the numbers of 25 companies."))
+        assertTrue(ok("I want to invest 10,000 in shares for 6 months", com.bspblueprint.aihelper.web.PlanAnswers.soon(false), web = "")); assertFalse(ok("I want to invest 10,000 in shares for 6 months", "Buy 5 shares of Infosys.", web = ""))
     }
 
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {
