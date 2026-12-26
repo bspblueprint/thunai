@@ -22,6 +22,15 @@ class MorningTimeTest {
         assertEquals(at("2027-03-28T07:30:00", "Europe/Berlin"), MorningTime.next(at("2027-03-27T08:00:00", "Europe/Berlin"), half8))
     }
 
+    /** As Android 12 and later do it: an alarm can be late by three quarters of the time until then, up to an hour. [late] is how much of that is used. */
+    @Test fun aimedAtTheTime() {
+        for (hours in listOf(24.0, 8.0, 1.5, 0.2, 0.01)) for (late in listOf(0.0, 0.3, 0.9, 1.0)) {
+            val at = (hours * 3_600_000).toLong(); var now = 0L; var wakes = 0
+            while (now < at) { val t = MorningTime.wake(now, at); now = t + (minOf((t - now) * 0.75, 3_600_000.0) * late).toLong(); wakes++ }
+            assertTrue("$hours hours, $late: ${now - at} ms late", now - at <= 90_000); assertTrue("$hours hours, $late: $wakes wakes", wakes <= 8)
+        }
+    }
+
     @Test fun eachMorningOnce() {
         val yesterday = ms(at("2026-12-26T07:30:00")); val today = ms(at("2026-12-27T07:30:00"))
         assertFalse(MorningTime.owed(at("2026-12-27T07:29:00"), half8, yesterday))

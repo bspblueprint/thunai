@@ -34,7 +34,7 @@ object Morning {
         plan(context)
     }
 
-    /** Shows the brief if it is due, and plans the next one. Called at its time, and when that may have been lost: after a restart, an update of the app, a changed clock, and when the app is opened. */
+    /** Shows the brief if it is due, and plans the next one. Called at its time, now and then a little before it, and when that may have been lost: after a restart, an update of the app, a changed clock, and when the app is opened. */
     @Synchronized fun look(context: Context) {
         val store = Store(context)
         plan(context)
@@ -52,10 +52,10 @@ object Morning {
         val at = MorningTime.next(ZonedDateTime.now(), store.briefAt).toInstant().toEpochMilli()
         // until Android 11, to the minute, also while the phone sleeps
         if (Build.VERSION.SDK_INT < 31) return alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(1))
-        // Since Android 12 that needs a permission meant for alarm clocks. Without it there are two ways, and the first to come counts: one within 10 minutes that
-        // waits while the phone sleeps deeply, until it is picked up, and one that comes even then, within about an hour.
+        // Since Android 12 that needs a permission meant for alarm clocks. Without it, one that also comes while the phone sleeps is aimed at the time, see MorningTime.wake.
+        // The other is only in case that one is lost: within 10 minutes after the time, or when a sleeping phone is picked up.
+        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, MorningTime.wake(System.currentTimeMillis(), at), wake(2))
         alarms.setWindow(AlarmManager.RTC_WAKEUP, at, WINDOW_MS, wake(1))
-        alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, wake(2))
     }
 
     /** Reads today's calendar and shows it as a notification. */

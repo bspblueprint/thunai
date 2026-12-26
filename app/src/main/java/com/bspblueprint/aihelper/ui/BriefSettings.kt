@@ -98,7 +98,7 @@ internal fun BriefPage(hub: Hub) {
     }
     Heading("Good to know")
     Card {
-        Note(if (Build.VERSION.SDK_INT < 31) "It comes at the minute you pick." else "It comes within about 10 minutes of the time you pick. If the phone has been lying still for long, Android may bring it up to an hour later, or as soon as you pick the phone up.")
+        Note(if (Build.VERSION.SDK_INT < 31) "It comes at the minute you pick." else "It comes within a minute or two of the time you pick. If Android is saving battery, it can be later, or come when you pick the phone up.")
         Note("The calendar is read when the brief comes, and again when you tap it. It is read on this phone only: nothing of it is sent, and the AI model doesn't see it. On a locked phone, Android shows the events only if your lock screen shows private notifications.")
     }
 }
