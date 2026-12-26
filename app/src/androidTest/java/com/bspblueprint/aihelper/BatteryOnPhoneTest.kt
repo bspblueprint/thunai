@@ -2,13 +2,17 @@ package com.bspblueprint.aihelper
 
 import android.app.Application
 import android.app.NotificationManager
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bspblueprint.aihelper.phone.Battery
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -28,7 +32,13 @@ class BatteryOnPhoneTest {
 
     private fun shell(c: String) = ParcelFileDescriptor.AutoCloseInputStream(inst.uiAutomation.executeShellCommand(c)).bufferedReader().use { it.readText() }
     private fun until(what: String, seconds: Int = 20, done: () -> Boolean) { val end = SystemClock.elapsedRealtime() + seconds * 1000L; while (!done()) { assertTrue("$what took too long", SystemClock.elapsedRealtime() < end); Thread.sleep(50) } }
-    private fun level(n: Int, charges: Boolean = false) { shell("dumpsys battery set level $n"); if (charges) { shell("dumpsys battery set usb 1"); shell("dumpsys battery set status 2") } else { shell("dumpsys battery unplug"); shell("dumpsys battery set status 3") }; Thread.sleep(700); inst.waitForIdleSync() }
+    /** What this app was told last. Android 15 tells it later than the change, and leaves out what changed again meanwhile. */
+    @Volatile private var told: Battery? = null
+    private val listener = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { told = Battery.levelOf(i) } }
+    private fun level(n: Int, charges: Boolean = false) {
+        shell("dumpsys battery set level $n"); if (charges) { shell("dumpsys battery set usb 1"); shell("dumpsys battery set status 2") } else { shell("dumpsys battery unplug"); shell("dumpsys battery set status 3") }
+        until("news of $n%", 60) { told?.level == n && told?.plugged == charges }; Thread.sleep(300); inst.waitForIdleSync()
+    }
     private fun ask(q: String): Msg {
         val n = hub.messages.size; val began = SystemClock.elapsedRealtime()
         inst.runOnMainSync { hub.send(q) }; until(q) { hub.messages.size == n + 2 && !hub.busy && !hub.checking }
@@ -39,10 +49,11 @@ class BatteryOnPhoneTest {
     @Before fun begin() {
         if (Build.VERSION.SDK_INT >= 33) inst.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
         Store(app).apply { speak = false; currentChat = null; warnBattery = true; batteryLowest = null }
-        level(60)
+        // after the hub's own, so that it has been told as well when this one is
         inst.runOnMainSync { hub = Hub(app) }
+        app.registerReceiver(listener, IntentFilter(Intent.ACTION_BATTERY_CHANGED)); level(60)
     }
-    @After fun end() { shell("dumpsys battery reset"); BatteryWarning.hide(app); Store(app).apply { currentChat = null; warnBattery = true; batteryLowest = null } }
+    @After fun end() { app.unregisterReceiver(listener); shell("dumpsys battery reset"); BatteryWarning.hide(app); Store(app).apply { currentChat = null; warnBattery = true; batteryLowest = null } }
 
     @Test fun thePhoneTellsItsState() {
         ask("What is my battery health?").let { assertTrue(it.text, "It is at 60%, not charging" in it.text); assertTrue(it.status!!.parts.single().rows.contains("Level" to "60%")) }
