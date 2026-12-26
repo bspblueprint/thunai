@@ -33,7 +33,10 @@ import com.bspblueprint.aihelper.llm.Models
 import com.bspblueprint.aihelper.maths.Sums
 import com.bspblueprint.aihelper.notes.Hit
 import com.bspblueprint.aihelper.notes.NoteDoc
+import com.bspblueprint.aihelper.notes.NoteKeeper
 import com.bspblueprint.aihelper.notes.Notes
+import com.bspblueprint.aihelper.notes.NoteTalk
+import com.bspblueprint.aihelper.notes.Remembered
 import com.bspblueprint.aihelper.phone.AppName
 import com.bspblueprint.aihelper.phone.AppNames
 import com.bspblueprint.aihelper.phone.Apps
@@ -763,6 +766,7 @@ class Hub(private val app: Application) {
 
     /** Does what [q] asks for, if the app can do that itself. False when it is a question for the model. */
     private suspend fun act(q: String, aloud: Boolean): Boolean {
+        if (remember(q, aloud)) return true
         if (setClock(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
@@ -771,14 +775,18 @@ class Hub(private val app: Application) {
         // a sum whose numbers are all in the question
         Sums.direct(q)?.let { reply(q, it, aloud); return true }
         if (openApp(q, aloud)) return true
+        // before anything is looked up: what the user told Thunai stays on the phone, and so does a question about it
+        if (recall(q, aloud)) return true
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
+        // "Where did I keep the umbrella?" isn't about the weather
+        if (lookup != null && noSuchNote(q, aloud)) return true
         if (lookup != null && lookup.live) { live(q, lookup, aloud); return true }
         if (q.length > 100) return false
         if (PhoneFacts.asks(q)) { reply(q, PhoneFacts.answer(q, withContext(Dispatchers.IO) { phone.now() }), aloud); return true }
         if (askForNotes.containsMatchIn(q) && store.useNotes && docs.isEmpty() && noteWork == null) {
-            reply(q, "You haven't added any notes yet. Add files under Notes in the side menu, and I can answer from them.", aloud); return true
+            reply(q, "You haven't added any files yet. Add them under Notes in the side menu, and I can answer from them.", aloud); return true
         }
-        return false
+        return noSuchNote(q, aloud)
     }
 
     /** What an alarm, a timer or a task still needs: "6 in the morning or 6 in the evening?" */
@@ -787,15 +795,15 @@ class Hub(private val app: Application) {
     var askForCalendar: (((Boolean) -> Unit) -> Unit)? = null
 
     /** Alarms, timers and tasks. In a live chat the microphone stays on: the Clock app and the calendar take them without coming to the front. */
-    private suspend fun setClock(q: String, aloud: Boolean): Boolean {
+    private suspend fun setClock(q: String, aloud: Boolean, /** What the chat shows as the question. */ said: String = q): Boolean {
         // only right after the question: not in another chat, and not after something else was said
         val asked = clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text }; clockAsked = null
         if (asked == null && !ClockTalk.mayBe(q)) return false
         val now = withContext(Dispatchers.IO) { phone.now() }
         when (val step = ClockTalk.step(q, now, asked) ?: return false) {
-            is ClockTalk.Step.Ask -> { clockAsked = step.next; reply(q, step.text, aloud) }
-            is ClockTalk.Step.Say -> reply(q, step.text, aloud)
-            is ClockTalk.Step.Do -> { val how = doIt(step.act); val said = ClockTalk.done(step.act, how, now, step.tamil); clockAsked = ClockTalk.after(step, how, said); reply(q, said, aloud) }
+            is ClockTalk.Step.Ask -> { clockAsked = step.next; reply(said, step.text, aloud) }
+            is ClockTalk.Step.Say -> reply(said, step.text, aloud)
+            is ClockTalk.Step.Do -> { val how = doIt(step.act); val done = ClockTalk.done(step.act, how, now, step.tamil); clockAsked = ClockTalk.after(step, how, done); reply(said, done, aloud) }
         }
         return true
     }
@@ -835,6 +843,8 @@ class Hub(private val app: Application) {
     /** What the user wrote in this chat, up to now. */
     private fun asked(history: List<Msg> = messages.toList()) = history.filter { it.role == "user" }.map { it.text }
 
+    /** A text that may need what a note says, unlike a sentence to correct. */
+    private val drafts = Regex("^(?:(?:please|can you|could you|help me)[ ,]+)*(?:to )?(?:write|draft|prepare)\\b", RegexOption.IGNORE_CASE)
     private val askForNotes = Regex("\\b(?:my|the) (?:notes?|datasheet|data sheet|pdf|manual|document)\\b", RegexOption.IGNORE_CASE)
 
     /** True after "Which town?", so that the next message can be just its name. */
@@ -990,11 +1000,13 @@ class Hub(private val app: Application) {
             val found: List<Hit> = if (store.useNotes && !testing && !small && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
             // someone who is waiting in a live chat gets the best part of the notes; reading three takes the model three times as long
             val hits = if (inCall) found.take(1) else found
+            // "How should I prepare for my exam?" comes with the note about that exam
+            val told = if (small || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
             val added = (if (toTamil || WebQuestion.isWriting(q)) "" else PhoneFacts.forQuestion(q, withContext(Dispatchers.IO) { phone.now() })) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
             val listed = if (small || toTamil || with != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
             // small things that a small model can't know are looked up, when the phone is online; the notes come first
-            val lookup = if (!store.useWeb || small || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
+            val lookup = if (!store.useWeb || small || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
             val web = if (lookup != null && withContext(Dispatchers.IO) { phone.network() } != null) Web.find(lookup, brief = inCall) else null
             if (web == null && lookup is Lookup.News) {
                 val said = "News isn't available right now, because I can't reach it on the internet."
@@ -1022,10 +1034,10 @@ class Hub(private val app: Application) {
                 if (r.code == ChatResult.STOPPED && !enough) { reply.text = "(stopped)"; return reply.text to false }
                 // the numbers weren't there, or not where the model looked: an ordinary answer then
             }
-            val withNotes = Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + added
+            val withNotes = Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
             user.sent = withNotes
             reply.commands = listed.map { it.text }
-            if (hits.isNotEmpty()) { reply.sources = hits.map { "${it.doc}, part ${it.part}" } }
+            if (hits.isNotEmpty() || told != null) { reply.sources = told?.second.orEmpty() + hits.map { "${it.doc}, part ${it.part}" } }
             val written = StringBuilder()
             var shown = 0L
             var firstAt = 0L
@@ -1106,7 +1118,7 @@ class Hub(private val app: Application) {
 
     fun startSelfTest() {
         if (!canSelfTest) return
-        stopSpeaking(); testing = true
+        stopSpeaking(); testing = true; testKeeper.notes.clear()
         testJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {
             opening?.join(); aheadJob?.cancel()
             val before = messages.toList()
@@ -1124,6 +1136,7 @@ class Hub(private val app: Application) {
                     whichApp = null; whichTown = false
                     selfTest.end(problem)
                     leaveTamil(0)
+                    testKeeper.notes.clear()
                     testing = false
                     readAhead()
                 }
@@ -1392,6 +1405,52 @@ class Hub(private val app: Application) {
         chats.delete(id)
         if (id == chatId && !busy) { chatId = chats.newId(); store.currentChat = chatId; messages.clear() }
     }
+
+    // ---------- what the user asked to remember ----------
+
+    /** Their own words, with the days worked out. Shown, changed and deleted under Notes. */
+    val remembered = Remembered(File(app.filesDir, "remembered.json"))
+    private val keeper = NoteKeeper(remembered)
+    /** The self-test's notes are made up, and only in memory: it never sees the user's own, and leaves none. */
+    private val testKeeper = NoteKeeper(Remembered(null))
+    private val keeps get() = if (testing) testKeeper else keeper
+    /** Only the day counts for notes, and asking the phone for more would take longer. */
+    private fun day() = com.bspblueprint.aihelper.phone.PhoneNow(System.currentTimeMillis(), java.util.TimeZone.getDefault(), false)
+
+    /** "Remember that my exam is on Feb 2", "What did I ask you to remember?" and "Forget my exam". */
+    private suspend fun remember(q: String, aloud: Boolean): Boolean {
+        val last = messages.lastOrNull()?.text
+        val said = withContext(Dispatchers.IO) {
+            // not logged with its cause: that could hold the words of a note
+            try { keeps.act(q, day(), last, files = docs.isNotEmpty()) } catch (e: IOException) { NoteKeeper.Said("The phone didn't let me save that. Is its storage full?") }
+        } ?: return false
+        if (said.remind != null) return setClock(said.remind, aloud, said = q)
+        reply(said.instead ?: q, said.text, aloud)
+        return true
+    }
+
+    /** Answers from what the user asked to remember, in their own words and without a model. */
+    private suspend fun recall(q: String, aloud: Boolean): Boolean {
+        val said = withContext(Dispatchers.IO) { keeps.find(q, day()) } ?: return false
+        reply(q, said.text, aloud); return true
+    }
+
+    /** "When is my exam?", and nobody told: a model would guess. An added file may still have it. */
+    private suspend fun noSuchNote(q: String, aloud: Boolean): Boolean {
+        val said = keeps.nothing(q, messages.map { it.text }) ?: return false
+        if (store.useNotes && !testing && withContext(Dispatchers.IO) { runCatching { notes.search(q, 1) }.getOrDefault(emptyList()) }.isNotEmpty()) return false
+        reply(q, said.text, aloud); return true
+    }
+
+    /** From the list on the screen. Null when it is done, or what is wrong with [text]. */
+    fun keepNote(id: Long?, text: String): String? {
+        val t = text.trim()
+        if (t.isEmpty()) return "Write something first."
+        if (NoteTalk.isSecret(t)) return "This looks like a password, a PIN, a card number or a code. Notes have no lock of their own, so they don't take it."
+        if (t.length > NoteTalk.LONGEST) return "Please use up to ${NoteTalk.LONGEST} characters."
+        return try { val now = System.currentTimeMillis(); val today = java.time.LocalDate.now(); if (id == null) remembered.add(t, now, today) else remembered.change(id, t, today); null } catch (e: IOException) { "The phone didn't let me save that. Is its storage full?" }
+    }
+    fun forgetNote(id: Long) { runCatching { remembered.delete(listOf(id)) } }
 
     // ---------- notes ----------
 
