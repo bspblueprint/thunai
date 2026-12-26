@@ -999,7 +999,7 @@ class Hub(private val app: Application) {
             val toTamil = !small && !tamil && Prompt.wantsTamil(q)
             // a maths problem is explained in steps, in a chat of its own; nothing is looked up for it
             val before = history.takeLast(2).takeIf { it.size == 2 && it[1].maths }
-            if (!small && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && Tutor.isProblem(q)) return explain(q, reply, inCall, asked, before, onPiece)
+            if (!small && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
             // "why step 2?"
             val step = if (small || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
             val found: List<Hit> = if (step == null && store.useNotes && !testing && !small && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
@@ -1135,7 +1135,8 @@ class Hub(private val app: Application) {
             var turns = chat; var goes = 0; var r: ChatResult
             while (true) {
                 var enough = false
-                r = write(turns, MAX_MATHS) { piece -> val more = lines.add(piece); enough = !more; val t = lines.text; main.post { reply.text = t }; more }
+                val wrong = wrongFirst; wrongFirst = null
+                if (wrong != null) { enough = !lines.add(wrong); r = ChatResult(ChatResult.DONE, 0, 0, 0, 0, 0) } else r = write(turns, MAX_MATHS) { piece -> val more = lines.add(piece); enough = !more; val t = lines.text; main.post { reply.text = t }; more }
                 if (r.code == ChatResult.FAILED && big == Models.GEMMA_LITE) { wayFailed("it stopped in an answer", photo = forPhoto); loadNow(); if (model != ModelState.Ready) break; lines.goOn(); reply.model = big.short; if (++goes > MAX_GOES) break; if (lines.written.isEmpty()) continue else break }
                 if (r.code == ChatResult.STOPPED && !enough) { main.removeCallbacksAndMessages(null); reply.text = lines.text.ifEmpty { "(stopped)" }; return reply.text to false }
                 lines.end()
@@ -1223,7 +1224,7 @@ class Hub(private val app: Application) {
         var late = false
         val watch = scope.launch { delay(SelfTest.LONGEST_MS); late = true; halt() }
         try {
-            if (if (t.tamil) actInTamil(t.ask, aloud = false) else act(t.ask, aloud = false)) said += SpokenText.sentences(messages.last().text)
+            if (if (t.tamil) actInTamil(t.ask, aloud = false) else act(t.ask, aloud = false)) said += SpokenText.sentences(messages.last().let { if (it.maths) SpokenMaths.words(it.text) else it.text })
             else {
                 val (_, ok) = answer(t.ask, tamil = t.tamil) { piece -> val n = SystemClock.elapsedRealtime(); first.compareAndSet(0, n); last.set(n); said += feed.feed(piece) }
                 if (ok) said += feed.finish()
@@ -1237,7 +1238,7 @@ class Hub(private val app: Application) {
             a.text, a.model.ifEmpty { "no model" }, a.web, ((if (first.get() > 0) first.get() else end) - began) / 1000.0,
             if (writing > 300 && words > 2) (words - 1) * 1000.0 / writing else null, said.toList(),
             listOfNotNull(if (late) "No full answer in ${SelfTest.LONGEST_MS / 1000} seconds" else null, if (a.text.startsWith("The model couldn't answer") || a.text.startsWith("That question is too long")) a.text else null, voiceProblem).joinToString("; "),
-            commands = a.commands,
+            commands = a.commands, whole = (end - began) / 1000.0,
         )
     }
 

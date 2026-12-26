@@ -58,7 +58,8 @@ object Tutor {
         val words = s.words.toMutableSet()
         fun take(vararg w: String): Boolean { val hit = words.filter { x -> w.any { x == it || it.endsWith("*") && x.startsWith(it.dropLast(1)) } }; words -= hit.toSet(); return hit.isNotEmpty() }
         val low = q.lowercase()
-        if (s.parts.isEmpty()) return null
+        // a date or a phone number is no sum
+        if (s.parts.isEmpty() || Regex("[0-9]+-[0-9]+-[0-9]+").containsMatchIn(q)) return null
 
         // x + y = 10 and x - y = 4; 3x + 8 = 29
         val equations = s.parts.filter { p -> p.count { it == '=' } == 1 && !p.contains(Regex("[<>≤≥]")) }
@@ -129,7 +130,7 @@ object Tutor {
     /** True when the short answer of [Sums] isn't enough: the question wants to be shown the way, or has fractions in it. */
     fun wantsSteps(q: String) = explain.containsMatchIn(q) || Regex("(?<![0-9/])[0-9]+/[0-9]+(?![0-9/])").containsMatchIn(MathText.signs(q))
 
-    private val school = r("\\b(?:solve|simplify|factori[sz]e|expand|evaluate|prove that|find the (?:value|area|perimeter|volume|mean|median|mode|range|probability|angle|sum|product|number|ratio|percentage|interest|principal|rate|cost price|selling price|length|breadth|width|height|radius|diameter|side|hcf|lcm|roots?|distance|speed|time|amount|measure|compound|simple|total|curved|surface|average|nth|\\d+(?:st|nd|rd|th))|" +
+    private val school = r("\\b(?:solve|simplify|factori[sz]e|expand|evaluate|prove that|find (?:the|its|their|his|her) (?:value|area|perimeter|volume|mean|median|mode|range|probability|angle|sum|product|number|ratio|percentage|interest|principal|rate|cost price|selling price|length|breadth|width|height|radius|diameter|side|hcf|lcm|roots?|distance|speed|time|amount|measure|compound|simple|total|curved|surface|average|nth|\\d+(?:st|nd|rd|th))|" +
         "equation|hypotenuse|triangle|rectangle|circle|cylinder|cuboid|trapezium|rhombus|parallelogram|quadrilateral|polygon|perimeter|circumference|radius|diameter|square root|cube root|perfect square|perfect cube|simple interest|compound interest|per annum|profit|loss|cost price|selling price|marked price|discount|ratio|proportion|probability|arithmetic progression|\\bAP\\b|sin|cos|tan|consecutive|digits?|numerator|denominator|" +
         "km/h|kmph|identity|polynomial|hcf|lcm|integers?|rational)\\b|வட்டி|பரப்பளவு|சுற்றளவு|கன ?அளவு|சதவீத|முக்கோண|செவ்வக|வட்டத்தின்|வர்க்கமூல|கனமூல|விகித|லாப|நட்ட|சராசரி|சமன்பாடு|தீர்க்க|காரணிப்படுத்து|சுருக்குக|நிகழ்தகவு|கோணங்கள்")
     private val asks = r("\\b(?:how (?:many|much|long|far|old|fast)|what (?:is|are|was|were|will|percent|fraction|number)|at what|find|calculate|in how many|by how much)\\b|எத்தனை|எவ்வளவு|என்ன|காண்க|கண்டுபிடி")
@@ -137,11 +138,11 @@ object Tutor {
     private val other = r("\\b(?:kernel|linux|u-boot|i2c|spi|uart|gpio|dma|irq|register|driver|board|boards|cpu|ram|rom|gb|mb|kb|mhz|ghz|volts?|baud|bits?|bytes?|ip|port|android|app|phone|code|function|script|command|version|python|java|gcc|make|git|" +
         "share|shares|stock|stocks|nifty|sensex|mutual fund|sip|invest\\w*|portfolio|gold|silver|emi|loan|gst rate|tax slab|weather|temperature|today|yesterday|population of (?:india|china)|who|when did|year did|calories?|protein|medicine|dose|dosage|tablets?|recipe|flight|train to|bus to|distance (?:from|between) [A-Z])\\b")
     private val chance = r("\\b(?:probability|chance)\\b.*\\b(?:die|dice|coins?|cards?|balls?|marbles?)\\b|\\b(?:die|dice|coins?|cards?|balls?|marbles?)\\b.*\\b(?:probability|chance)\\b|நிகழ்தகவு")
-    private val story = r("\\b(?:costs?|total|sum|full|capacity|average|mean|median|each|left|years? old|ages?|km|litres?|liters?|kg|metres?|meters?|cm|marks|share[ds]?|twice|half|times|digits?|pens?|pencils?|books?|apples?|mangoes|oranges|students|boys|girls|workers?|days|hours|minutes|rupees|per cent|percent)\\b|₹|வயது|மொத்த|விலை|மாணவர்")
-    private val numbers = Regex("(?<![\\p{L}0-9.])[0-9]+(?:[.,/][0-9]+)*")
+    private val story = r("\\b(?:costs?|total|sum|full|capacity|average|mean|median|each|left|years? old|ages?|km|litres?|liters?|kg|metres?|meters?|cm|marks|share[ds]?|twice|half|times|digits?|pens?|pencils?|books?|apples?|mangoes|oranges|students|boys|girls|workers?|days|hours|minutes|rupees|per cent|percent)\\b|seconds?|₹|வயது|மொத்த|விலை|மாணவர்")
+    private val numbers = Regex("(?<![\\p{L}0-9])(?<![0-9]\\.)[0-9]+(?:[.,/][0-9]+)*")
 
     /** Dates and the words of the share market. */
-    private val noMaths = r("\\b(?:how many|how much|what)\\b.*\\b(?:days?|weeks?|months?|years?|date|time)\\b.*\\b(?:since|until|till|from today|from now|ago|(?:from|between) \\d+(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|[0-9]+/[0-9]+/[0-9]{4}|\\bP/E\\b|\\bmarket (?:value|cap)\\b|\\bdividend yield\\b")
+    private val noMaths = r("\\b(?:how many|how much|what)\\b.*\\b(?:days?|weeks?|months?|years?|date|time)\\b.*\\b(?:since|until|till|from today|from now|(?:from|between) \\d+(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|[0-9]+/[0-9]+/[0-9]{4}|\\bP/E\\b|\\bmarket (?:value|cap)\\b|\\bdividend yield\\b")
 
     /** Whether the model should explain [question] as a maths problem, in steps. */
     fun isProblem(question: String): Boolean {
@@ -166,6 +167,9 @@ object Tutor {
     fun inPhoto(q: String) = r("\\b(?:solve|maths?|mathematics|sums?|problem|equation|calculate|step by step|homework|find the (?:value|area|answer))\\b|கணக்கு|தீர்|விடை").containsMatchIn(q)
     /** Whether [q] speaks of the problem before it. */
     fun goesOn(q: String) = r("\\b(?:same|instead|this|that|it|its|now|what if|and if|then|these|those)\\b|அதே|இப்போது|அப்போது").containsMatchIn(q)
+
+    /** "And if 20 trees die?": the problem before it, with another number. */
+    fun changes(q: String) = q.length < 160 && q.any { it.isDigit() } && r("^(?:and |now |so |then |but |ok,? )*(?:what )?(?:if|when|for|with)\\b|\\binstead\\b|\\bsame (?:problem|sum|question)\\b|என்றால்|ஆக இருந்தால்").containsMatchIn(q.trim()) && !other.containsMatchIn(q)
 
     // ---------- a question about one step ----------
 

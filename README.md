@@ -109,6 +109,18 @@ Leave Thunai, or tap the button on the right in the live chat, and the chat goes
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
+## Maths, step by step
+
+Ask a school problem, typed or spoken, in English or Tamil: Thunai says what is given, what is asked, and up to about five numbered steps, each with its reason, then the answer. "Why step 2?" explains that step alone. It works for any class; the tests hold problems of the 8th to 10th standard.
+
+1. `maths/Tutor.kt` looks first whether the code can solve it: equations with one or two unknowns, quadratic equations, fractions, powers and roots, factorising and expanding, HCF and LCM, interest, profit, discount, percentages, ratios, angles, areas and volumes, speed, work, averages and more (`SolveSigns.kt`, `SolveWords.kt`). It counts with exact fractions (`Exact.kt`), and the steps are there at once. It takes a problem only when every number and every word around it has its place. Anything else goes to Gemma.
+2. Gemma writes the steps in a fixed form (`MathLines.kt`). Each line is looked over before it shows: every sum in it is worked out again (`MathCheck.kt`). A wrong result is put right, and Gemma goes on from the right one.
+3. Then Gemma puts the problem into signs, as an equation or a calculation, without solving it, and the code works that out. The last line says how that went: the same answer, another one ("Careful"), or that it couldn't be checked.
+
+MATHNUMBERS
+
+`ui/MathView.kt` shows fractions one number above the other, and `voice/SpokenMaths.kt` reads the signs as words. Maths problems are never sent to the internet. A photo of a problem works where Thunai reads photos (Pixel 9); there the sums are checked, but not the answer a second way.
+
 ## Self-test
 
 Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.

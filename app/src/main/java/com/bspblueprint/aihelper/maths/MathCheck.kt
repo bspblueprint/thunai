@@ -17,7 +17,7 @@ object MathCheck {
     private class Side(val text: String, val range: IntRange, val value: Double?, val exact: Exact?, val works: Boolean, val decimals: Int?)
 
     private fun side(line: String, range: IntRange): Side {
-        val raw = line.substring(range); val t = clean(raw).trimEnd('.', ',', ' ')
+        val raw = if (range.isEmpty()) "" else line.substring(range); val t = clean(raw).trimEnd('.', ',', ' ')
         val percent = t.endsWith("%"); val e = Ex.read(t.removeSuffix("%").trim())?.takeIf { it.letters().isEmpty() }
         val number = Regex("-?[0-9][0-9,]*(?:\\.([0-9]+))?").matchEntire(t.removeSuffix("%").trim())
         return Side(raw, range, e?.about(), e?.value(), e != null && e !is Ex.Num, if (number != null) number.groupValues[1].length else null).also { if (percent && e == null) return it }
@@ -42,7 +42,7 @@ object MathCheck {
                 if (!l.works && !r.works) { if (sides[i - 1] !== l || same(l.value!!, r, line[marks[i - 1]] == '≈')) continue else if (l.decimals == null || r.decimals == null) continue }
                 if (same(l.value!!, r, line[marks[i - 1]] == '≈') || same(l.value * 100, r, true) && ('%' in r.text || '%' in l.text) || same(l.value / 100, r, true) && ('%' in r.text || '%' in l.text)) continue
                 // only a plain number is put right; two sums that differ are a slip without a cure
-                val right = l.exact?.let { if (it.isWhole || !it.isShort && r.decimals != null && r.decimals == 0 && !it.ends) it.show() else if (it.isShort) it.show(decimal = true) else if (r.decimals ?: 0 > 0) it.show(decimal = true, rounded = true) else it.show() } ?: "%.2f".format(java.util.Locale.ENGLISH, l.value)
+                val right = l.exact?.let { if (r.decimals == null && '/' in r.text) it.show() else if (it.isWhole || !it.isShort && r.decimals != null && r.decimals == 0 && !it.ends) it.show() else if (it.isShort) it.show(decimal = true) else if (r.decimals ?: 0 > 0) it.show(decimal = true, rounded = true) else it.show() } ?: "%.2f".format(java.util.Locale.ENGLISH, l.value)
                 val at = Regex("-?[0-9][0-9,]*(?:\\.[0-9]+)?(?:/[0-9]+)?").find(line, r.range.first)?.range?.takeIf { !r.works && it.last <= r.range.last }
                 return Slip(l.text.trim() + " " + line[marks[i - 1]] + " " + r.text.trim(), r.text.trim(), right, at ?: IntRange.EMPTY)
             }
