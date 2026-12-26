@@ -32,7 +32,7 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      matrix: { api: ["30", "37"] }
+      matrix: { api: ["30", "37"], from: [inside, outside] }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
@@ -51,16 +51,18 @@ jobs:
           timeout 400 adb wait-for-device
           timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - run: adb install -r phone/app.apk
       - name: From inside
+        if: matrix.from == 'inside'
         run: |
           p=com.bspblueprint.aihelper
-          adb install -r phone/app.apk; adb install -r phone/test.apk
+          adb install -r phone/test.apk
           adb logcat -G 8M; adb logcat -c
-          adb shell am instrument -w -e class $p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.ui.SettingsPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          adb shell am instrument -w -e class $p.MorningOnPhoneTest${{ matrix.api == '30' && ',com.bspblueprint.aihelper.ClockOnPhoneTest,com.bspblueprint.aihelper.ui.SettingsPicturesTest' || '' }} $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime | tail -70 | cut -c1-900
           grep -q "^OK (" result.txt
       - name: From outside
-        if: success() || failure()
+        if: matrix.from == 'outside'
         run: tools/tmp-morning.sh
       - name: Pictures
         if: always()

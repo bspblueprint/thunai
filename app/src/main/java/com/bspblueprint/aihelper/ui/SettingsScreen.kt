@@ -78,8 +78,8 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Voice("Voice", R.drawable.ic_voice),
     Speech("Speech to text", R.drawable.ic_mic),
     Internet("Internet", R.drawable.ic_globe),
-    Brief("Morning brief", R.drawable.ic_day),
     Look("Look", R.drawable.ic_look),
+    Brief("Morning brief", R.drawable.ic_day),
     Updates("App updates", R.drawable.ic_update),
     About("About", R.drawable.ic_info),
 }
@@ -96,8 +96,8 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Voice -> VoicePage(hub)
                 SettingsPart.Speech -> SpeechPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
-                SettingsPart.Brief -> BriefPage(hub)
                 SettingsPart.Look -> LookPage(hub)
+                SettingsPart.Brief -> BriefPage(hub)
                 SettingsPart.Updates -> Card { UpdatesPage(hub, LocalContext.current) }
                 SettingsPart.About -> AboutPage(hub)
             }
@@ -123,8 +123,8 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
         else -> "Starting…"
     }
     SettingsPart.Internet -> if (hub.store.useWeb) "Looks up small things online" else "Off, nothing is looked up"
-    SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
+    SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Updates -> if (hub.updater.state is UpdateState.Found) "A new version is ready" else "Version ${BuildConfig.VERSION_NAME}"
     SettingsPart.About -> "Licences and privacy"
 }

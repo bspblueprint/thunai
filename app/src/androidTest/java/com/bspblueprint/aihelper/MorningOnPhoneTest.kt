@@ -96,7 +96,7 @@ class MorningOnPhoneTest {
         assertEquals("You have 3 events tomorrow, $date.\nAll day, Quokka fair.\n9:00 AM, Eye test, at City Hospital, 12, Lake Road, Chennai.\n5:30 PM, Piano lesson.", ask(h, "Do I have any meetings tomorrow?"))
         assertTrue("5:30 PM, Piano lesson." in ask(h, "and on ${day.plusWeeks(1).format(DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH))}?"))
         ask(h, "நாளைக்கு என் காலண்டரில் என்ன இருக்கு?").let { assertTrue(it, "3 நிகழ்வுகள் உள்ளன" in it && "மாலை 5:30 மணிக்கு, Piano lesson." in it) }
-        assertTrue("one day at a time" in ask(h, "When is my next meeting?"))
+        assertTrue("one day of your calendar at a time" in ask(h, "When is my next meeting?"))
 
         // the model doesn't see any of it, and the log doesn't have it
         val seen = Prompt.turns(h.messages.toList(), "What is a quokka?").joinToString("\n") { it.text }
