@@ -45,7 +45,7 @@ internal fun VoicePage(hub: Hub) {
 /** Who reads Tamil: each speaker once, with a button to hear them. [here] is whether Tamil can be read on this phone, or null while that isn't known. [onPlay] gets null for a phone that doesn't list its voices. */
 @Composable
 internal fun TamilVoiceSection(voices: List<TamilVoice>, inUse: String?, here: Boolean?, onPick: (TamilVoice) -> Unit, onPlay: (TamilVoice?) -> Unit, onGet: () -> Unit) =
-    Section("Tamil voice", if (voices.any { it.online }) "A voice that needs internet sends what it reads to its maker, for example Google. Without internet, a voice on the phone reads." else null) {
+    Section("Tamil voice", if (voices.any { it.online }) "A voice that needs internet sends what it reads to its maker, for example Google. To read without internet, tap Get more voices." else null) {
         val titles = TamilVoices.titles(voices)
         val usable = voices.count { it.here || it.online }
         voices.forEach { v ->
