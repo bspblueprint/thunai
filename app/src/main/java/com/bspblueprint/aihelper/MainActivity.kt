@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
@@ -12,10 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.ui.AppScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 class AiApp : Application() {
-    lateinit var hub: Hub; private set
-    override fun onCreate() { super.onCreate(); if (!GpuTrial.isHere() && !WayTrial.isHere()) hub = Hub(this) }
+    /** Made when a screen or a service first needs it, on the main thread, and not with the process: Android also starts the app for the morning brief, and the models have no part in that. */
+    val hub: Hub get() = made ?: if (Looper.getMainLooper().isCurrentThread) Hub(this).also { made = it } else runBlocking(Dispatchers.Main) { hub }
+    @Volatile private var made: Hub? = null
 }
 
 class MainActivity : ComponentActivity() {
@@ -25,7 +29,7 @@ class MainActivity : ComponentActivity() {
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { hub.addPhoto(it) }
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { hub.addShot(it) }
     private var afterMic: (() -> Unit)? = null
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterMic?.invoke(); afterMic = null }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterMic?.invoke(); afterMic = null; if (asksForTalk) { asksForTalk = false; hub.assistant.talk() } }
 
     private var afterCalendar: ((Boolean) -> Unit)? = null
     private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok -> afterCalendar?.invoke(ok.isNotEmpty() && ok.values.all { it }); afterCalendar = null }
@@ -54,7 +58,20 @@ class MainActivity : ComponentActivity() {
 
     // a question that is still open can't be answered any more
     override fun onDestroy() { hub.askForCalendar = null; afterCalendar?.invoke(false); afterCalendar = null; super.onDestroy() }
-    override fun onStart() { super.onStart(); hub.shown(true) }
-    override fun onStop() { hub.shown(false); super.onStop() }
-    override fun onResume() { super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading() }
+    override fun onStart() { super.onStart(); OnScreen.begin(this, hub) }
+    override fun onStop() { OnScreen.end(this, hub); super.onStop() }
+    override fun onResume() {
+        super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading()
+        val a = hub.assistant
+        a.look(); hub.unlocked()
+        // called with the assistant button, or the microphone was allowed meanwhile in Android's settings
+        if (a.called || a.hurdle == Hurdle.Microphone && a.mayHear()) talk()
+    }
+
+    /** The live chat for the assistant button. Asks for the microphone the first time, and says so when it isn't allowed. */
+    private fun talk() {
+        hub.assistant.called = false
+        if (hub.assistant.mayHear()) hub.assistant.talk() else { asksForTalk = true; askMic.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+    private var asksForTalk = false
 }

@@ -43,6 +43,7 @@ import com.bspblueprint.aihelper.Msg
 import com.bspblueprint.aihelper.TapeState
 import com.bspblueprint.aihelper.web.PlanCard
 import com.bspblueprint.aihelper.web.Prices
+import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.StockCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -113,7 +114,7 @@ class ScreensPicturesTest {
             CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
                 AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
                     if (shows == 0) CallView(Hub.CallPhase.Speaking, "I want to invest 25k", "For ₹25,000 today I would buy 10 shares of Mahindra & Mahindra.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), plan) }
-                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { Card { TapeCard(it, {}, {}, {}) } } } }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { Card { TapeCard(it, false, {}, {}, {}) } } } }
                 } } }
             }
         }
@@ -123,6 +124,29 @@ class ScreensPicturesTest {
             shows = 0; picture("$name-plan-call"); screen.onNodeWithContentDescription("End live chat", useUnmergedTree = true).assertIsDisplayed()
             shows = 1; picture("$name-plan-card"); assertTrue(screen.onAllNodesWithText("Quality first", substring = true).fetchSemanticsNodes().isEmpty()); screen.onAllNodesWithText("Why this company")[0].performScrollTo().performClick(); screen.waitForIdle(); assertEquals(1, screen.onAllNodesWithText("Quality first", substring = true).fetchSemanticsNodes().size)
             shows = 2; picture("$name-plan-open"); shows = 3; picture("$name-tickertape")
+        }
+    }
+
+    /** What someone owns, gone through. The shares and all numbers are made up. */
+    @Test fun portfolioReview() {
+        fun row(name: String, verdict: String, up: Boolean, vararg why: String) = ReviewCard.Row(name, "1,250 shares at ₹1,234.50 · 23% of your money", "₹15,43,125", "${if (up) "+" else "-"}₹1,02,345 (6.6%)", up, verdict, why.toList(), listOf("Last quarter, Sep 2026" to "Profit 14% lower, sales 6% higher than in the same quarter a year before", "Price" to "P/E 20.0; about 24.0 was usual over 5 years", "Warning lists" to "On none of those that Tickertape checks. They don't show losses, debts or bad news"))
+        val review = ReviewCard("Your 4 holdings", "Prices of 3:30 PM, 24 December", listOf("You paid" to "₹49,000", "Worth now" to "₹47,100", "Loss" to "₹1,900 (3.88%)"), false, listOf(row("Some Carmaker Passenger Vehicles", "Review first", false, "It makes a loss", "News of 17 Dec: \u201cSome Carmaker's CEO resigns\u201d"), row("A Bank", "Watch", true, "23% of your money is in this one company"), row("Soap Works", "Fine", true, "8 of its 8 checks look good"), row("Gold fund", "Fund", true, "A fund has no business of its own to check")),
+            listOf("By industry" to listOf("Finance" to 40, "Vehicles" to 25, "Everyday goods" to 20, "Gold" to 15), "By size of the company" to listOf("Large companies" to 85, "Funds" to 15)), listOf("What to watch" to listOf("Much of your money is in the finance industry (40%)")), listOf("Taxes and your other money aren't looked at."), "From Tickertape, Yahoo Finance, Google News")
+        var look by mutableStateOf("light"); var shows by mutableStateOf(0)
+        screen.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
+                AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
+                    if (shows == 0) CallView(Hub.CallPhase.Speaking, "Review my portfolio", "Your 4 holdings are worth ₹47,100 now.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), null, review) }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) ReviewView(review, open = shows == 2) else { Card { TapeCard(TapeState.On, true, {}, {}, {}) }; Card { SharesCard("", false) {} }; Card { SharesCard("ITC 10 at 400\nthe blue one", true) {} } } } }
+                } } }
+            }
+        }
+        for ((p, t) in listOf(phones[0] to 1f, phones[1] to 1f, phones[0] to 1.5f)) for (l in listOf("light", "dark")) {
+            phone = p; text = t; look = l
+            val name = "$l-${p.name}" + if (t > 1f) "-large-text" else ""
+            shows = 0; picture("$name-review-call"); screen.onNodeWithContentDescription("End live chat", useUnmergedTree = true).assertIsDisplayed()
+            shows = 1; picture("$name-review-card"); assertTrue(screen.onAllNodesWithText("than in the same quarter", substring = true).fetchSemanticsNodes().isEmpty()); screen.onNodeWithText("1 more reason, and what I looked at").performScrollTo().performClick(); screen.waitForIdle(); assertEquals(1, screen.onAllNodesWithText("than in the same quarter", substring = true).fetchSemanticsNodes().size)
+            shows = 2; picture("$name-review-open"); shows = 3; picture("$name-shares-you-own"); assertEquals(1, screen.onAllNodesWithText("Not understood: the blue one", substring = true).fetchSemanticsNodes().size)
         }
     }
 

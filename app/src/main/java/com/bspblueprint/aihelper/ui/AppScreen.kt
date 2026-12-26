@@ -143,7 +143,9 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
                 }
             }
         }
-        AnimatedVisibility(hub.callOn, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        // over the lock screen it has a screen of its own
+        AnimatedVisibility(hub.callOn && !hub.locked, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        if (hub.assistant.hurdle != null) HurdleScreen(hub)
         }
         BackHandler(hub.callOn) { hub.endCall() }
     }
@@ -213,7 +215,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
     val last = hub.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(hub.messages.size, last) { 
         // a card can be longer than the screen: then the question and the answer above it show, and not its end
-        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
+        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null || it.review != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
         else if (hub.messages.isNotEmpty()) list.scrollToItem(hub.messages.size - 1, Int.MAX_VALUE / 2)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -237,6 +239,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             }
         }
         if (hub.askForTamil) TamilVoiceOffer(hub)
+        AssistantOffer(hub) { openSettings(SettingsPart.Assistant) }
         VoiceLine(hub)
         InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
     }
@@ -293,6 +296,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }
+        m.review?.let { ReviewView(it) }
         if (m.sources.isNotEmpty()) Text("From your notes: " + m.sources.joinToString("; "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         // the right command stands here also when the model garbled it
         if (m.commands.isNotEmpty() && !writing) SelectionContainer { Text(bold("From the command list: " + m.commands.joinToString(", ") { "`$it`" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary) }
@@ -385,6 +389,7 @@ private fun TamilVoiceOffer(hub: Hub) {
 @Composable
 private fun VoiceLine(hub: Hub) {
     val line = when {
+        hub.testingCpu -> "Testing the processor…"
         hub.hearingText.isNotEmpty() -> hub.hearingText
         hub.listening -> "Listening… tap stop when you're done, or just pause."
         hub.transcribing -> "Turning your words into text…"

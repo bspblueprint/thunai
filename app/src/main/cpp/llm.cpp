@@ -302,6 +302,30 @@ bool stay_on(int core) {
     return sched_setaffinity(0, sizeof(one), &one) == 0;
 }
 
+// Everyday sums for the test of the processor: whole numbers and decimals, each two chains side by side, so that a core that can do more in one beat shows it.
+// Returns how many it did in a second, after `warm` ms in which the clock can rise.
+double sums(int64_t warm, int64_t ms) {
+    uint64_t a = 1, b = 2, c = 3, d = 4;
+    double w = 1.1, x = 1.2, y = 1.3, z = 1.4;
+    auto t0 = std::chrono::steady_clock::now();
+    const int64_t begin = now_ms() + warm, end = begin + ms;
+    int64_t done = 0;
+    bool counts = false;
+    for (int64_t t = now_ms(); t < end; t = now_ms()) {
+        if (!counts && t >= begin) { counts = true; done = 0; t0 = std::chrono::steady_clock::now(); }
+        for (int i = 0; i < 20000; i++) {
+            a = a * 6364136223846793005ull + b; b ^= a >> 29; c = c * 6364136223846793005ull + d; d ^= c >> 31;
+            w = w * 0.999 + x; x = x * 0.5 + 0.25; y = y * 0.998 + z; z = z * 0.5 + 0.125;
+        }
+        done += 20000 * 16;
+    }
+    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    // used, or the compiler would leave the work out
+    volatile double keep = w + x + y + z + (double) (a ^ b ^ c ^ d);
+    (void) keep;
+    return s > 0 ? (double) done / s : 0;
+}
+
 }  // namespace
 
 extern "C" {
@@ -546,6 +570,19 @@ JNIEXPORT jdoubleArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeCloc
     for (auto &t : work) t.join();
     jdoubleArray a = env->NewDoubleArray((jsize) mhz.size());
     env->SetDoubleArrayRegion(a, 0, (jsize) mhz.size(), mhz.data());
+    return a;
+}
+
+// The sums a second of the given cores, all of them at work at the same time. 0 for a core Android doesn't give.
+JNIEXPORT jdoubleArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeSums(JNIEnv *env, jobject, jintArray jcores, jint warm, jint ms) {
+    std::vector<jint> cores(env->GetArrayLength(jcores));
+    env->GetIntArrayRegion(jcores, 0, (jsize) cores.size(), cores.data());
+    std::vector<jdouble> each(cores.size(), 0);
+    std::vector<std::thread> work;
+    for (size_t i = 0; i < cores.size(); i++) work.emplace_back([&, i] { if (stay_on(cores[i])) each[i] = sums(warm, ms); });
+    for (auto &t : work) t.join();
+    jdoubleArray a = env->NewDoubleArray((jsize) each.size());
+    env->SetDoubleArrayRegion(a, 0, (jsize) each.size(), each.data());
     return a;
 }
 

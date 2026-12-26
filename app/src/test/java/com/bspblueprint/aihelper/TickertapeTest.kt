@@ -79,9 +79,10 @@ class TickertapeTest {
     private fun browser(page: String, code: String = "code=abc", state: String? = null) {
         Thread { val s = Http.get(page).body; runCatching { Http.get("$back".replace("localhost", "127.0.0.1").replace("/callback", "/favicon.ico")) }; Http.get("${back.replace("localhost", "127.0.0.1")}?$code&state=${state ?: s}") }.start()
     }
-    private fun signedIn() = tape().also { t -> SignIn.door().use { d -> d.soTimeout = 10_000; t.connect(d) { browser(it) } } }
+    private fun signedIn(mine: Boolean = false) = tape().also { t -> SignIn.door().use { d -> d.soTimeout = 10_000; t.connect(d, mine) { browser(it) } } }
 
     private fun answer(tool: String, a: JSONObject) = when (tool) {
+        "pf_stocks_holdings_read" -> """{"securities":[{"sid":"INFY","name":"Infosys Limited","ticker":"INFY","exchange":"NSE","sector":"Information Technology","subSector":"IT Services & Consulting","marketCap":"Largecap","quantity":12,"averagePrice":1234.5},{"sid":"XY","name":"XY Bank Ltd","ticker":"XYBANK","exchange":"NSE","sector":"Financials","subSector":"Private Banks","marketCap":"Smallcap","quantity":3,"averagePrice":50}]}"""
         "in_screen_stocks_read" -> """{"results":[{"sid":"INFY","ticker":"INFY","name":"Infosys Limited","metrics":{"subindustry":"IT Services & Consulting","lastPrice":1000,"mrktCapf":400000,"roe":30,"5Yroe":29,"roce":38,"5YrevChg":12,"epsGwth":11,"dbtEqt":0.1,"aint":90,"ttmPe":20,"pbr":6,"pePremSi":-15,"promShrPled":0,"breco":55,"totalAnalysts":36,"divDps":3}},{"sid":"XY","ticker":"XYBANK","name":"XY Bank Ltd","metrics":{"subindustry":"Private Banks","lastPrice":100,"roe":15,"ttmPe":null}}],"stats":{"count":2}}"""
         "in_stock_financials_read" -> if (a.getJSONObject("income").getString("period") == "annual") JSONArray((2021..2026).map { JSONObject("""{"displayPeriod":"FY $it","endDate":"$it-03-31T00:00:00.000Z","incTrev":${1000 + (it - 2021) * 100},"incNinc":${100 + (it - 2021) * 20},"incEps":${40 + (it - 2021) * 2}}""") } + JSONObject("""{"displayPeriod":"TTM","endDate":"","incEps":50,"incNinc":210}""")).toString()
             else JSONArray(listOf("2025-09-30" to 100, "2025-12-31" to 101, "2026-03-31" to 99, "2026-06-30" to 90, "2026-09-30" to 81).map { (d, v) -> JSONObject("""{"endDate":"${d}T00:00:00.000Z","qIncNinc":$v}""") }).toString()
@@ -103,7 +104,18 @@ class TickertapeTest {
     @Test fun nothingThatWritesCanBeCalled() {
         val t = signedIn()
         for (tool in listOf("us_trade_place_write", "us_trade_cancel_write", "wl_write", "screener_manage_write", "pf_stocks_holdings_read", "in_stock_search_read; us_trade_place_write")) try { t.read(tool, JSONObject()); fail(tool) } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("only read")) }
-        assertTrue(asked.isEmpty()); assertTrue(Tickertape.READS.all { it.startsWith("in_") && it.endsWith("_read") })
+        assertTrue(asked.isEmpty()); assertTrue(Tickertape.READS.all { it.startsWith("in_") && it.endsWith("_read") }); assertTrue(Tickertape.MINE.all { it.startsWith("pf_") && it.endsWith("_read") })
+        // nor when it may read the owner's shares
+        val all = signedIn(mine = true); for (tool in listOf("us_trade_place_write", "wl_write", "pf_user_brokers_read")) try { all.read(tool, JSONObject()); fail(tool) } catch (e: IllegalArgumentException) { }
+    }
+
+    @Test fun readsTheOwnersSharesOnlyWhenAllowed() {
+        assertFalse(signedIn().seesMine)
+        val t = signedIn(mine = true); assertTrue(t.seesMine); assertEquals("trades are never asked for", "market_data portfolio", scopes); assertTrue("also the next time", tape().seesMine)
+        val mine = t.mine(); assertEquals(listOf("INFY", "XYBANK"), mine.map { it.company.symbol }); assertEquals(12.0, mine[0].shares, 0.0)
+        val rows = t.numbers(mine); assertEquals(setOf("INFY", "XY"), rows.keys); t.years(rows.getValue("INFY")).let { assertEquals(81.0, it.quarterNow!!, 0.0); assertEquals(-19.0, it.quarterProfit!!, 0.01) }
+        assertTrue(asked.any { "\"sids\":[\"INFY\",\"XY\"]" in it }); assertFalse("how many there are isn't sent back", asked.any { "quantity" in it || "1234" in it })
+        t.disconnect(); assertFalse(t.seesMine)
     }
 
     @Test fun anOldKeyIsRenewedAndALostSignInIsTold() {
@@ -115,7 +127,7 @@ class TickertapeTest {
     }
 
     @Test fun aSignInThatGoesWrongConnectsNothing() {
-        fun tries(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }, open: (String) -> Unit): String = tape(ours).let { t -> SignIn.door().use { d -> d.soTimeout = 1500; try { t.connect(d, open); fail(); "" } catch (e: IOException) { assertFalse(t.connected); assertNull(box.kept); e.message.orEmpty() } } }
+        fun tries(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }, open: (String) -> Unit): String = tape(ours).let { t -> SignIn.door().use { d -> d.soTimeout = 1500; try { t.connect(d, open = open); fail(); "" } catch (e: IOException) { assertFalse(t.connected); assertNull(box.kept); e.message.orEmpty() } } }
         assertEquals("it wasn't allowed", tries { browser(it, "error=access_denied") }); assertTrue(tries { browser(it, "code=wrong") }.startsWith("the sign-in wasn't completed"))
         tries { browser(it, state = "someone else's") } // is ignored, and nobody else comes
         assertEquals("the sign-in led to another site", tries({ false }) { fail("no page is opened") })

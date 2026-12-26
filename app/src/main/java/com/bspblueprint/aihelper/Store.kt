@@ -75,10 +75,28 @@ class Store(context: Context) {
     var speaks: String?
         get() = p.getString("speaks", null)
         set(v) = p.edit().putString("speaks", v).apply()
+    /** The morning brief, see [Morning]: whether it comes, when (minutes after midnight), in which language, and up to which time it has come. */
+    var brief: Boolean
+        get() = p.getBoolean("brief", false)
+        set(v) = p.edit().putBoolean("brief", v).apply()
+    var briefAt: Int
+        get() = p.getInt("briefAt", 7 * 60 + 30)
+        set(v) = p.edit().putInt("briefAt", v).apply()
+    var briefInTamil: Boolean
+        get() = p.getBoolean("briefInTamil", false)
+        set(v) = p.edit().putBoolean("briefInTamil", v).apply()
+    /** Written at once: Android may end the app the next moment, and the same brief must not come twice. */
+    var briefCame: Long
+        get() = p.getLong("briefCame", 0)
+        set(v) { p.edit().putLong("briefCame", v).commit() }
     /** "Not now" was the answer to the live chat's bubble over other apps. */
     var bubbleTurnedDown: Boolean
         get() = p.getBoolean("bubbleTurnedDown", false)
         set(v) = p.edit().putBoolean("bubbleTurnedDown", v).apply()
+    /** The chat has offered once to make Thunai the phone's assistant. */
+    var assistantOffered: Boolean
+        get() = p.getBoolean("assistantOffered", false)
+        set(v) = p.edit().putBoolean("assistantOffered", v).apply()
     /** "system", "light" or "dark". */
     var theme: String
         get() = p.getString("theme", "system") ?: "system"
