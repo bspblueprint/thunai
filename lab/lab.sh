@@ -1,5 +1,12 @@
 set -e
 s=$1; shift
+if [ $s = hear ]; then
+  python3 -m venv v; v/bin/pip install -q sherpa-onnx==2.0.4 numpy &
+  R=https://github.com/k2-fsa/sherpa-onnx/releases/download
+  curl -fsSL --retry 3 $R/tts-models/kokoro-multi-lang-v1_0.tar.bz2 | tar xj &
+  mkdir p; curl -fsSL --retry 3 $R/asr-models/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8.tar.bz2 | tar xj -C p --strip-components=2; ls p; wait
+  v/bin/python lab/hear.py "$@"; exit
+fi
 if [ "$1" = lite ]; then
   curl -fsSL --retry 3 -o m.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm &
   python3 -m venv v; v/bin/pip install -q litert-lm-api==0.21.0; wait

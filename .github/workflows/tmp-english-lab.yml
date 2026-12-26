@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: ["check lfm dev small same same+ ok ok+", "check llama dev same same+", "check llama dev ok ok+", "check lite dev same same+", "check lite dev ok ok+"]
+        v: ["hear 3", "hear 31", "hear 34"]
     steps:
       - uses: actions/checkout@v5
       - run: bash lab/lab.sh ${{ matrix.v }}
