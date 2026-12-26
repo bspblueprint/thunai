@@ -994,9 +994,10 @@ class Hub(private val app: Application) {
         val history = if (again) messages.dropLast(2) else messages.toList()
         val user = if (again) messages[messages.size - 2] else Msg("user", q, photo = with)
         val reply = Msg("assistant", "")
+        // first, so that nobody sees the empty answer and takes it for a finished one
+        busy = true
         if (!again) messages += user
         messages += reply
-        busy = true
         try {
             stopMeasuring()
             rightModelFor(withPhoto = with != null || history.any { it.photo != null })

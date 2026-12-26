@@ -39,7 +39,8 @@ data class Processor(val chip: Chip, val count: Int, val kinds: List<CoreKind>) 
         fun clocks(count: Int, root: File = File("/")): List<Long?> = (0 until count).map { number(File(root, "sys/devices/system/cpu/cpu$it/cpufreq/scaling_cur_freq")) }
 
         private fun text(f: File) = runCatching { f.readText().trim() }.getOrNull()
-        private fun number(f: File) = text(f)?.toLongOrNull()?.takeIf { it > 0 }
+        /** A speed in kHz. Virtual phones say 2 there, which is none. */
+        private fun number(f: File) = text(f)?.toLongOrNull()?.takeIf { it in 100_000..20_000_000 }
         /** "0-7" is 8. */
         private fun range(s: String?) = s?.let { Regex("^0-(\\d+)$").find(it) }?.groupValues?.get(1)?.toInt()?.plus(1) ?: 0
 
