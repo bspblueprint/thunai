@@ -12,19 +12,22 @@ E4=[EX[2],EX[1],EX[5],EX[8]]
 P['hint']=[('system',S4)]; P['short']=[('system',S5)]; P['text']=[('system',S6)]; P['ok4']=[('system',S2)]+[x for a,b in E4 for x in(('user',a),('assistant',b or 'OK'))]
 P['hint4']=[('system',S4)]+P['ok4'][1:]
 part=sys.argv[2]; ALL='-all' in sys.argv; sys.argv=[x for x in sys.argv if x!='-all']
-for v in sys.argv[3:]:
-    p=P[v]; t0=time.time(); st={}
-    print('####',eng,v,part,flush=True)
-    for k,q,acc in wrong(part):
-        a=ask(p+[('user',q)]).split('\n')[0].strip(); n=norm(a)
-        r='MISS' if a.upper().rstrip('.')=='OK' or n==norm(q) else 'good' if n in [norm(x) for x in acc.split('|')] else 'ELSE'
-        st[r]=st.get(r,0)+1
-        if ALL or r!='good': print(r,k,'|',q,'|',a[:200],flush=True)
-    t1=time.time(); bad=0; N=right(part)
-    for q in N:
-        a=ask(p+[('user',q)]).split('\n')[0].strip()
-        if not(a.upper().rstrip('.')=='OK' or norm(a)==norm(q)): bad+=1; print('FALSE |',q,'|',a[:200],flush=True)
-        elif ALL: print('RIGHT |',q,'|',a[:200])
-    print('TOTAL',eng,v,part,st,'of',len(wrong(part)),'; false',bad,'of',len(N),'; s each %.1f wrong %.1f right'%((t1-t0)/len(wrong(part)),(time.time()-t1)/len(N)),flush=True)
-    for q in open('lab/long.txt'):
-        t0=time.time(); print('LONG',v,'|',q.strip(),'|',ask(p+[('user',q.strip())],mx=200).replace('\n',' / '),'(%.1f s)'%(time.time()-t0),flush=True)
+def main():
+  for v in sys.argv[3:]:
+      p=P[v]; t0=time.time(); st={}
+      print('####',eng,v,part,flush=True)
+      for k,q,acc in wrong(part):
+          a=ask(p+[('user',q)]).split('\n')[0].strip(); n=norm(a)
+          r='MISS' if a.upper().rstrip('.')=='OK' or n==norm(q) else 'good' if n in [norm(x) for x in acc.split('|')] else 'ELSE'
+          st[r]=st.get(r,0)+1
+          if ALL or r!='good': print(r,k,'|',q,'|',a[:200],flush=True)
+      t1=time.time(); bad=0; N=right(part)
+      for q in N:
+          a=ask(p+[('user',q)]).split('\n')[0].strip()
+          if not(a.upper().rstrip('.')=='OK' or norm(a)==norm(q)): bad+=1; print('FALSE |',q,'|',a[:200],flush=True)
+          elif ALL: print('RIGHT |',q,'|',a[:200])
+      print('TOTAL',eng,v,part,st,'of',len(wrong(part)),'; false',bad,'of',len(N),'; s each %.1f wrong %.1f right'%((t1-t0)/len(wrong(part)),(time.time()-t1)/len(N)),flush=True)
+      for q in open('lab/long.txt'):
+          t0=time.time(); print('LONG',v,'|',q.strip(),'|',ask(p+[('user',q.strip())],mx=200).replace('\n',' / '),'(%.1f s)'%(time.time()-t0),flush=True)
+
+if __name__=='__main__': main()
