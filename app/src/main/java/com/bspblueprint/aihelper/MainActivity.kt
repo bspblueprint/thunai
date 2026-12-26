@@ -69,7 +69,7 @@ class MainActivity : ComponentActivity() {
     override fun onStart() { super.onStart(); OnScreen.begin(this, hub) }
     override fun onStop() { OnScreen.end(this, hub); super.onStop() }
     override fun onResume() {
-        super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading()
+        super.onResume(); hub.updater.back(); hub.keepDownloading()
         val a = hub.assistant
         a.look(); hub.unlocked()
         // called with the assistant button, or the microphone was allowed meanwhile in Android's settings

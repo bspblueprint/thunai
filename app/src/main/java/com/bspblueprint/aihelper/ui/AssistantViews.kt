@@ -16,7 +16,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -29,7 +28,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.bspblueprint.aihelper.Assistant
@@ -126,22 +124,20 @@ internal fun AssistantPage(hub: Hub) { val context = LocalContext.current; Assis
 
 @Composable
 internal fun AssistantView(chosen: Boolean, onChoose: () -> Unit) {
-    Card {
-        Text(if (chosen) "Thunai is this phone's assistant" else "Thunai isn't this phone's assistant", fontWeight = FontWeight.Medium)
-        Note(if (chosen) "Hold the power button, or swipe up from a lower corner: Thunai opens and listens." else "Once it is, holding the power button or swiping up from a lower corner opens Thunai, and it listens at once.")
-        if (chosen) OutlinedButton(onClick = onChoose) { Text("Change it in Android's settings") } else Button(onClick = onChoose) { Text("Choose Thunai in Android's settings") }
-        Note(if (chosen) "The assistant you had before no longer opens this way. To go back, choose it there again." else "On Android's page, tap the default assistant app and pick Thunai. The assistant you have now, such as Gemini, then no longer opens this way. You can go back on the same page at any time.")
+    Section(note = if (chosen) null else "On Android's page, tap the default assistant app and pick Thunai. Your assistant now, such as Gemini, then no longer opens this way. You can change it back there at any time.") {
+        if (chosen) { InfoRow("Thunai is this phone's assistant", "Hold the power button, or swipe up from a lower corner: Thunai opens and listens."); ActionRow("Change it in Android's settings", "To go back to the assistant you had before", onClick = onChoose) }
+        else FreeRow { RowText("Thunai isn't this phone's assistant", "Once it is, holding the power button or swiping up from a lower corner opens Thunai, already listening."); Button(onClick = onChoose) { Text("Choose Thunai in Android's settings") } }
     }
-    Heading("If the button still does something else")
-    Card {
-        Column { Text("Pixel", style = MaterialTheme.typography.bodyMedium); Note("Settings, System, Gestures, Press & hold power button: pick Digital assistant. The corner swipe is under Navigation mode, in the settings of Gesture navigation.") }
-        Column { Text("Realme", style = MaterialTheme.typography.bodyMedium); Note("Settings, Convenience tools: switch on the row that wakes the assistant with the power button. If that still opens Google's, use the corner swipe.") }
-        Column { Text("Android says it's a restricted setting", style = MaterialTheme.typography.bodyMedium); Note("Open Thunai's App info, tap the three dots, then Allow restricted settings, and choose it again.") }
-    }
-    Heading("Good to know")
-    Card {
-        Note("Nothing listens or runs for this while it waits, so it uses no battery. The microphone is on only while the live chat is open.")
-        Note("While the phone is locked, it answers general questions and sums, the time and the date. Your chats, notes, apps, alarms and live prices wait until you unlock it. It stops after 40 seconds without a word.")
-        Note("Android can show an assistant what is on the screen. Thunai doesn't look at it. You can also switch that off on Android's page.")
+    Section("Help") {
+        MoreRow("The button does something else") {
+            Column { Text("Pixel", style = MaterialTheme.typography.bodyMedium); Note("Settings, System, Gestures, Press and hold power button: pick Digital assistant. The corner swipe is under Navigation mode, in the settings of Gesture navigation.") }
+            Column { Text("Realme", style = MaterialTheme.typography.bodyMedium); Note("Settings, Convenience tools: switch on the row that wakes the assistant with the power button. If that still opens Google's, use the corner swipe.") }
+            Column { Text("Android says it's a restricted setting", style = MaterialTheme.typography.bodyMedium); Note("Open Thunai's App info, tap the three dots, then Allow restricted settings, and choose it again.") }
+        }
+        MoreRow("Battery and privacy") {
+            Note("Nothing listens or runs for this while it waits, so it uses no battery. The microphone is on only while the live chat is open, and it stops after 40 seconds without a word.")
+            Note("While the phone is locked, Thunai answers general questions, sums, the time and the date. Your chats, notes, apps, alarms and live prices wait until you unlock it.")
+            Note("Android can show an assistant what is on the screen. Thunai doesn't look at it, and you can switch that off on Android's page.")
+        }
     }
 }

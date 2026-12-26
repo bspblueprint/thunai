@@ -11,10 +11,6 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -25,10 +21,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import com.bspblueprint.aihelper.Hub
@@ -68,37 +61,31 @@ internal fun BriefPage(hub: Hub) {
     fun open(intent: Intent) = runCatching { context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     fun openApp() = open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
 
-    Card {
-        SwitchRow("Brief me each morning", on) { on = it; Morning.choose(context, on = it); if (it && !(seesCalendar && canShow)) allow() }
-        Note("A notification with your day, from this phone's calendar. Tap it, and Thunai reads it aloud; it never speaks by itself. You can also ask \u201cWhat's my day?\u201d at any time.")
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(clockText(context, at), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            OutlinedButton(onClick = { TimePickerDialog(context, { _, h, m -> at = h * 60 + m; Morning.choose(context, at = at) }, at / 60, at % 60, DateFormat.is24HourFormat(context)).show() }) { Text("Change time") }
+    Section(note = "A notification with your day, from this phone's calendar. Tap it, and Thunai reads it aloud. You can also ask \u201cWhat's my day?\u201d at any time.") {
+        ToggleRow("Brief me each morning", null, on) { on = it; Morning.choose(context, on = it); if (it && !(seesCalendar && canShow)) allow() }
+        InfoRow("Time", clockText(context, at)) { TextButton(onClick = { TimePickerDialog(context, { _, h, m -> at = h * 60 + m; Morning.choose(context, at = at) }, at / 60, at % 60, DateFormat.is24HourFormat(context)).show() }) { Text("Change time") } }
+        FreeRow { RowText("Language", null); Choices(listOf(false to "English", true to "தமிழ்"), tamil) { tamil = it; store.briefInTamil = it } }
+    }
+    if (on && (!seesCalendar || !canShow || heldBack || holdsBack)) Section("To make it work") {
+        if (!seesCalendar) { InfoRow("Calendar", "Thunai may not read the calendar yet.", problem = true); if (asked) ActionRow("Open Thunai's App info") { openApp() } else ActionRow("Allow the calendar") { allow() } }
+        if (!canShow) { InfoRow("Notifications", "They are off for Thunai.", problem = true); ActionRow("Turn them on") { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) } }
+        if (heldBack || holdsBack) {
+            InfoRow(if (heldBack) "This phone stops Thunai in the background" else "This phone may hold it back", "In the phone's settings, look for Battery, App battery management, Thunai. Allow auto-launch and background activity.", problem = heldBack)
+            ActionRow("Open Thunai's App info") { openApp() }
         }
-        Choices(listOf(false to "English", true to "தமிழ்"), tamil) { tamil = it; store.briefInTamil = it }
-    }
-    if (on && !seesCalendar) Card {
-        Text("Thunai may not read the calendar yet", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error)
-        if (asked) TextButton(onClick = { openApp() }) { Text("Open Android's settings for Thunai") } else TextButton(onClick = { allow() }) { Text("Allow the calendar") }
-    }
-    if (on && !canShow) Card {
-        Text("Notifications are off for Thunai", fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.error)
-        TextButton(onClick = { open(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Turn them on") }
-    }
-    if (on && (heldBack || holdsBack)) Card {
-        Text(if (heldBack) "This phone stops Thunai in the background" else "So that this phone doesn't hold it back", fontWeight = FontWeight.Medium)
-        Note("In the phone's settings, look for Battery, then App battery management, then Thunai. Allow auto-launch and background activity. Without that the brief may come only when you open Thunai.")
-        TextButton(onClick = { openApp() }) { Text("Open Android's settings for Thunai") }
     }
     if (seesCalendar) {
         var text by remember { mutableStateOf("") }
         LaunchedEffect(look, tamil) { text = withContext(Dispatchers.IO) { val now = hub.phone.now(); val today = DayBrief.today(now); DayBrief.say(days.read(today, now.zone.toZoneId()), today, now, tamil) } }
-        Heading("What it would say now")
-        Card { Text(text); if (on && canShow) TextButton(onClick = { Thread { Morning.show(context.applicationContext) }.start() }) { Text("Show me the notification") } }
+        Section("What it would say now") {
+            FreeRow { Text(text) }
+            if (on && canShow) ActionRow("Show me the notification") { Thread { Morning.show(context.applicationContext) }.start() }
+        }
     }
-    Heading("Good to know")
-    Card {
-        Note(if (Build.VERSION.SDK_INT < 31) "It comes at the minute you pick." else "It comes within a minute or two of the time you pick. If Android is saving battery, it can be later, or come when you pick the phone up.")
-        Note("The calendar is read when the brief comes, and again when you tap it. It is read on this phone only: nothing of it is sent, and the AI model doesn't see it. On a locked phone, Android shows the events only if your lock screen shows private notifications.")
+    Section {
+        MoreRow("When it comes, and privacy") {
+            Note(if (Build.VERSION.SDK_INT < 31) "It comes at the minute you pick." else "It comes within a minute or two of the time you pick. If Android is saving battery, it can be later, or come when you pick the phone up.")
+            Note("The calendar is read when the brief comes, and again when you tap it, on this phone only: nothing of it is sent, and the AI model doesn't see it. On a locked phone, Android shows the events only if your lock screen shows private notifications.")
+        }
     }
 }

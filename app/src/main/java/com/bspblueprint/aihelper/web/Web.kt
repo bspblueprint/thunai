@@ -114,7 +114,7 @@ object Web {
             }.also { synchronized(this) { done++ }; planStep("Looked at $done of your ${all.size} holdings…") }
         }
         if (held.none { it.price != null }) return null
-        val r = Review.of(held, mine != null, typed?.unread.orEmpty(), if (t != null && mine == null) "Tickertape didn't tell what you own just now, so this is the list that you typed." else if ((mine ?: typed!!.all).size > MOST_HELD) "Only the first $MOST_HELD holdings were looked at." else if (l.typed != null && tickertape?.seesMine != true) "This list is kept on this phone, for the next review and for plans. You can change or delete it in Settings, under Internet." else null)
+        val r = Review.of(held, mine != null, typed?.unread.orEmpty(), if (t != null && mine == null) "Tickertape didn't tell what you own just now, so this is the list that you typed." else if ((mine ?: typed!!.all).size > MOST_HELD) "Only the first $MOST_HELD holdings were looked at." else if (l.typed != null && tickertape?.seesMine != true) "This list is kept on this phone, for the next review and for plans. You can change or delete it in Settings, under Shares." else null)
         val from = listOfNotNull(if (mine != null) "Tickertape" else "Screener.in".takeIf { held.any { it.what.stock.numbers != null } }, "Yahoo Finance".takeIf { held.any { it.what.stock.quote != null } }, "Google News".takeIf { held.any { it.newsRead } })
         val text = ReviewAnswers.say(r, zone, clock24, brief)
         return Found(text, from, l.words, direct = text, review = ReviewAnswers.card(r, zone, clock24, "From " + from.joinToString(", ")), tamil = ReviewAnswers.sayTamil(r, zone, clock24))
@@ -164,7 +164,7 @@ object Web {
         val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
         put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> headlines(j.it.stock.company).let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
         val own = mine?.await()
-        val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.size, unread, own)
+        val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Shares." else if (t == null) "With your Tickertape account connected (Settings, under Shares), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.size, unread, own)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
         val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
         val text = PlanAnswers.say(p, zone, clock24, brief)

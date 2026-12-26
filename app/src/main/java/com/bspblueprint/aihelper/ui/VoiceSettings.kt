@@ -1,16 +1,9 @@
 package com.bspblueprint.aihelper.ui
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -18,13 +11,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.bspblueprint.aihelper.Hub
 import com.bspblueprint.aihelper.VoiceState
 import com.bspblueprint.aihelper.voice.TamilFiles
@@ -38,93 +27,72 @@ private const val TRY = "Hello. This is how I sound on your phone. Ask me anythi
 /** The voice that reads answers aloud: the phone's own, in English and Tamil. */
 @Composable
 internal fun VoicePage(hub: Hub) {
-    Card {
-        Text(hub.speakingAs ?: if (hub.tongues == null) "Starting the voice…" else "No voice yet", fontWeight = FontWeight.Medium)
-        hub.speakerNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        val online = hub.tamilVoices.any { it.name == hub.tamilVoice && it.online }
-        Note("Each sentence is read in its own language. " + if (online) "The Tamil voice you picked needs the internet." else "It works offline, and nothing is sent.")
-        hub.tongues?.let { here -> Tongue.entries.forEach { t -> TongueRow(hub, t, t in here) } }
-        TextButton(onClick = { hub.getVoices() }) { Text("Open Android's voice downloads") }
-        hub.spokeAfter?.let { Note("The last time, the first word was heard after %.1f seconds.".format(it)) }
-    }
-    if (hub.tamilVoices.size > 1) TamilVoiceCard(hub.tamilVoices, hub.tamilVoice, onPick = { hub.chooseTamil(it) }, onPlay = { hub.tryTamil(it) }, onGet = { hub.getVoices() })
-    Card {
+    Section("Reading aloud") {
         var speak by remember { mutableStateOf(hub.store.speak) }
-        SwitchRow("Read every answer aloud", speak) { speak = it; hub.store.speak = it }
-        Note("Answers to spoken questions are always read aloud.")
+        ToggleRow("Read every answer aloud", "Answers to spoken questions are always read aloud.", speak) { speak = it; hub.store.speak = it }
+        hub.speakerNote?.let { InfoRow("Voice", it, problem = true) }
     }
+    val here = hub.tongues
+    Section("English voice") {
+        if (here == null) InfoRow("Starting the voice…")
+        else if (Tongue.English in here) InfoRow("The phone's own voice", "On this phone") { TextButton(onClick = { hub.speak(TRY) }, modifier = Modifier.semantics { contentDescription = "Play the English voice" }) { Text("Play") } }
+        else InfoRow("English", "Not on this phone", problem = true) { TextButton(onClick = { hub.getVoices() }) { Text("Get it") } }
+    }
+    TamilVoiceSection(hub.tamilVoices, hub.tamilVoice, here?.let { Tongue.Tamil in it }, { hub.chooseTamil(it) }, { if (it != null) hub.tryTamil(it) else hub.speak(Hub.TRY_TAMIL) }) { hub.getVoices() }
+    Section { ActionRow("Get more voices", "Opens Android's voice downloads") { hub.getVoices() } }
 }
 
+/** Who reads Tamil: each speaker once, with a button to hear them. [here] is whether Tamil can be read on this phone, or null while that isn't known. [onPlay] gets null for a phone that doesn't list its voices. */
 @Composable
-private fun TongueRow(hub: Hub, t: Tongue, here: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Text(t.title)
-            if (here) Note("On this phone") else Text("Not on this phone", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-        }
-        if (here) TextButton(onClick = { hub.speak(if (t == Tongue.Tamil) Hub.TRY_TAMIL else TRY) }) { Text("Try") } else OutlinedButton(onClick = { hub.getVoices() }) { Text("Get it") }
-    }
-}
-
-/** Who reads Tamil: every Tamil voice of the phone, each with a button to hear it. */
-@Composable
-internal fun TamilVoiceCard(voices: List<TamilVoice>, inUse: String?, onPick: (TamilVoice) -> Unit, onPlay: (TamilVoice) -> Unit, onGet: () -> Unit) = Card {
-    Text("Tamil voice", fontWeight = FontWeight.Medium)
-    Note("Pick who reads Tamil in Thunai. The phone's own setting doesn't change this.")
-    val titles = TamilVoices.titles(voices)
-    voices.forEach { v ->
-        val title = titles.getValue(v.name)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).selectable(v.name == inUse, enabled = v.here || v.online, role = Role.RadioButton) { onPick(v) }.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = v.name == inUse, onClick = null, enabled = v.here || v.online)
-                Column(Modifier.padding(start = 12.dp)) { Text(title); Note(if (v.online) "Needs internet" else if (v.here) "On this phone" else "Not downloaded") }
+internal fun TamilVoiceSection(voices: List<TamilVoice>, inUse: String?, here: Boolean?, onPick: (TamilVoice) -> Unit, onPlay: (TamilVoice?) -> Unit, onGet: () -> Unit) =
+    Section("Tamil voice", if (voices.any { it.online }) "A voice that needs internet sends what it reads to its maker, for example Google. To read without internet, tap Get more voices." else null) {
+        val titles = TamilVoices.titles(voices)
+        val usable = voices.count { it.here || it.online }
+        voices.forEach { v ->
+            val title = titles.getValue(v.name)
+            val about = if (v.online) "Needs internet" else if (v.here) "On this phone" else "Not downloaded"
+            val button = @Composable {
+                if (v.here || v.online) TextButton(onClick = { onPlay(v) }, modifier = Modifier.semantics { contentDescription = "Play $title" }) { Text("Play") }
+                else TextButton(onClick = onGet) { Text("Get it") }
             }
-            if (v.here || v.online) TextButton(onClick = { onPlay(v) }, modifier = Modifier.semantics { contentDescription = "Play $title" }) { Text("Play") }
-            else TextButton(onClick = onGet) { Text("Get it") }
+            // with only one there is nothing to pick, unless it sends out what it reads
+            if (usable == 1 && voices.size == 1 && !v.online) InfoRow(title, about, end = button)
+            else PickRow(title, about, v.name == inUse, v.here || v.online, { onPick(v) }, button)
+        }
+        if (voices.isEmpty()) when (here) {
+            null -> InfoRow("Starting the voice…")
+            true -> InfoRow("The phone's own voice", "On this phone") { TextButton(onClick = { onPlay(null) }, modifier = Modifier.semantics { contentDescription = "Play the Tamil voice" }) { Text("Play") } }
+            false -> InfoRow("Tamil", "Not on this phone", problem = true) { TextButton(onClick = onGet) { Text("Get it") } }
         }
     }
-    if (voices.any { it.online }) Note("A voice that needs internet gets the text it reads sent to its maker, for example Google. Without internet, the voice on the phone reads.")
-}
 
 /** Turning spoken questions into text. */
 @Composable
 internal fun SpeechPage(hub: Hub) {
-    Card {
-        Text("Speak your questions", fontWeight = FontWeight.Medium)
-        Note("Needed for the microphone and the live chat. Your words are turned into text on this phone, without internet. The microphone hears English.")
+    Section("Languages Thunai hears", "Your words are turned into text on this phone, without internet.") {
+        val size = mb(VoiceFiles.parakeet.bytes)
         when (val v = hub.voice) {
-            VoiceState.Off -> {
-                Button(onClick = { hub.enableVoice() }) { Text("Download (${mb(VoiceFiles.parakeet.bytes)})") }
+            VoiceState.Off -> FreeRow { RowText("English", "For the microphone and the live chat"); Button(onClick = { hub.enableVoice() }) { Text("Download ($size)") } }
+            VoiceState.Loading -> InfoRow("English", "Starting…")
+            VoiceState.Ready -> InfoRow("English", if (hub.oldListener) "On this phone, in the older and slower form" else "On this phone, for the microphone and the live chat") {
+                DeleteButton("Delete English", "This frees $size. The microphone and the live chat then don't work until you download it again.") { hub.deleteListener() }
             }
-            VoiceState.Loading -> Text("Starting…")
-            VoiceState.Ready -> {
-                Text(if (hub.oldListener) "On this phone (Whisper, the slower one)" else "On this phone", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                TextButton(onClick = { hub.deleteListener() }) { Text("Delete") }
-            }
-            else -> Fetch(v, onRetry = { hub.enableVoice() })
+            else -> FreeRow { RowText("English", null); Fetch(v, onRetry = { hub.enableVoice() }) }
         }
-    }
-    Card {
-        Text("Tamil in the live chat", fontWeight = FontWeight.Medium)
-        Note("In the live chat you can then speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End can also fix it.")
-        hub.tamilProblem?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        hub.newListener?.let { FreeRow { RowText("Faster English", "It takes over once it is downloaded ($size, over Wi-Fi)."); Fetch(it, onRetry = { hub.getNewListener() }, onNow = { hub.getNewListener() }) } }
         val d = hub.tamilDownload
-        if (hub.tamilReady) {
-            Text("On this phone", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            TextButton(onClick = { hub.deleteTamil() }, enabled = !hub.callOn) { Text("Delete, and free ${mb(TamilFiles.bytes)}") }
-        } else if (d != null) {
-            Text("Downloading: ${d.percent}%" + if (d.paused) " (waiting for the network)" else if (d.checking) " (checking the file)" else "", style = MaterialTheme.typography.labelMedium)
-            LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.fillMaxWidth())
-            TextButton(onClick = { hub.deleteTamil() }) { Text("Cancel") }
-        } else Button(onClick = { hub.downloadTamil() }) { Text("Download (${mb(TamilFiles.bytes)})") }
-        Note("It takes 150 to 500 MB of memory, only during a live chat: less when the phone has little free.")
-    }
-    hub.newListener?.let {
-        Card {
-            Text("A faster one is on its way", fontWeight = FontWeight.Medium)
-            Note("It is ${mb(VoiceFiles.parakeet.bytes)} and replaces Whisper once it has been downloaded over Wi-Fi.")
-            Fetch(it, onRetry = { hub.getNewListener() }, onNow = { hub.getNewListener() })
+        if (hub.tamilReady) InfoRow("Tamil", "On this phone, for the live chat") {
+            DeleteButton("Delete Tamil", "This frees ${mb(TamilFiles.bytes)}. The live chat then hears only English until you download it again.", !hub.callOn) { hub.deleteTamil() }
+        } else FreeRow {
+            RowText("Tamil", if (d == null) "For the live chat" else "Downloading: ${d.percent}%" + if (d.paused) " (waiting for the network)" else if (d.checking) " (checking the file)" else "")
+            if (d == null) Button(onClick = { hub.downloadTamil() }) { Text("Download (${mb(TamilFiles.bytes)})") }
+            else { LinearProgressIndicator(progress = { d.percent / 100f }, modifier = Modifier.fillMaxWidth()); TextButton(onClick = { hub.deleteTamil() }) { Text("Cancel") } }
         }
+        hub.tamilProblem?.let { InfoRow("Tamil", it, problem = true) }
+    }
+    Section("Tamil in the live chat") {
+        InfoRow("Speak Tamil, English or both", "Thunai hears which one it is. The button next to End fixes the language.")
+        InfoRow("Memory", "Up to 500 MB, only while the live chat is open")
     }
 }
 

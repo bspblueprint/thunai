@@ -114,7 +114,7 @@ class ScreensPicturesTest {
             CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
                 AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
                     if (shows == 0) CallView(Hub.CallPhase.Speaking, "I want to invest 25k", "For ₹25,000 today I would buy 10 shares of Mahindra & Mahindra.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), plan) }
-                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { Card { TapeCard(it, false, {}, {}, {}) } } } }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { TapeSection(it, false, {}, {}, {}) } } }
                 } } }
             }
         }
@@ -137,7 +137,7 @@ class ScreensPicturesTest {
             CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
                 AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
                     if (shows == 0) CallView(Hub.CallPhase.Speaking, "Review my portfolio", "Your 4 holdings are worth ₹47,100 now.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), null, review) }
-                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) ReviewView(review, open = shows == 2) else { Card { TapeCard(TapeState.On, true, {}, {}, {}) }; Card { SharesCard("", false) {} }; Card { SharesCard("ITC 10 at 400\nthe blue one", true) {} } } } }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) ReviewView(review, open = shows == 2) else { TapeSection(TapeState.On, true, {}, {}, {}); OwnSharesSection("", false) {}; OwnSharesSection("ITC 10 at 400\nthe blue one", true) {} } } }
                 } } }
             }
         }

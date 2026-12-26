@@ -203,7 +203,7 @@ object ReviewAnswers {
     private fun upper(s: String) = if (s.startsWith("P/E")) s else s.replaceFirstChar { it.uppercase() }
     private fun taken(r: Review.Report) = r.lines.mapNotNull { it.held.what.stock.quote?.time }.maxOrNull()
 
-    const val NOTHING = "I don't know yet which shares you own. There are two ways to tell me. In Settings, under Internet, connect Tickertape and choose \u201cwith my stocks\u201d. Or write them here, like this: \u201cMy stocks: ITC 10 at 400, Infosys 5 at 1,500\u201d. They stay on this phone."
+    const val NOTHING = "I don't know yet which shares you own. There are two ways to tell me. In Settings, under Shares, connect Tickertape and choose \u201cwith my stocks\u201d. Or write them here, like this: \u201cMy stocks: ITC 10 at 400, Infosys 5 at 1,500\u201d. They stay on this phone."
     const val NOTHING_TAMIL = "உங்களிடம் எந்தப் பங்குகள் உள்ளன என்று எனக்குத் தெரியாது. அமைப்புகளில் Internet பக்கத்தில் Tickertape-ஐ இணைக்கலாம். அல்லது இங்கே இப்படி எழுதலாம்: \u201cMy stocks: ITC 10 at 400, Infosys 5 at 1,500\u201d. அவை இந்த ஃபோனிலேயே இருக்கும்."
 
     private fun total(r: Review.Report): String {
