@@ -76,6 +76,7 @@ import com.bspblueprint.aihelper.web.Lookup
 import com.bspblueprint.aihelper.web.PlanAnswers
 import com.bspblueprint.aihelper.web.PlanCard
 import com.bspblueprint.aihelper.web.LockedFile
+import com.bspblueprint.aihelper.web.MineQuestion
 import com.bspblueprint.aihelper.web.ReviewAnswers
 import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.SignIn
@@ -766,6 +767,9 @@ class Hub(private val app: Application) {
 
     /** Does what [q] asks for, if the app can do that itself. False when it is a question for the model. */
     private suspend fun act(q: String, aloud: Boolean): Boolean {
+        // "Remember my stocks: ITC 10 at 400" is a list to go through, not a note
+        val shares = MineQuestion.of(q)
+        if (shares?.typed != null) { live(q, shares, aloud); return true }
         if (remember(q, aloud)) return true
         if (setClock(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
@@ -774,6 +778,8 @@ class Hub(private val app: Application) {
         // a sum whose numbers are all in the question
         Sums.direct(q)?.let { reply(q, it, aloud); return true }
         if (openApp(q, aloud)) return true
+        // before the notes: "Which of my stocks should I check?" asks for no note
+        if (shares != null) { live(q, shares, aloud); return true }
         // before anything is looked up: what the user told Thunai stays on the phone, and so does a question about it
         if (recall(q, aloud)) return true
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
