@@ -250,7 +250,8 @@ class UpdateReceiver : BroadcastReceiver() {
         when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
-                context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                // without CLEAR_TASK, Android 11 brings back an earlier question that was left open, whose file is no longer there
+                context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> Updater.current?.result(id, true, "")
             PackageInstaller.STATUS_FAILURE_ABORTED -> Updater.current?.result(id, false, "Downloaded, but not installed yet.")
