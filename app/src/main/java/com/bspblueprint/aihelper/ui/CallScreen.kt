@@ -45,10 +45,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bspblueprint.aihelper.Hub
+import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.web.PlanCard
+import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.StockCard
 import kotlinx.coroutines.delay
 
@@ -63,12 +65,14 @@ fun CallScreen(hub: Hub) {
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
     CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway) {
+        // called with the assistant button before they were there
+        if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
         // what was just said about a company, to look at
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
-        val plan = hub.messages.lastOrNull()?.plan
-        if (cards.isNotEmpty() || plan != null) StockCards(cards, plan)
+        val plan = hub.messages.lastOrNull()?.plan; val review = hub.messages.lastOrNull()?.review
+        if (cards.isNotEmpty() || plan != null || review != null) StockCards(cards, plan, review)
         // a plan takes longer than other answers
         else if (hub.checkingWhat.isNotEmpty()) Text(hub.checkingWhat, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
@@ -78,13 +82,13 @@ fun CallScreen(hub: Hub) {
         }
         if (d == null && !hub.tamilReady && (asked || hub.tamilProblem != null)) TextButton(onClick = { hub.downloadTamil() }) { Text("Download Tamil (${mb(TamilFiles.bytes)})") }
         // there isn't room for both
-        if (cards.isEmpty() && plan == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
+        if (cards.isEmpty() && plan == null && review == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
     }
 }
 
 /** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */
 @Composable
-internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: () -> Unit = {}, note: @Composable () -> Unit = {}) {
+internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, note: @Composable () -> Unit = {}) {
     val type = MaterialTheme.typography
     // the words of the last question stay on the screen until new ones come
     val before = remember(phase) { heard }
@@ -133,7 +137,7 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
                 Surface(onClick = onSpeaks, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterStart).heightIn(min = 48.dp).semantics { contentDescription = "I speak: ${speaks.label}. Tap to change" }) {
                     Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { Text(speaks.label, style = type.labelLarge) }
                 }
-                Surface(onClick = onAway, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)) {
+                if (onAway != null) Surface(onClick = onAway, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_minimize), contentDescription = "Talk in other apps", modifier = Modifier.size(22.dp)) }
                 }
             }
@@ -145,8 +149,8 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
 
 /** Companies' numbers in the live chat. They scroll in a part of the screen, so that the robot and the End button stay. */
 @Composable
-internal fun StockCards(cards: List<StockCard>, plan: PlanCard? = null) {
-    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards, plan) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) }; plan?.let { PlanView(it) } }
+internal fun StockCards(cards: List<StockCard>, plan: PlanCard? = null, review: ReviewCard? = null) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards, plan, review) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) }; plan?.let { PlanView(it) }; review?.let { ReviewView(it) } }
 }
 
 /** True from the first sound of a voice, which is before its first words have been made out. */

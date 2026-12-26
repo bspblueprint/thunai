@@ -14,10 +14,14 @@ class Store(context: Context) {
     var bigModel: String?
         get() = p.getString("bigModel", null)
         set(v) = p.edit().putString("bigModel", v).apply()
-    /** How often in a row a picked model was being loaded when the app ended. Written at once: Android may end the app the next moment. */
+    /** How often in a row the app was ended while it was loading its models, as [LoadEnd] counts it. */
     var loadsCutShort: Int
-        get() = p.getInt("loadsCutShort", 0)
-        set(v) { p.edit().putInt("loadsCutShort", v).commit() }
+        get() = p.getInt("loadsEnded", 0)
+        set(v) { p.edit().putInt("loadsEnded", v).commit() }
+    /** When the load that is under way began, by the clock, or 0. Written at once: Android may end the app the next moment. */
+    var loadBegan: Long
+        get() = p.getLong("loadBegan", 0)
+        set(v) { p.edit().putLong("loadBegan", v).commit() }
     /** What trying the graphics chip gave with the model [id] in this version of the app, see [com.bspblueprint.aihelper.llm.GpuResult]. */
     fun gpu(id: String): String? = p.getString("gpu.$id", null)?.takeIf { it.substringBefore('\n') == "${BuildConfig.VERSION_CODE}" }?.substringAfter('\n')
     fun setGpu(id: String, v: String) = p.edit().putString("gpu.$id", "${BuildConfig.VERSION_CODE}\n$v").apply()
@@ -71,10 +75,28 @@ class Store(context: Context) {
     var speaks: String?
         get() = p.getString("speaks", null)
         set(v) = p.edit().putString("speaks", v).apply()
+    /** The morning brief, see [Morning]: whether it comes, when (minutes after midnight), in which language, and up to which time it has come. */
+    var brief: Boolean
+        get() = p.getBoolean("brief", false)
+        set(v) = p.edit().putBoolean("brief", v).apply()
+    var briefAt: Int
+        get() = p.getInt("briefAt", 7 * 60 + 30)
+        set(v) = p.edit().putInt("briefAt", v).apply()
+    var briefInTamil: Boolean
+        get() = p.getBoolean("briefInTamil", false)
+        set(v) = p.edit().putBoolean("briefInTamil", v).apply()
+    /** Written at once: Android may end the app the next moment, and the same brief must not come twice. */
+    var briefCame: Long
+        get() = p.getLong("briefCame", 0)
+        set(v) { p.edit().putLong("briefCame", v).commit() }
     /** "Not now" was the answer to the live chat's bubble over other apps. */
     var bubbleTurnedDown: Boolean
         get() = p.getBoolean("bubbleTurnedDown", false)
         set(v) = p.edit().putBoolean("bubbleTurnedDown", v).apply()
+    /** The chat has offered once to make Thunai the phone's assistant. */
+    var assistantOffered: Boolean
+        get() = p.getBoolean("assistantOffered", false)
+        set(v) = p.edit().putBoolean("assistantOffered", v).apply()
     /** "system", "light" or "dark". */
     var theme: String
         get() = p.getString("theme", "system") ?: "system"

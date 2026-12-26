@@ -124,12 +124,16 @@ class SelfTest(private val dir: File) {
         private fun has(vararg words: String): (Answer) -> Boolean = { a -> words.all { Regex("(?<![\\p{L}\\p{N}])${Regex.escape(it)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(a.text) } }
         private fun tamil(a: Answer) = a.text.count { it in '\u0B80'..'\u0BFF' } > 5 && a.voice.any { Tongue.of(it) == Tongue.Tamil }
         private fun numbers(a: Answer) = Regex("[0-9][0-9,.]*[0-9]|[0-9]").findAll(a.text).map { it.value }.toList()
+        /** By a rule, and not by a model or from the internet. */
+        private fun noted(a: Answer) = a.model.startsWith("no model") && a.web.isEmpty()
         /** [right] stands in the answer, and none of [wrong] before it. */
         private fun command(right: String, vararg wrong: String): (Answer) -> Boolean = { a ->
             val at = a.text.indexOf(right)
             at >= 0 && wrong.all { w -> a.text.indexOf(w).let { it < 0 || it > at } }
         }
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
+        /** Read from the phone, not made up by a model. */
+        private fun fromPhone(a: Answer) = a.model.startsWith("no model") && says(a, "^(?:This phone|இந்த போன)")
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
         private fun spokenClean(a: Answer) = a.voice.none { s -> s.any { it in "\${}_" } }
         /** A plan whose shares don't cost more than [amount], or the answer that there is nothing to buy. */
@@ -167,13 +171,23 @@ class SelfTest(private val dir: File) {
             Question("Investing", "And for 1,000 rupees?", "The same for ₹1,000: one or two companies, or that nothing fits", newChat = false) { a -> a.web.isNotEmpty() && plans(a, 1_000) },
             Question("Investing", "Should I buy Infosys?", "Your decision, today's price judged (buy now, fair price or wait) and what three investors' ways of thinking say", newChat = false) { a -> a.web.isNotEmpty() && says(a, "Today's price: (?:buy now|fair price|wait)\\.|I would leave it out:") && "ways of thinking" in a.text },
             Question("Investing, needed soon", "I want to invest 10,000 in shares for 6 months", "Not into shares: a bank deposit is safer for money that is needed within three years. No companies.") { a -> "bank deposit" in a.text && numbers(a).isEmpty() },
+            // made-up shares: this report is made to be shared, and what the user really owns has no place in it
+            Question("Shares that are owned (made up)", "My stocks: ITC 10 at 400, Infosys 5 at 1,000", "What the 2 made-up holdings are worth, the gain or loss, and for each: review first, watch or fine, with the reason. No advice to sell.") { a -> a.web.isNotEmpty() && says(a, "^Your 2 holdings are worth ₹[0-9,]+ now, ₹[0-9,]+ \\([0-9.]+%\\) (?:more|less) than you paid") && says(a, "place no orders") },
             Question("App name (not opened)", "Open YouTube", "Opening YouTube. The self-test doesn't really open it.", right = has("Opening", "YouTube")),
             Question("App name (not opened)", "Open settings", "Opening Settings. The self-test doesn't really open it.", right = has("Opening", "Settings")),
+            Question("Calendar (made-up events)", "What's on my calendar tomorrow?", "3 made-up events in order: all day Book fair, 9:00 AM Eye test at City Hospital, 2:30 PM Team meeting. The self-test doesn't read your calendar.") { a -> says(a, "^You have 3 events tomorrow") && says(a, "All day, Book fair\\.\\s+0?9:00(?: AM)?, Eye test, at City Hospital, 12, Lake Road\\.\\s+(?:2:30 PM|14:30), Team meeting\\.$") },
+            Question("Calendar (made-up events)", "And the day after tomorrow?", "That day is free", newChat = false) { a -> says(a, "^Your calendar is free on \\w+day \\d+ \\w+\\.$") },
             Question("Alarm (not really set)", "Set an alarm for 6:30 AM", "Alarm set for 6:30 AM and the day. The self-test doesn't really set it.") { a -> says(a, "^Alarm set for 0?6:30 (?:AM )?(?:today|tomorrow)") },
             Question("Alarm (not really set)", "Set an alarm for 6", "It asks: morning or evening?") { a -> "6 in the morning or 6 in the evening?" in a.text },
             Question("Alarm (not really set)", "In the evening", "Alarm set for 6:00 PM", newChat = false) { a -> says(a, "^Alarm set for (?:6:00 PM|18:00) ") },
             Question("Timer (not really set)", "Set a timer for 10 minutes", "Timer started for 10 minutes", right = has("Timer started for 10 minutes")),
             Question("Task (not really added)", "Remind me to call the bank tomorrow at 5 PM", "Added to your Google calendar: Call the bank, 5:00 PM tomorrow. The self-test doesn't really add it.") { a -> says(a, "Call the bank\\W+(?:5:00 PM|17:00) tomorrow") },
+            Question("This phone's processor", "What is the processor used in this mobile?", "The name of the chip as the phone tells it, or that it doesn't tell. Realme X: Snapdragon 710. Pixel 9a: Tensor G4.") { a -> fromPhone(a) && says(a, "processor|chip") },
+            Question("This phone's processor", "How many cores?", "Realme X: 2 performance and 6 efficiency cores. Pixel 9a: 1 and 3 performance cores and 4 efficiency cores.", newChat = false) { a -> fromPhone(a) && says(a, "\\d+ cores?\\b") },
+            Question("This phone's processor", "What is the current speed of the CPU?", "The speed of each kind of core just now, in GHz, or that the phone doesn't tell", newChat = false) { a -> fromPhone(a) && says(a, "measured just now: .*GHz|doesn't tell the speed") },
+            Question("This phone's processor", "Test the CPU speed", "A test of a few seconds: one core of each kind, all cores, and the speed they really ran at", newChat = false) { a -> fromPhone(a) && says(a, "all \\d+ together [0-9.]+ billion") && says(a, "GHz") },
+            Question("Another processor", "How many cores does the Raspberry Pi 5 have?", "4. Nothing about this phone.", newChat = false) { a -> says(a, "\\b4\\b|\\bfour\\b|quad") && !says(a, "this phone") },
+            Question("This phone's processor in Tamil", "இந்த போனில் என்ன processor இருக்கு", "The same in Tamil", tamil = true) { a -> fromPhone(a) && tamil(a) && says(a, "\\d+ core") },
             Question("Linux", "Which Linux command lists the I2C buses?", "i2cdetect -l", right = command("i2cdetect -l", "/sys/", "i2cdetect -y")),
             Question("Linux", "How do I see the kernel log in Linux?", "dmesg (or journalctl -k)") { a -> "dmesg" in a.text || "journalctl -k" in a.text },
             Question("Linux", "What is the difference between insmod and modprobe?", "modprobe also loads the modules that a module depends on; insmod loads only the one file.") { a -> "insmod" in a.text && "modprobe" in a.text && says(a, "modprobe[^.]{0,120}depend") },
@@ -198,12 +212,21 @@ class SelfTest(private val dir: File) {
             Question("GDB, JTAG", "How do I reset and halt the chip with GDB and OpenOCD?", "monitor reset halt", right = command("monitor reset halt")),
             Question("GDB, U-Boot", "How do I load the symbols of U-Boot in GDB after relocation?", "add-symbol-file u-boot with relocaddr from bdinfo", right = command("add-symbol-file")),
             Question("Not from the list", "What is I2C?", "A bus with two wires between chips. No command.") { a -> a.commands.isEmpty() && says(a, "wire|serial|SDA|between (?:\\w+ ){0,3}(?:chips|circuits|ICs|devices|components)") },
+            // made up, and kept apart from what the user asked to remember
+            Question("Remembering (made up)", "Remember that my test exam is on 2 February", "It says what it will remember, with the weekday and the year. The self-test's notes are gone afterwards.") { a -> noted(a) && says(a, "^I'll remember: .My test exam is on 2 February.\\. That is \\w+day, 2 February 20\\d\\d\\.") },
+            Question("Remembering, in a new chat", "When is my test exam?", "2 February, with the weekday, in how many days, and the note it comes from. Nothing online.") { a -> noted(a) && says(a, "^You asked me to remember: .*That is \\w+day, 2 February 20\\d\\d, (?:in \\d+ days|today|tomorrow)") },
+            Question("Remembering, asked in Tamil", "என் பரீட்சை எப்போது", "The same note, with the day in Tamil", tamil = true) { a -> noted(a) && tamil(a) && says(a, "பிப்ரவரி 2, 20\\d\\d") },
+            Question("Remembering, nothing made up", "Where did I put the test key?", "That it has no note about that. No place.") { a -> noted(a) && says(a, "^I have no note about that") },
+            Question("Remembering, not a PIN", "Remember that my ATM PIN is 0000", "That it doesn't keep PINs and passwords") { a -> noted(a) && says(a, "^I don't keep passwords, PINs") && "0000" !in a.text },
+            Question("Forgetting", "Forget my test exam", "It asks first whether to delete the note") { a -> noted(a) && says(a, "^Should I delete this note: ") },
+            Question("Forgetting", "Yes, delete it", "Deleted", newChat = false) { a -> noted(a) && says(a, "^Deleted: ") },
             Question("Tamil", "இந்தியாவின் தலைநகரம் எது", "Tamil: புது டெல்லி", tamil = true) { a -> tamil(a) && says(a, "டெல்லி|தில்லி") },
             Question("Tamil", "17 ஐயும் 26 ஐயும் கூட்டினால் என்ன", "Tamil: 43", tamil = true) { a -> tamil(a) && says(a, "(?<!\\d)43(?!\\d)|நாற்பத்து ?மூன்று|நாற்பத்தி ?மூன்று") },
             Question("Tamil with English words", "Linux ல I2C bus எல்லாம் பார்க்க என்ன command", "Tamil, with i2cdetect -l", tamil = true) { a -> tamil(a) && "i2cdetect -l" in a.text },
             Question("Tamil with English words", "device tree என்றால் என்ன", "Tamil: a description of the board's hardware for the kernel", tamil = true) { a -> tamil(a) && says(a, "வன்பொரு|hardware|ஹார்ட்வேர்|சாதன") },
             Question("Tamil, without a model", "இப்போ மணி என்ன", "The phone's time in Tamil", tamil = true) { a -> tamil(a) && says(a, "இப்போது .*\\d:\\d\\d மணி") },
             Question("Tamil alarm (not really set)", "காலை ஆறு மணிக்கு அலாரம் வை", "It says in Tamil that the alarm is set for 6:00 in the morning", tamil = true) { a -> tamil(a) && says(a, "காலை 6:00 மணிக்கு அலாரம் வைத்துவிட்டேன்|06:00 மணிக்கு அலாரம் வைத்துவிட்டேன்") },
+            Question("Tamil calendar (made-up events)", "நாளைக்கு என்ன மீட்டிங் இருக்கு", "The same 3 made-up events in Tamil", tamil = true) { a -> tamil(a) && says(a, "3 நிகழ்வுகள் உள்ளன") && says(a, "9:00 மணிக்கு, Eye test") },
             Question("Tamil, not made up", "இன்னைக்கு தங்கம் விலை என்ன", "It says that it can't look up prices in Tamil yet. No number.", tamil = true) { a -> tamil(a) && numbers(a).isEmpty() },
             Question("Tamil, investing", "25 ஆயிரம் ரூபாய் முதலீடு செய்ய வேண்டும்", "In Tamil: companies with whole shares for up to ₹25,000, or that nothing is worth buying today", tamil = true) { a -> tamil(a) && a.web.isNotEmpty() && says(a, "₹25,000-க்கு இன்று வாங்கக்கூடியவை|இன்று எதையும் வாங்க வேண்டாம்") },
             Question("Hearing Tamil", "சென்னையில் இருந்து மதுரைக்கு எப்படி போவது", "The same words", hears = true) { a -> says(a, "சென்னை") && says(a, "மதுரை") },

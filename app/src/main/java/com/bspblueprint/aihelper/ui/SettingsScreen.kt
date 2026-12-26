@@ -10,6 +10,7 @@ import androidx.compose.ui.geometry.Size
 import com.bspblueprint.aihelper.PartShare
 import com.bspblueprint.aihelper.speedText
 import com.bspblueprint.aihelper.timeText
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -77,8 +78,10 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Models("Models", R.drawable.ic_chip),
     Voice("Voice", R.drawable.ic_voice),
     Speech("Speech to text", R.drawable.ic_mic),
+    Assistant("Assistant button", R.drawable.ic_assistant),
     Internet("Internet", R.drawable.ic_globe),
     Shares("Shares", R.drawable.ic_shares),
+    Brief("Morning brief", R.drawable.ic_day),
     Look("Appearance", R.drawable.ic_look),
     Advanced("Advanced", R.drawable.ic_tune),
     About("About", R.drawable.ic_info),
@@ -95,8 +98,10 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Models -> ModelsPage(hub)
                 SettingsPart.Voice -> VoicePage(hub)
                 SettingsPart.Speech -> SpeechPage(hub)
+                SettingsPart.Assistant -> AssistantPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
                 SettingsPart.Shares -> SharesPage(hub)
+                SettingsPart.Brief -> BriefPage(hub)
                 SettingsPart.Look -> LookPage(hub)
                 SettingsPart.Advanced -> AdvancedPage(hub)
                 SettingsPart.About -> AboutPage(hub)
@@ -107,7 +112,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
 }
 
 /** What each page is set to now, so that most questions are answered without opening it. */
-private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
+private fun summary(hub: Hub, part: SettingsPart, context: Context): String = when (part) {
     SettingsPart.Models -> hub.downloads.filterKeys { it != TamilFiles.KEY }.values.takeIf { it.isNotEmpty() }?.let { d -> "Downloading ${d.sumOf { it.done } * 100 / d.sumOf { it.total }.coerceAtLeast(1)}%" } ?: when (hub.model) {
         ModelState.Missing -> "Not downloaded"
         ModelState.Loading -> "Loading…"
@@ -122,8 +127,10 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
         is VoiceState.Problem -> "Needs attention"
         else -> "Starting…"
     }
+    SettingsPart.Assistant -> if (hub.assistant.chosen) "Opens Thunai, listening" else "Doesn't open Thunai"
     SettingsPart.Internet -> if (hub.store.useWeb) "Weather, prices and news" else "Off"
     SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
+    SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Advanced -> "Self-test, speed and processor"
     SettingsPart.About -> newer(hub)?.let { "Version $it is ready" } ?: "Version ${BuildConfig.VERSION_NAME}"
@@ -134,10 +141,12 @@ private fun newer(hub: Hub): String? = when (val s = hub.updater.state) { is Upd
 
 @Composable
 private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
+    val context = LocalContext.current
     listOf(
-        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet, SettingsPart.Shares),
+        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Assistant),
+        listOf(SettingsPart.Internet, SettingsPart.Shares, SettingsPart.Brief),
         listOf(SettingsPart.Look, SettingsPart.Advanced, SettingsPart.About),
-    ).forEach { group -> Section { group.forEach { p -> PartRow(p, summary(hub, p), news = p == SettingsPart.About && newer(hub) != null) { open(p) } } } }
+    ).forEach { group -> Section { group.forEach { p -> PartRow(p, summary(hub, p, context), news = p == SettingsPart.About && newer(hub) != null) { open(p) } } } }
 }
 
 /** [news] is for something new behind it: a new version of the app. */
@@ -164,6 +173,11 @@ internal fun Card(content: @Composable ColumnScope.() -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
+
+/** A heading above a list. The pages of Settings have theirs in [Section]. */
+@Composable
+internal fun Heading(text: String) =
+    Text(text, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 4.dp))
 
 /** A line of explanation. */
 @Composable
@@ -306,7 +320,7 @@ private fun InternetPage(hub: Hub) {
     }
 }
 
-private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Money rates" to "Frankfurter, the two currencies only")
+private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Money rates" to "Frankfurter, the two currencies only")
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")
 

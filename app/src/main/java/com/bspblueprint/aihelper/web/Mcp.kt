@@ -59,9 +59,9 @@ internal object Http {
 }
 
 /** What was agreed when someone signed in. Kept locked, see TokenBox. */
-class Access(val client: String, val token: String, val refresh: String?, /** In milliseconds since 1970. */ val until: Long, val tokenAt: String, /** The server's own name for itself. */ val resource: String) {
-    fun toJson() = JSONObject().put("resource", resource).put("client", client).put("token", token).put("refresh", refresh).put("until", until).put("tokenAt", tokenAt)
-    companion object { fun fromJson(o: JSONObject) = Access(o.getString("client"), o.getString("token"), o.optString("refresh").takeIf { o.has("refresh") && !o.isNull("refresh") }, o.getLong("until"), o.getString("tokenAt"), o.getString("resource")) }
+class Access(val client: String, val token: String, val refresh: String?, /** In milliseconds since 1970. */ val until: Long, val tokenAt: String, /** The server's own name for itself. */ val resource: String, /** What the key may be used for, with spaces between. */ val scope: String = "") {
+    fun toJson() = JSONObject().put("resource", resource).put("client", client).put("token", token).put("refresh", refresh).put("until", until).put("tokenAt", tokenAt).put("scope", scope)
+    companion object { fun fromJson(o: JSONObject) = Access(o.getString("client"), o.getString("token"), o.optString("refresh").takeIf { o.has("refresh") && !o.isNull("refresh") }, o.getLong("until"), o.getString("tokenAt"), o.getString("resource"), o.optString("scope")) }
 }
 
 /** The server doesn't take the sign-in any more: someone has to sign in again. */
@@ -69,9 +69,9 @@ class SignInNeeded : IOException("the sign-in has ended")
 
 /**
  * Signs in at the maker of a tool server, in the phone's own browser (OAuth 2.1 with PKCE, as the MCP standard describes it). The app never sees a password. It asks for
- * [scope] and nothing else, so the key that it gets can't do more. [ours] says which servers may be part of it.
+ * one scope or a few and nothing else, so the key that it gets can't do more. [ours] says which servers may be part of it.
  */
-class SignIn(private val server: String, private val scope: String, private val app: String, private val ours: (URL) -> Boolean) {
+class SignIn(private val server: String, private val app: String, private val ours: (URL) -> Boolean) {
     private class Desk(val authorize: String, val token: String, val register: String?, val resource: String)
 
     private fun checked(url: String): String = url.also { if (!ours(URL(it))) throw IOException("the sign-in led to another site") }
@@ -86,7 +86,7 @@ class SignIn(private val server: String, private val scope: String, private val 
     }
 
     /** Blocks until someone has signed in, on a thread of its own. [open] shows the sign-in page in the browser. Closing [door] ends the wait. */
-    fun run(door: ServerSocket, open: (String) -> Unit): Access {
+    fun run(door: ServerSocket, scope: String, open: (String) -> Unit): Access {
         val desk = desk(); val back = "http://localhost:${door.localPort}/callback"
         val client = desk.register?.let { r ->
             val a = Http.json(r, JSONObject().put("client_name", app).put("redirect_uris", JSONArray(listOf(back))).put("grant_types", JSONArray(listOf("authorization_code", "refresh_token"))).put("response_types", JSONArray(listOf("code"))).put("token_endpoint_auth_method", "none").put("application_type", "native").put("scope", scope))
@@ -98,7 +98,7 @@ class SignIn(private val server: String, private val scope: String, private val 
         val code = wait(door, state)
         val a = Http.form(desk.token, mapOf("grant_type" to "authorization_code", "code" to code, "redirect_uri" to back, "client_id" to client, "code_verifier" to secret, "resource" to desk.resource))
         if (a.code != 200) throw IOException("the sign-in wasn't completed (${problem(a)})")
-        return access(a.body, client, null, desk.token, desk.resource)
+        return access(a.body, client, null, desk.token, desk.resource, scope)
     }
 
     /** A new key with the old sign-in. */
@@ -107,11 +107,11 @@ class SignIn(private val server: String, private val scope: String, private val 
         val a = Http.form(checked(old.tokenAt), mapOf("grant_type" to "refresh_token", "refresh_token" to r, "client_id" to old.client, "resource" to old.resource))
         if (a.code in 400..403) throw SignInNeeded()
         if (a.code != 200) throw IOException("${URL(server).host} answered ${a.code}")
-        return access(a.body, old.client, r, old.tokenAt, old.resource)
+        return access(a.body, old.client, r, old.tokenAt, old.resource, old.scope)
     }
 
-    private fun access(body: String, client: String, refresh: String?, at: String, resource: String): Access = JSONObject(body).let { o ->
-        Access(client, o.getString("access_token"), o.optString("refresh_token").ifEmpty { refresh }, System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000, at, resource)
+    private fun access(body: String, client: String, refresh: String?, at: String, resource: String, scope: String): Access = JSONObject(body).let { o ->
+        Access(client, o.getString("access_token"), o.optString("refresh_token").ifEmpty { refresh }, System.currentTimeMillis() + o.optLong("expires_in", 3600) * 1000, at, resource, o.optString("scope").ifEmpty { scope })
     }
 
     /** The browser comes back to this phone with the code. Anything else that knocks is sent away. */

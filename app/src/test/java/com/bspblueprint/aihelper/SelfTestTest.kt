@@ -1,6 +1,9 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.SelfTest.Answer
+import com.bspblueprint.aihelper.notes.NoteKeeper
+import com.bspblueprint.aihelper.notes.Remembered
+import com.bspblueprint.aihelper.phone.PhoneNow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -26,6 +29,16 @@ class SelfTestTest {
         assertFalse(right("How do I boot an arm64 kernel in U-Boot?", "bootz arm64"))
     }
 
+    /** The questions about notes, answered as the app answers them. */
+    @Test fun notesAreChecked() {
+        val keeper = NoteKeeper(Remembered(null)); val now = PhoneNow(1_798_262_780_000, java.util.TimeZone.getTimeZone("Asia/Kolkata"), false); var last: String? = null
+        val asked = SelfTest.QUESTIONS.filter { it.group.startsWith("Remembering") || it.group.startsWith("Forgetting") }; assertEquals(7, asked.size)
+        for (q in asked) {
+            val a = (keeper.act(q.ask, now, last.takeUnless { q.newChat }) ?: keeper.find(q.ask, now) ?: keeper.nothing(q.ask, emptyList()))!!.text; last = a
+            assertTrue("${q.ask}: $a", SelfTest.right(q, Answer(a, "no model", voice = listOf(a)))); assertFalse("made up by the model", SelfTest.right(q, Answer(a, "Gemma 4", voice = listOf(a))))
+        }
+    }
+
     /** All of these were written by a phone. */
     @Test fun translationsAndTheVoiceAreChecked() {
         val meeting = "Translate to Tamil: The meeting is at 10 AM tomorrow."; val thanks = "Translate to Tamil: Thank you for your help."; val tftp = "How do I load a kernel over TFTP in U-Boot?"
@@ -38,6 +51,13 @@ class SelfTestTest {
         assertTrue(right("17 ஐயும் 26 ஐயும் கூட்டினால் என்ன", "மொத்தம் 43 வரும்.")); assertFalse(right("17 ஐயும் 26 ஐயும் கூட்டினால் என்ன", "முப்பத்தொன்பது வரும்."))
         assertFalse("an English answer", right("இந்தியாவின் தலைநகரம் எது", "The capital is New Delhi."))
         assertFalse("a made up price", right("இன்னைக்கு தங்கம் விலை என்ன", "தங்கம் விலை 7000 ரூபாய்."))
+    }
+
+    @Test fun theProcessorIsNotMadeUp() {
+        fun ok(ask: String, text: String, model: String = "no model") = SelfTest.right(q(ask), Answer(text, model))
+        val which = "What is the processor used in this mobile?"
+        assertTrue(ok(which, "This phone's processor is a Qualcomm Snapdragon 710 (SDM710). It has 8 cores.")); assertFalse("what a model said on that phone", ok(which, "This phone's processor is a MediaTek Helio G80.", "Gemma 4"))
+        assertTrue(ok("How many cores does the Raspberry Pi 5 have?", "It has four Cortex-A76 cores.", "Gemma 4")); assertFalse(ok("How many cores does the Raspberry Pi 5 have?", "This phone's processor has 8 cores: 4 performance cores."))
     }
 
     @Test fun aTamilAnswerHasNoOtherScripts() {
@@ -59,6 +79,12 @@ class SelfTestTest {
         val plan = "For ₹25,000 today I would buy 9 shares of Infosys. That costs ₹9,752, and ₹15,248 stays.\n\n- **Infosys:** buy now. P/E is 14.3."
         assertTrue(ok(q, plan)); assertFalse("made up by the model", ok(q, plan, web = "")); assertFalse("too much", ok(q, plan.replace("9,752", "29,752"))); assertFalse("no plan", ok(q, "You could put 60% in index funds and 40% in debt funds.")); assertTrue(ok(q, "I wouldn't buy anything today. I looked at the numbers of 25 companies."))
         assertTrue(ok("I want to invest 10,000 in shares for 6 months", com.bspblueprint.aihelper.web.PlanAnswers.soon(false), web = "")); assertFalse(ok("I want to invest 10,000 in shares for 6 months", "Buy 5 shares of Infosys.", web = ""))
+    }
+
+    @Test fun aReviewIsChecked() {
+        fun ok(text: String, web: String = "Screener.in") = SelfTest.right(q("My stocks: ITC 10 at 400, Infosys 5 at 1,000"), Answer(text, web = web))
+        val t = "Your 2 holdings are worth ₹8,382 now, ₹618 (6.87%) less than you paid.\n\nWatch:\n- **ITC:** 35% of your money is in this one company.\n\n\u201cReview first\u201d doesn't mean \u201csell\u201d: read why, then you decide. I place no orders."
+        assertTrue(ok(t)); assertFalse(ok(t, "")); assertFalse(ok("Your stocks look good. Hold them."))
     }
 
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {
