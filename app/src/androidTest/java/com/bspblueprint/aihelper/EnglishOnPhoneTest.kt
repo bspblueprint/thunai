@@ -60,7 +60,7 @@ internal fun englishOnThisPhone(app: Application, gemma: String) {
     until("the topics") { h.messages.size == 2 }
     assertEquals("", h.practice)
     val first = ask("Daily life"); assertTrue(first.text, first.text.endsWith("?")); assertEquals("Daily life", h.practice)
-    val a = ask("Today I buy new shoes for my daughter."); assertTrue(a.text, a.text.startsWith("Say: **Today I bought new shoes for my daughter.**\n\n")); assertTrue(a.text, a.text.trimEnd().endsWith("?"))
+    val a = ask("Yesterday I buy new shoes for my daughter."); assertTrue(a.text, a.text.startsWith("Say: **Yesterday I bought new shoes for my daughter.**\n\n")); assertTrue(a.text, a.text.trimEnd().endsWith("?"))
     val b = ask("She was very happy."); assertFalse("nothing to correct: ${b.text}", b.text.startsWith("Say:"))
     // no alarm is set in a practice talk
     val c = ask("I set an alarm for 6 AM every day."); assertFalse(c.text, "Alarm set" in c.text); assertEquals(gemma, c.model)
@@ -69,7 +69,7 @@ internal fun englishOnThisPhone(app: Application, gemma: String) {
     inst.runOnMainSync { h = Hub(app) }
     until("loading again") { h.model == ModelState.Ready && h.messages.size == 12 }
     assertEquals("Daily life", h.practice)
-    val end = ask("Stop practice"); assertTrue(end.text, end.text.startsWith("Good practice! You said 4 things, and 2 were right.")); assertTrue(end.text, "Today I bought new shoes for my daughter." in end.text && "He goes to the office at nine." in end.text)
+    val end = ask("Stop practice"); assertTrue(end.text, end.text.startsWith("Good practice! You said 4 things, and 2 were right.")); assertTrue(end.text, "Yesterday I bought new shoes for my daughter." in end.text && "He goes to the office at nine." in end.text)
     assertNull(h.practice); assertEquals(Practice.ENDED, end.practice)
     assertNotNull(h.messages.firstOrNull { it.right == "He goes to the office at nine." })
 }

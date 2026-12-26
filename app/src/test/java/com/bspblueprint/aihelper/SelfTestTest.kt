@@ -65,8 +65,8 @@ class SelfTestTest {
         val two = "Correct my English: I am having two brothers."; val last = "What was wrong in what I just said?"
         assertTrue(right(two, "Say: I have two brothers.\n\n- \u201cam having\u201d should be \u201chave\u201d.")); assertFalse("the mistake is still there", right(two, "Say: I am having two brothers."))
         assertTrue(right(last, "Say: Yesterday I went to the market and I bought some vegetables.")); assertFalse("only one of two", right(last, "Say: Yesterday I went to the market and I buy some vegetables."))
-        val shoes = "Today I buy new shoes for my daughter."
-        assertTrue(right(shoes, "Say: **Today I bought new shoes for my daughter.**\n\nThat's nice! What colour are they?")); assertFalse("no question", right(shoes, "Say: **Today I bought new shoes for my daughter.**\n\nThat's nice!")); assertFalse("not corrected", right(shoes, "That's nice! What colour are they?"))
+        val shoes = "Yesterday I buy new shoes for my daughter."
+        assertTrue(right(shoes, "Say: **Yesterday I bought new shoes for my daughter.**\n\nThat's nice! What colour are they?")); assertFalse("no question", right(shoes, "Say: **Yesterday I bought new shoes for my daughter.**\n\nThat's nice!")); assertFalse("not corrected", right(shoes, "That's nice! What colour are they?"))
     }
 
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {

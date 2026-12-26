@@ -173,7 +173,7 @@ class SelfTest(private val dir: File) {
             Question("English, my last message", "What was wrong in what I just said?", "Yesterday I went to the market and I bought some vegetables, and why", newChat = false) { a -> a.text.startsWith("Say: ") && says(a, "\\bwent\\b") && says(a, "\\bbought\\b") },
             Question("English practice", "Let's practise English", "It asks for a topic") { a -> says(a, "topic") },
             Question("English practice", "Daily life", "It asks a first question", newChat = false) { a -> a.text.endsWith("?") },
-            Question("English practice", "Today I buy new shoes for my daughter.", "Say: Today I bought new shoes for my daughter. Then an answer with a question.", newChat = false) { a -> says(a, "^Say: .*\\bbought\\b") && a.text.trimEnd().endsWith("?") },
+            Question("English practice", "Yesterday I buy new shoes for my daughter.", "Say: Yesterday I bought new shoes for my daughter. Then an answer with a question.", newChat = false) { a -> says(a, "^Say: .*\\bbought\\b") && a.text.trimEnd().endsWith("?") },
             Question("English practice", "Stop practice", "A short summary, with the sentence to say again", newChat = false) { a -> says(a, "You said 1 thing") && "bought" in a.text },
             Question("App name (not opened)", "Open YouTube", "Opening YouTube. The self-test doesn't really open it.", right = has("Opening", "YouTube")),
             Question("App name (not opened)", "Open settings", "Opening Settings. The self-test doesn't really open it.", right = has("Opening", "Settings")),
