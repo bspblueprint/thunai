@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
 import android.os.Bundle
+import android.os.Looper
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.PickVisualMediaRequest
@@ -12,10 +13,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.ui.AppScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 
 class AiApp : Application() {
-    lateinit var hub: Hub; private set
-    override fun onCreate() { super.onCreate(); if (!GpuTrial.isHere() && !WayTrial.isHere()) hub = Hub(this) }
+    /** Made when a screen or a service first needs it, on the main thread, and not with the process: Android also starts the app for the morning brief, and the models have no part in that. */
+    val hub: Hub get() = made ?: if (Looper.getMainLooper().isCurrentThread) Hub(this).also { made = it } else runBlocking(Dispatchers.Main) { hub }
+    @Volatile private var made: Hub? = null
 }
 
 class MainActivity : ComponentActivity() {

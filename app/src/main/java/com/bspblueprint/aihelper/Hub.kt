@@ -36,8 +36,12 @@ import com.bspblueprint.aihelper.notes.Notes
 import com.bspblueprint.aihelper.phone.AppName
 import com.bspblueprint.aihelper.phone.AppNames
 import com.bspblueprint.aihelper.phone.Apps
+import com.bspblueprint.aihelper.phone.CalendarTalk
 import com.bspblueprint.aihelper.phone.Clock
 import com.bspblueprint.aihelper.phone.ClockTalk
+import com.bspblueprint.aihelper.phone.DayBrief
+import com.bspblueprint.aihelper.phone.DayCalendar
+import com.bspblueprint.aihelper.phone.DayRead
 import com.bspblueprint.aihelper.phone.Phone
 import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.TaskCalendar
@@ -92,6 +96,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 
@@ -120,6 +125,7 @@ class Hub(private val app: Application) {
     val apps = Apps(app)
     private val clock = Clock(app)
     private val calendar = TaskCalendar(app)
+    private val days = DayCalendar(app)
     val photos = Photos(app)
     /** The commands of assets/commands.tsv. Read when the first question comes, which takes a few milliseconds. */
     private val commands by lazy { app.assets.open("commands.tsv").bufferedReader().useLines { CommandList(it) } }
@@ -746,7 +752,9 @@ class Hub(private val app: Application) {
 
     /** Does what [q] asks for, if the app can do that itself. False when it is a question for the model. */
     private suspend fun act(q: String, aloud: Boolean): Boolean {
-        if (setClock(q, aloud)) return true
+        // "today's meeting" can be the answer to "What should I remind you about?"
+        val asked = clockAsked != null
+        if (!asked && tellDay(q, aloud) || setClock(q, aloud) || asked && tellDay(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
         val town = whichTown; whichTown = false
@@ -792,6 +800,49 @@ class Hub(private val app: Application) {
         // the first time, Android asks
         !onScreen || askForCalendar == null -> ClockTalk.Result.Behind
         else -> { val yes = CompletableDeferred<Boolean>(); askForCalendar?.invoke { yes.complete(it) }; if (yes.await()) withContext(Dispatchers.IO) { calendar.add(act) } else ClockTalk.Result.NotAllowed }
+    }
+
+    // ---------- a day of the calendar ----------
+
+    /** Reads out the day of the phone's calendar that [q] asks for. The model has no part in it, and doesn't get to see it afterwards. */
+    private suspend fun tellDay(q: String, aloud: Boolean): Boolean {
+        val after = messages.lastOrNull()?.sent == CalendarTalk.UNSEEN
+        if (!CalendarTalk.mayBe(q, after)) return false
+        val now = withContext(Dispatchers.IO) { phone.now() }
+        val day = when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
+            is CalendarTalk.Ask.NotOneDay -> { reply(q, CalendarTalk.oneDay(ask.tamil), aloud); return true }
+            is CalendarTalk.Ask.OnDay -> ask
+        }
+        // the self-test has events of its own: its report is made to be shared
+        val read = if (testing) DayBrief.madeUp(now) else if (!mayReadCalendar()) (if (onScreen) DayRead.NotAllowed else DayRead.Behind) else withContext(Dispatchers.IO) { days.read(day.day, now.zone.toZoneId()) }
+        messages += Msg("user", q); messages += Msg("assistant", DayBrief.say(read, day.day, now, day.tamil), sent = CalendarTalk.UNSEEN)
+        keepChat()
+        if (aloud) sayReply(messages.last().text, onPhone = true)
+        return true
+    }
+
+    /** The first time, Android asks. */
+    private suspend fun mayReadCalendar(): Boolean {
+        val ask = askForCalendar
+        if (days.allowed() || !onScreen || ask == null) return days.allowed()
+        val answered = CompletableDeferred<Boolean>(); ask { answered.complete(it) }; answered.await()
+        return days.allowed()
+    }
+
+    /** The morning's notification was tapped: the same as asking for the day, aloud, with the calendar as it is now. */
+    fun morning() {
+        scope.launch {
+            // the tap opens the app's screen, which Android may need for a question
+            withTimeoutOrNull(10_000) { while (!onScreen) delay(50) }
+            opening?.join()
+            if (callOn) endCall() else if (busy || waiting != null || listening) stop()
+            callJob?.join()
+            while (busy || checking || listening || transcribing) delay(50)
+            if (testing) return@launch
+            stopSpeaking(); clockAsked = null
+            askedAt = SystemClock.elapsedRealtime()
+            tellDay(if (store.briefInTamil) "இன்று என் நாள் எப்படி இருக்கு?" else "What's my day?", aloud = true)
+        }
     }
 
     /** The same for a question that was spoken in Tamil. */
@@ -867,8 +918,12 @@ class Hub(private val app: Application) {
     private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList()) {
         messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards)
         keepChat()
-        if (!aloud) return
-        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), answers = true) }
+        if (aloud) sayReply(text)
+    }
+
+    /** With [onPhone], a voice that would send the text to its maker isn't used. */
+    private suspend fun sayReply(text: String, onPhone: Boolean = false) {
+        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), answers = true, onPhone = onPhone) }
         if (callOn) { callReply = text; callPhase = CallPhase.Speaking; speakJob?.join() }
     }
 
@@ -1551,7 +1606,7 @@ class Hub(private val app: Application) {
     private var sayings = 0
 
     /** Says sentences as they come. With [answers], they are the answer to the last question, and how long it took is shown with it. */
-    private suspend fun sayAloud(sentences: ReceiveChannel<String>, answers: Boolean = false, with: String? = null, onFirst: () -> Unit = {}) {
+    private suspend fun sayAloud(sentences: ReceiveChannel<String>, answers: Boolean = false, with: String? = null, onPhone: Boolean = false, onFirst: () -> Unit = {}) {
         val me = ++sayings; val from = if (answers) askedAt else SystemClock.elapsedRealtime()
         val first: () -> Unit = {
             val after = (SystemClock.elapsedRealtime() - from) / 1000f
@@ -1563,7 +1618,7 @@ class Hub(private val app: Application) {
             onFirst()
         }
         var tamil = false
-        try { phoneVoice.sayStream(sentences, first, with) { tamil = true } } catch (e: VoiceFailed) {
+        try { phoneVoice.sayStream(sentences, first, with, onPhone) { tamil = true } } catch (e: VoiceFailed) {
             Log.w("AiHelper", "voice", e); speakerNote = if (tongues.isNullOrEmpty()) NO_PHONE_VOICE else e.message
             for (s in sentences) Unit // nobody can say them
         } finally { if (me == sayings) speaking = false }
@@ -1576,7 +1631,8 @@ class Hub(private val app: Application) {
 
     fun speak(text: String) {
         stopSpeaking()
-        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text)) }
+        val fromCalendar = messages.any { it.sent == CalendarTalk.UNSEEN && it.text == text }
+        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), onPhone = fromCalendar) }
     }
 
     private fun quiet() { phoneVoice.stop() }
@@ -1650,6 +1706,8 @@ class Hub(private val app: Application) {
         startVoice()
         scope.launch { docs = withContext(Dispatchers.IO) { notes.docs() } }
         updater.checkQuietly()
+        // some phones hold back what an app that isn't open has planned
+        scope.launch(Dispatchers.IO) { Morning.look(app) }
     }
 
     companion object {

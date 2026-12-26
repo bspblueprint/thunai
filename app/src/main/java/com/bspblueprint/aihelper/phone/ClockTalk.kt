@@ -88,7 +88,7 @@ object ClockTalk {
         if (undo.containsMatchIn(q) && !work.containsMatchIn(q) && !notThis.containsMatchIn(q)) return Step.Say(
             if (isTamil(q)) "அலாரத்தையும் டைமரையும் என்னால் வைக்க மட்டுமே முடியும். மாற்றவோ நிறுத்தவோ Clock app ஐ திறக்கவும்." else "I can set alarms and timers, but not change or stop them. Say \u201copen Clock\u201d to do that there.",
         )
-        if (TaskTalk.beyond(q)) return Step.Say("I can add tasks and reminders to your calendar, but not show, change or delete them. Say \u201copen Calendar\u201d to see them there.")
+        if (TaskTalk.beyond(q)) return Step.Say("I can add tasks and reminders to your calendar and read out one day of it, but not change or delete them. Ask \u201cWhat's on my calendar today?\u201d, or say \u201copen Calendar\u201d to see them all.")
         return anyWish(q, now)?.let { go(it, now) }
     }
 
@@ -278,7 +278,7 @@ object ClockTalk {
 
     // ---- what is said ----
     private val DAYS = listOf("Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday")
-    private val TAMIL_DAYS = listOf("ஞாயிற்றுக்கிழமை", "திங்கட்கிழமை", "செவ்வாய்க்கிழமை", "புதன்கிழமை", "வியாழக்கிழமை", "வெள்ளிக்கிழமை", "சனிக்கிழமை")
+    internal val TAMIL_DAYS = listOf("ஞாயிற்றுக்கிழமை", "திங்கட்கிழமை", "செவ்வாய்க்கிழமை", "புதன்கிழமை", "வியாழக்கிழமை", "வெள்ளிக்கிழமை", "சனிக்கிழமை")
 
     private fun short(c: Times.Clock) = if (c.minute == 0) "${c.hour}" else "%d:%02d".format(java.util.Locale.ENGLISH, c.hour, c.minute)
     private fun halves(c: Times.Clock): String = short(c).let { t ->
@@ -289,7 +289,7 @@ object ClockTalk {
     }
 
     /** "காலை 6:30", or "18:30" on a phone with a 24-hour clock. */
-    private fun tamilTime(now: PhoneNow, at: Long): String {
+    internal fun tamilTime(now: PhoneNow, at: Long): String {
         if (now.clock24) return PhoneFacts.time(now, at)
         val c = calendar(now, at); val h = c.get(Calendar.HOUR_OF_DAY)
         val part = when (h) { 0 -> "நள்ளிரவு"; in 1..3 -> "அதிகாலை"; in 4..11 -> "காலை"; in 12..15 -> "மதியம்"; in 16..18 -> "மாலை"; else -> "இரவு" }
