@@ -37,6 +37,7 @@ struct Kept {
 struct Loaded {
     bool no_think = false;  // for a model that would think aloud before it answers: it gets an empty thought instead
     std::vector<Kept> kept;
+    Kept aside;  // the chat that waits while the model reads something else in between
     llama_model *model = nullptr;
     llama_context *ctx = nullptr;
     std::vector<llama_token> seen;  // the tokens the model has already read, in order
@@ -87,6 +88,7 @@ void free_all() {
     g->model = nullptr;
     g->seen.clear();
     g->kept.clear();
+    g->aside = {};
 }
 
 std::string jstr(JNIEnv *env, jstring s) {
@@ -212,22 +214,38 @@ bool read_tokens(const std::vector<llama_token> &tokens, size_t from) {
 
 // Forgets what the model has read beyond what `tokens` begins with. Returns how many of them it still knows.
 size_t go_back(const std::vector<llama_token> &tokens) {
-    size_t keep = 0;
-    while (keep < g->seen.size() && keep < tokens.size() && g->seen[keep] == tokens[keep]) keep++;
-    if (keep == tokens.size() && keep > 0) keep--;  // it must read at least one token to answer
-    if (keep == g->seen.size()) return keep;
-    if (keep > 0 && llama_memory_seq_rm(llama_get_memory(g->ctx), 0, (llama_pos) keep, -1)) {
+    auto common = [&](const std::vector<llama_token> &had) {
+        size_t n = 0;
+        while (n < had.size() && n < tokens.size() && had[n] == tokens[n]) n++;
+        return n == tokens.size() && n > 0 ? n - 1 : n;  // it must read at least one token to answer
+    };
+    auto take = [&](const Kept &k) {
+        forget_chat();
+        if (llama_state_seq_set_data(g->ctx, k.state.data(), k.state.size(), 0) == 0) { forget_chat(); return false; }
+        g->seen = k.tokens;
+        return true;
+    };
+    auto cut = [&](size_t keep) {
+        if (keep == g->seen.size()) return true;
+        if (keep == 0 || !llama_memory_seq_rm(llama_get_memory(g->ctx), 0, (llama_pos) keep, -1)) return false;
         g->seen.resize(keep);
-        return keep;
-    }
-    forget_chat();
+        return true;
+    };
+    const size_t keep = common(g->seen);
+    if (keep == g->seen.size()) return keep;
+    // what was kept can hold more of this text than what the model has read last
     const Kept *best = nullptr;
     for (const auto &k : g->kept)
-        if (k.tokens.size() < tokens.size() && std::equal(k.tokens.begin(), k.tokens.end(), tokens.begin()) && (!best || k.tokens.size() > best->tokens.size())) best = &k;
-    if (!best) return 0;
-    if (llama_state_seq_set_data(g->ctx, best->state.data(), best->state.size(), 0) == 0) { forget_chat(); return 0; }
-    g->seen = best->tokens;
-    return g->seen.size();
+        if (k.tokens.size() < tokens.size() && common(k.tokens) == k.tokens.size() && (!best || k.tokens.size() > best->tokens.size())) best = &k;
+    const size_t start = best ? best->tokens.size() : 0, chat = common(g->aside.tokens);
+    if (chat > keep && chat > start) {
+        const bool ok = take(g->aside) && cut(chat);
+        g->aside = {};
+        if (ok) return g->seen.size();
+    } else if (keep >= start && cut(keep)) return keep;
+    if (best && take(*best)) return g->seen.size();
+    forget_chat();
+    return 0;
 }
 
 void keep_here() {
@@ -236,6 +254,15 @@ void keep_here() {
     k.state.resize(llama_state_seq_get_size(g->ctx, 0));
     k.state.resize(llama_state_seq_get_data(g->ctx, k.state.data(), k.state.size(), 0));
     if (!k.state.empty()) g->kept.push_back(std::move(k));
+}
+
+// Keeps the open chat as it is now, in place of the one kept before.
+void keep_aside() {
+    g->aside = {};
+    if (g->seen.size() < 24) return;
+    g->aside.state.resize(llama_state_seq_get_size(g->ctx, 0));
+    g->aside.state.resize(llama_state_seq_get_data(g->ctx, g->aside.state.data(), g->aside.state.size(), 0));
+    if (!g->aside.state.empty()) g->aside.tokens = g->seen;
 }
 
 // The numbers of this app's threads.
@@ -438,6 +465,16 @@ JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeWarm(JNIEnv 
         } catch (const std::exception &e) { LOG("text not kept: %s", e.what()); }
     }
     return 0;
+}
+
+// Puts the open chat aside before the model reads something else in between: it then doesn't have to read the chat again. How many tokens that are.
+JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeAside(JNIEnv *, jobject, jint slot) {
+    std::lock_guard<std::mutex> hold(g_lock);
+    g = &g_loaded[slot];
+    if (!g->ctx) return 0;
+    keep_aside();
+    LOG("aside: %d tokens, %.1f MB", (int) g->aside.tokens.size(), (double) g->aside.state.size() / 1e6);
+    return (jint) g->aside.tokens.size();
 }
 
 // Loads the part of llama.cpp for the graphics chip from the file `path`. Returns the chip's name, or nothing when it can't be used.

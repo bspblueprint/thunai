@@ -103,6 +103,9 @@ class PixelOnPhoneTest {
         WayTrial.cache(app).walk().filter { it.isFile }.forEach { log("pixel: prepared ${it.name}, ${it.length() / 1_000_000} MB") }
     }
 
+    /** The same as on other phones, with Google's engine. */
+    @Test fun englishWithGooglesEngine() { englishOnThisPhone(app, Models.GEMMA_LITE.short) }
+
     /** The choice in Settings: it is taken into use at once, and kept. */
     @Test fun theProcessorCanBePicked() {
         val h = hub()
