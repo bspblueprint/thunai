@@ -20,7 +20,7 @@ echo "stopped three times by its owner: $(ended), then loaded; counted: $(count)
 [ "$(ended)" = "ended while it was loading a model: Fine" ] || exit 1
 
 adb shell am force-stop $p; adb shell run-as $p rm -f shared_prefs/aihelper.xml
-for i in 1 2; do begin; loading; adb shell run-as $p kill -9 "$(adb shell pidof $p | tr -d '\r')"; sleep 2; done
+for i in 1 2; do begin; loading; adb shell su 0 kill -9 "$(adb shell pidof $p | tr -d "\r")"; sleep 2; done
 begin; sleep 8
 echo "killed twice: $(ended); $(adb logcat -d -s AiHelper | grep -o 'not loaded again: .*' | tail -1)"
 adb logcat -d -s AiHelper | grep -q "not loaded again: Android closed Thunai twice" || exit 1
