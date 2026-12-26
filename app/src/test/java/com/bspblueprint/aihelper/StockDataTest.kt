@@ -41,6 +41,15 @@ class StockDataTest {
         assertNull("a page about something else", StockReader.fundamentals("<html><h1>Not found</h1></html>"))
     }
 
+    /** The newest quarter is compared with the same months a year before, and not with the quarter before it. */
+    @Test fun readsTheLastQuarter() {
+        fun quarters(vararg q: Pair<String, String>) = "<section id=\"quarters\"><table><tr><th></th>${q.joinToString("") { "<th>${it.first}</th>" }}</tr><tr><td>Net Profit&nbsp;+</td>${q.joinToString("") { "<td>${it.second}</td>" }}</tr></table></section>"
+        val f = StockReader.fundamentals(page.replace(Regex("<section id=\"quarters\">[\\s\\S]*?</section>"), quarters("Sep 2025" to "5,126", "Dec 2025" to "4,931", "Mar 2026" to "5,388", "Jun 2026" to "4,394", "Sep 2026" to "4,168")))!!
+        assertEquals("Sep 2026", f.quarter); assertEquals(-18.69, f.quarterProfit!!, 0.01)
+        assertTrue(StockAnswers.checks(StockAnswers.Stock(Companies.of("ITC")[0], null, Prices.NONE, f)).any { !it.first && it.second == "Profit in the last quarter (Sep 2026) was 18.7% lower than a year before" })
+        assertNull("a year ago isn't there", StockReader.fundamentals(page)!!.quarterProfit); assertNull(StockReader.sameQuarter(mapOf("Sep 2025" to -5.0, "Sep 2026" to 10.0)))
+    }
+
     @Test fun readsTheTimeWhileTheMarketIsOpen() {
         val open = page.replace(Regex("24 Dec\\s+- close price"), "28 Dec 1:20 p.m.")
         assertEquals("28 Dec 1:20 p.m.", StockReader.fundamentals(open)!!.time)
@@ -74,7 +83,7 @@ class StockDataTest {
         assertTrue(say(StockFact.Returns), say(StockFact.Returns).startsWith("ITC's share price fell 27% in a year, and rose 8% a year over 5 years."))
         assertTrue(say(StockFact.Chart), say(StockFact.Chart).endsWith("The chart is on the screen."))
         assertEquals("ITC is at ₹296.50, down 2.44% from the last close. Taken at 3:30 PM, 24 December. P/E ratio 19.7, market value ₹3.72 lakh crore, return on equity 29.3%, dividend yield 4.89%. 7 of 7 common checks look good. The chart and the details are on the screen.", say(StockFact.Everything))
-        assertTrue(say(StockFact.Advice).startsWith("Whether to buy or sell is your decision; I can only show the numbers. ITC is at"))
+        assertTrue(say(StockFact.Advice).startsWith("Whether to buy or sell is your decision; I can show the numbers and what they say. ITC is at")); assertTrue(say(StockFact.Advice), "Today's price: " in say(StockFact.Advice) && "Warren Buffett" in say(StockFact.Advice))
     }
 
     /** Tata Elxsi's page for the group ends in March 2015, and the P/E ratio on it, 228, is of that year. */
