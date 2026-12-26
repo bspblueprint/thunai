@@ -167,7 +167,7 @@ Every entry was checked against the manual page, the kernel or U-Boot documentat
 
 ## Which model answers
 
-1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `web/WebQuestion.kt`) do apps, time, date, weather and prices without a model, and `phone/CalendarTalk.kt` your day.
+1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `web/WebQuestion.kt`) do apps, time, date, weather and prices without a model, and `daily/` the small things of a day.
 2. `route/Route.kt` looks whether the request can be a correction or rewording of one short sentence. If not, Gemma answers at once.
 3. If it can, LFM2.5 replies with one label, SIMPLE or COMPLEX. Only a clear SIMPLE is answered by LFM2.5.
 
