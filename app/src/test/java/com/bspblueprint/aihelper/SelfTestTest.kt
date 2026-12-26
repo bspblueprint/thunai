@@ -1,6 +1,9 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.SelfTest.Answer
+import com.bspblueprint.aihelper.notes.NoteKeeper
+import com.bspblueprint.aihelper.notes.Remembered
+import com.bspblueprint.aihelper.phone.PhoneNow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -51,6 +54,16 @@ class SelfTestTest {
         assertFalse("what was seen on a phone", ok("1 gram 22 carat gold in Chennai", "Gold is about ₹10,895 for 1 gram (24 carat), up 0.20% from the last close."))
         assertTrue(ok("What is ITC current price?", "ITC is at ₹296.50, down 2.44% from the last close. Taken at 3:30 PM, 24 December.")); assertFalse("made up by the model", ok("What is ITC current price?", "ITC is at ₹430.", web = ""))
         assertTrue(ok("What is the P/E ratio?", "ITC's P/E ratio is 19.7: the price is 19.7 times the profit of a year.")); assertFalse(ok("What is the P/E ratio?", "I couldn't get ITC's P/E ratio just now, so I won't guess."))
+    }
+
+    /** The questions about notes, answered as the app answers them. */
+    @Test fun notesAreChecked() {
+        val keeper = NoteKeeper(Remembered(null)); val now = PhoneNow(1_798_262_780_000, java.util.TimeZone.getTimeZone("Asia/Kolkata"), false); var last: String? = null
+        val asked = SelfTest.QUESTIONS.filter { it.group.startsWith("Remembering") || it.group.startsWith("Forgetting") }; assertEquals(7, asked.size)
+        for (q in asked) {
+            val a = (keeper.act(q.ask, now, last.takeUnless { q.newChat }) ?: keeper.find(q.ask, now) ?: keeper.nothing(q.ask, emptyList()))!!.text; last = a
+            assertTrue("${q.ask}: $a", SelfTest.right(q, Answer(a, "no model", voice = listOf(a)))); assertFalse("made up by the model", SelfTest.right(q, Answer(a, "Gemma 4", voice = listOf(a))))
+        }
     }
 
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {

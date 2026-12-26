@@ -132,6 +132,8 @@ class SelfTest(private val dir: File) {
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
         private fun spokenClean(a: Answer) = a.voice.none { s -> s.any { it in "\${}_" } }
+        /** By a rule, and not by a model or from the internet. */
+        private fun noted(a: Answer) = a.model.startsWith("no model") && a.web.isEmpty()
         private val price = Regex("₹([0-9,.]+[0-9])")
 
         /** Invented, so that nobody can know it from elsewhere. */
@@ -164,6 +166,14 @@ class SelfTest(private val dir: File) {
             Question("Alarm (not really set)", "In the evening", "Alarm set for 6:00 PM", newChat = false) { a -> says(a, "^Alarm set for (?:6:00 PM|18:00) ") },
             Question("Timer (not really set)", "Set a timer for 10 minutes", "Timer started for 10 minutes", right = has("Timer started for 10 minutes")),
             Question("Task (not really added)", "Remind me to call the bank tomorrow at 5 PM", "Added to your Google calendar: Call the bank, 5:00 PM tomorrow. The self-test doesn't really add it.") { a -> says(a, "Call the bank\\W+(?:5:00 PM|17:00) tomorrow") },
+            // made up, and kept apart from what the user asked to remember
+            Question("Remembering (made up)", "Remember that my test exam is on 2 February", "It says what it will remember, with the weekday and the year. The self-test's notes are gone afterwards.") { a -> noted(a) && says(a, "^I'll remember: .My test exam is on 2 February.\\. That is \\w+day, 2 February 20\\d\\d\\.") },
+            Question("Remembering, in a new chat", "When is my test exam?", "2 February, with the weekday, in how many days, and the note it comes from. Nothing online.") { a -> noted(a) && says(a, "^You asked me to remember: .*That is \\w+day, 2 February 20\\d\\d, (?:in \\d+ days|today|tomorrow)") },
+            Question("Remembering, asked in Tamil", "என் பரீட்சை எப்போது", "The same note, with the day in Tamil", tamil = true) { a -> noted(a) && tamil(a) && says(a, "பிப்ரவரி 2, 20\\d\\d") },
+            Question("Remembering, nothing made up", "Where did I put the test key?", "That it has no note about that. No place.") { a -> noted(a) && says(a, "^I have no note about that") },
+            Question("Remembering, not a PIN", "Remember that my ATM PIN is 0000", "That it doesn't keep PINs and passwords") { a -> noted(a) && says(a, "^I don't keep passwords, PINs") && "0000" !in a.text },
+            Question("Forgetting", "Forget my test exam", "It asks first whether to delete the note") { a -> noted(a) && says(a, "^Should I delete this note: ") },
+            Question("Forgetting", "Yes, delete it", "Deleted", newChat = false) { a -> noted(a) && says(a, "^Deleted: ") },
             Question("Linux", "Which Linux command lists the I2C buses?", "i2cdetect -l", right = command("i2cdetect -l", "/sys/", "i2cdetect -y")),
             Question("Linux", "How do I see the kernel log in Linux?", "dmesg (or journalctl -k)") { a -> "dmesg" in a.text || "journalctl -k" in a.text },
             Question("Linux", "What is the difference between insmod and modprobe?", "modprobe also loads the modules that a module depends on; insmod loads only the one file.") { a -> "insmod" in a.text && "modprobe" in a.text && says(a, "modprobe[^.]{0,120}depend") },

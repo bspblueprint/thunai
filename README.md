@@ -31,6 +31,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
   - **Reads photos** from the camera and the gallery with the same Gemma 4. The part that looks at photos works on the processor and is loaded with the first photo. Photos are kept as small copies in the app and go with their chat.
   - Other phones don't use any of this. The code is `llm/Tensor.kt`, `llm/Way.kt`, `llm/Lite.kt` and `WayTrial.kt`.
 - **Answers from your notes:** add text files, logs, code or PDFs (datasheets). The app splits them into parts and keeps a search index on the phone. For each question, the best matching parts are given to the model, and the answer says which file it used.
+- **Remembers what you tell it:** "remember that my exam is on Feb 2", and weeks later "when is my exam?", typed or spoken, in English or Tamil. "What did I ask you to remember?" shows the list, and "forget my exam" deletes a note after a yes. See "What you ask it to remember".
 - **Knows what the phone knows:** a question that can need it carries the phone's date and time, so the model doesn't make them up. Questions about the battery, storage, memory, internet connection, phone model, language or next alarm carry those too. All of it stays on the phone.
 - **Opens apps:** say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
 - **Sets alarms and timers:** "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
@@ -42,7 +43,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Past chats** are kept on the phone, in the side panel.
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
 
-Chats, notes and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
+Chats, notes, what you asked it to remember and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
 ## What is sent
 
@@ -82,6 +83,20 @@ The self-test asks four more questions about these.
 Answers are read by the phone's own text-to-speech, in English and Tamil, with voices that work offline (`voice/PhoneVoice.kt`). Each sentence is read in its language. A sentence with any Tamil in it goes to the Tamil voice, which also reads English words. Settings › Voice lists every Tamil voice of the phone with a Play button; the one picked there reads Tamil in Thunai, whatever the phone's own setting says. Without a pick, a woman's voice speaks. Android doesn't tell who is speaking, so that comes from the names of Google's voices and, for any other voice, from how high it sounds (`voice/TamilVoices.kt`). A voice marked "Needs internet" sends the Tamil it reads to its maker; without internet, the voice on the phone reads. If the Tamil voice isn't on the phone, Thunai says so and opens Android's screen for downloading it. The voices of earlier versions (Piper and Kokoro) are deleted from the phone at the first start.
 
 `voice/SpokenText.kt` prepares the text: units become words ("50 ms", "100 MHz"), code is not read out, and no other word is left out. Names from U-Boot are said without their signs (`${kernel_addr_r}` is "kernel address r"), and the dash of an option is said ("i2cdetect dash l"). Under an answer that was read aloud stands how long it took until the first word was heard.
+
+## What you ask it to remember
+
+"Remember that…", "note that…", "make a note:…", "don't forget…" or "… என்று நினைவில் வை" saves one note, and Thunai says back what it saved. It never saves anything by itself. No model takes part: `notes/NoteTalk.kt` understands the sentence, `notes/NoteKeeper.kt` answers, and an answer is always the note's own words, so nothing in it can be made up.
+
+- **Days are worked out when the note is saved** (`notes/NoteDates.kt`), and shown: "tomorrow" is still the right day weeks later. What isn't sure ("every Friday", "the Friday report") stays as words. A birthday comes again every year.
+- **Finding a note** (`notes/NoteWords.kt`): the words of the question must stand in the note. An ordinary question gets no note, and "my exam" in a longer question ("how should I prepare for my exam?") gives the model that note alone. If no note fits, Thunai says so and doesn't guess. If one is only close, it is called that.
+- **English and Tamil:** a note in one language is found in the other through a list of about 60 everyday words (exam, key, rent, birthday…) and, for names and borrowed words, through their sound ("Anvika" and "அன்விகா"). A less common Tamil word asked about in English isn't found; "show my notes" always lists all of them. Add a line in `NoteWords` for more.
+- **A newer note about the same thing** doesn't replace the older one silently: Thunai shows the older one and asks whether to delete it. If both stay, the answer has both, the newest first.
+- **"Remind me to…"** goes to the calendar, as before. "Remember to call the bank tomorrow" is saved as a note, and Thunai offers the reminder too, because a note doesn't ring.
+- **Not saved:** passwords, PINs, card numbers and codes that open something. Such a sentence is left out of the chat too. It goes by certain words, so an unusual one can slip through.
+- **Where they are:** in one file in the app's private folder, without a lock of its own. They are never in a web lookup, the log or the self-test's report. They stay when Thunai is updated, and are gone when it is uninstalled or its storage is cleared. The chat in which you said something keeps those words until you delete that chat.
+
+The menu's page Notes lists them, to change, add or delete. The self-test asks seven more questions about this, with made-up notes that are kept apart from yours and gone afterwards.
 
 ## The live chat in other apps
 
