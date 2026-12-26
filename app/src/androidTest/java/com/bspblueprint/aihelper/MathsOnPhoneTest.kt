@@ -35,7 +35,7 @@ class MathsOnPhoneTest {
 object Explained {
     fun check(h: Hub, log: (String) -> Unit) = runBlocking {
         suspend fun ask(what: String, newChat: Boolean = true, tamil: Boolean = false) = h.testOneNow(SelfTest.Question("maths", what, "", newChat = newChat, tamil = tamil) { true })
-            .also { log("maths: '$what' (%.1f s, first %.1f s, ${it.model}) -> ${it.text.replace("\n", " / ")}".format(it.whole, it.firstWord)) }
+            .also { log("maths: '$what' (${it.whole} s, first ${it.firstWord} s, ${it.model}) -> ${it.text.replace("\n", " / ")}") }
         // the code's own steps, at once, and a question about one of them for the model
         val code = ask("Find the simple interest on ₹5,000 at 8% per annum for 2 years.")
         assertTrue(code.text, "**Answer: simple interest = ₹800**" in code.text); assertTrue("${code.whole}", code.whole < 2); assertTrue("${code.voice}", code.voice.none { s -> s.any { it in "×÷=" } })
