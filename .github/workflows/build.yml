@@ -193,6 +193,9 @@ jobs:
             echo "KEEP=$keep adj=$adj process $pid, after the kill: ${after:-gone}; loading again: $(adb logcat -d -s AiHelper | grep -c 'models loaded' || true)"
             if [ $keep = true ]; then [ "$after" = "$pid" ] || exit 1; else [ -z "$after" ] || echo "::warning::not ended even without the notification"; fi
           done
+      - name: Ended while the models were being loaded
+        if: success() || failure()
+        run: tools/test-load-cut-short.sh
       # needs an app that begins with its models in place, so it runs by itself
       - name: Live chat behind another app
         if: success() || failure()

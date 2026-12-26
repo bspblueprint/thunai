@@ -21,6 +21,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Rules before models:** opening an app, the time, the date and other phone facts are done at once, without a model. See "Which model answers".
 - **Arm's routines:** on phones, llama.cpp is built with [KleidiAI](https://github.com/ARM-software/kleidiai), which newer processors use.
 - **On the processor:** on every phone but a Pixel 9 all answers come from the processor. Nothing looks for a graphics chip there.
+- **Gemma once in memory, not twice:** see "Memory for Gemma".
 - **Finds its own best speed:** once for each model, while the app is open and idle, Thunai measures the thread counts that fit the phone, with and without tying them to the fast cores, and keeps the fastest for reading and for writing. Settings › Models shows the speed before and after. A question ends a measurement at once.
 - **Stays loaded:** a quiet notification keeps the models in memory while another app is in front, so that Android doesn't end Thunai. Its button frees the memory, swiping Thunai away closes it, and it can be switched off in Settings › Models.
 - **Quick to start:** the model reads its short instructions once; later starts take that over from a small file. Opening apps, the time and live numbers work while it is still being loaded.
@@ -223,6 +224,28 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 Step 2 is needed because LFM2.5 350M can't sort requests by itself. Eight different instructions were measured on 95 daily requests. The one in use says SIMPLE to all 40 simple requests, but also to 53 of the 55 hard ones; the others lost simple ones or were no better.
 
 `app/src/test/resources/routes.tsv` holds 184 daily questions with where they belong. The phone test sends them through all three steps. In doubt a request goes to Gemma: it can do the small ones too, only slower.
+
+## Memory for Gemma
+
+On every phone but a Pixel 9, llama.cpp runs Gemma on the processor. For that it lays the weights out anew. Until version 1.0.133 it first brought the whole file into memory and then made the new layout beside it, so an 8 GB phone could run out of memory, and Android closed Thunai. Now (`lean` in `llm.cpp`):
+
+- each piece goes from the storage straight into its final place, a piece at a time;
+- the two lists that a word needs only one row of, 1.5 of the 2.6 GB, stay in the file and are read when needed. llama.cpp can do that for the bigger one; `llama-patch.cmake` adds the smaller one.
+
+The same file on an ARM server, two threads, with only the instructions that a Snapdragon 710 has:
+
+| | before | now |
+|---|---|---|
+| most memory while loading (own + file) | 3,860 MB (1,350 + 2,500) | 1,380 MB (1,370 + 10) |
+| while answering | 3,970 MB | 1,500 MB |
+| loading | 6.6 s | 3.1 s |
+| reads / writes a second | 194 / 16.8 tokens | 191 / 16.1 tokens |
+| 12 answers | | the same, word for word |
+| with at most 1.5 GB for it: loading, writes a second | 8.3 s, 6.3 tokens | 3.5 s, 13.7 tokens |
+
+The own memory couldn't be taken back by Android, the part from the file could, but only by reading it again and again, which is what the last line shows. A server isn't a phone: on a Realme X this wasn't measured. Leaving the weights in the file altogether would take even less, but Gemma then read a question 4 times and wrote 1.5 times slower, so that isn't done.
+
+If the app still ends while it loads, Thunai asks Android why (Android 11 and later, `LoadEnd.kt`). Only two ends in a row for want of memory, or by a crash, stop it from trying again, and the message says which it was. Closing the app yourself doesn't count.
 
 ## Speech to text
 
