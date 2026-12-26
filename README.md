@@ -162,6 +162,18 @@ The self-test asks six more questions about these.
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
+## Maths, step by step
+
+Ask a school problem, typed or spoken, in English or Tamil: Thunai says what is given, what is asked, and up to about five numbered steps, each with its reason, then the answer. "Why step 2?" explains that step alone. It works for any class; the tests hold problems of the 8th to 10th standard.
+
+1. `maths/Tutor.kt` looks first whether the code can solve it: equations with one or two unknowns, quadratic equations, fractions, powers and roots, factorising and expanding, HCF and LCM, interest, profit, discount, percentages, ratios, angles, areas and volumes, speed, work, averages and more (`SolveSigns.kt`, `SolveWords.kt`). It counts with exact fractions (`Exact.kt`), and the steps are there at once. It takes a problem only when every number and every word around it has its place. Anything else goes to Gemma.
+2. Gemma writes the steps in a fixed form (`MathLines.kt`). Each line is looked over before it shows: every sum in it is worked out again (`MathCheck.kt`). A wrong result is put right, and Gemma goes on from the right one.
+3. Then Gemma puts the problem into signs, as an equation or a calculation, without solving it, and the code works that out. The last line says how that went: the same answer, another one ("Careful"), or that it couldn't be checked.
+
+Measured with this Gemma on a server, not on a phone. On 113 problems of my own (8th to 10th standard, some in Tamil), as before: 167 of 226 tries right. Gemma alone in the new form: 108 of 113, and the second way gave another answer for all 5 wrong ones; none was called checked. It also differed for 22 right ones, so "Careful" doesn't always mean wrong. On a fast phone Gemma then tries once more, and an explanation that agrees with the second way takes the place of the first. On a fresh list of 44, written after the code was finished: before 73 of 88 tries right, now 44 of 44, of which the code solved 19 by itself. One of the 44 needed the second try; without it, as on a slow phone, that one is wrong and says "Careful". In the live chat, and on phones where Gemma writes slowly, it is asked for at most 3 steps: a fifth less to wait for, and 110 of the 113 right. The code alone solved 56 of the first 70 problems, all right.
+
+`ui/MathView.kt` shows fractions one number above the other, and `voice/SpokenMaths.kt` reads the signs as words. Maths problems are never sent to the internet. A photo of a problem works where Thunai reads photos (Pixel 9); there the sums are checked, but not the answer a second way.
+
 ## The day and the morning brief
 
 `phone/CalendarTalk.kt` understands which day is asked for, `phone/DayCalendar.kt` reads that day from the phone's calendars, and `phone/DayBrief.kt` puts it into a few short sentences: whole days, then the events by their time, each with its place. Declined and cancelled events, calendars that are hidden in the calendar app, and the second copy of an event that is in two calendars are left out. Up to six events are named; then it says how many more there are. No model has a part in this, so no event, time or name can be made up. A question about more than one day gets the answer that Thunai reads one day at a time.
@@ -182,7 +194,7 @@ The self-test asks three questions about this, with made-up events. It doesn't r
 
 ## Self-test
 
-Settings › Models › Run self-test asks 81 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 85 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 

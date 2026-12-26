@@ -233,7 +233,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             itemsIndexed(hub.messages, key = { i, _ -> "${hub.chatId}-$i" }) { i, m ->
                 Box(Modifier.animateItem()) {
                     if (m.role == "user") UserMessage(m, hub::photoFile)
-                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text) }) else null,
+                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text, m.maths) }) else null,
                         onAskBig = if (i == hub.messages.lastIndex && m.model == Models.LFM.short) (hub.big.short to { hub.askBig() }) else null)
                 }
             }
@@ -293,6 +293,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
             Text("  " + (m.model.ifEmpty { "Thunai" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (m.text.isEmpty() && writing) TypingDots()
+        else if (m.maths) MathView(m.text)
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }

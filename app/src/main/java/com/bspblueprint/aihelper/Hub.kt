@@ -30,7 +30,12 @@ import com.bspblueprint.aihelper.llm.GpuResult
 import com.bspblueprint.aihelper.llm.Llm
 import com.bspblueprint.aihelper.llm.ModelChoice
 import com.bspblueprint.aihelper.llm.Models
+import com.bspblueprint.aihelper.maths.MathCheck
+import com.bspblueprint.aihelper.maths.MathLines
+import com.bspblueprint.aihelper.maths.MathPrompt
+import com.bspblueprint.aihelper.maths.MathText
 import com.bspblueprint.aihelper.maths.Sums
+import com.bspblueprint.aihelper.maths.Tutor
 import com.bspblueprint.aihelper.notes.Hit
 import com.bspblueprint.aihelper.notes.NoteDoc
 import com.bspblueprint.aihelper.notes.NoteKeeper
@@ -67,6 +72,7 @@ import com.bspblueprint.aihelper.voice.Recording
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.Sound
 import com.bspblueprint.aihelper.voice.SpeechFeed
+import com.bspblueprint.aihelper.voice.SpokenMaths
 import com.bspblueprint.aihelper.voice.SpokenText
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.voice.TamilListener
@@ -640,12 +646,26 @@ class Hub(private val app: Application) {
         if (idleJob?.isActive == true) return
         idleJob = scope.launch {
             var quiet = 0
-            while (onScreen && (store.threads > 0 || unmeasured())) {
+            while (onScreen && (store.threads > 0 || unmeasured() || unread())) {
                 delay(1000)
                 quiet = if (idle() && !phone.savesPower()) quiet + 1 else 0
+                if (quiet >= 6 && unread()) { readMaths(); quiet = 0; continue }
                 if (quiet >= 6 && store.threads == 0 && measureJob?.isActive != true) { if (unmeasured()) measureSpeed(); quiet = 0 }
             }
         }
+    }
+
+    /** What a maths problem begins with is long for a slow phone, so it is read once ahead of the first one, while nobody waits. It then lies in a small file. */
+    private var mathsReadFor by mutableStateOf<Long?>(null)
+    private fun unread() = big != Models.GEMMA_LITE && !(model == ModelState.Ready && mathsReadFor == loadedInMs)
+    private suspend fun readMaths() {
+        val m = big; val load = loadedInMs
+        val job = scope.launch(Dispatchers.Default) { warm(m, MathPrompt.start(tamil = false), MathPrompt.signsStart, MathPrompt.start(tamil = true)) }
+        measureJob = job
+        job.join()
+        if (job.isCancelled || model != ModelState.Ready) return
+        mathsReadFor = load
+        if (messages.isNotEmpty() && !busy) readAhead()
     }
 
     /** The thread counts are for llama.cpp. How Gemma works on a Pixel is fixed. */
@@ -734,8 +754,9 @@ class Hub(private val app: Application) {
         }
     }
 
+    @Volatile private var halts = 0
     /** Ends what the models are writing. */
-    private fun halt() { Llm.stop(); if (Tensor.here) Lite.stop() }
+    private fun halt() { halts++; Llm.stop(); if (Tensor.here) Lite.stop() }
 
     fun send(text: String, spoken: Boolean = false) {
         val with = photo
@@ -801,7 +822,10 @@ class Hub(private val app: Application) {
         if (aboutProcessor(q, aloud)) return true
         val town = whichTown; whichTown = false
         // a sum whose numbers are all in the question
-        Sums.direct(q)?.let { reply(q, it, aloud); return true }
+        val sum = Sums.direct(q)
+        // a maths problem of a common kind, explained step by step
+        if (sum == null || Tutor.wantsSteps(q)) withContext(Dispatchers.Default) { Tutor.solve(q) }?.let { reply(q, it.text(), aloud, maths = true, says = if (callOn) it.aloud() else null); return true }
+        if (sum != null) { reply(q, sum, aloud); return true }
         if (openApp(q, aloud)) return true
         // before the notes: "Which of my stocks should I check?" asks for no note
         if (shares != null) { live(q, shares, aloud); return true }
@@ -1058,15 +1082,15 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review)
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths)
         keepChat()
-        if (aloud) sayReply(text)
+        if (aloud) sayReply(says ?: text, maths = maths)
     }
 
     /** With [onPhone], a voice that would send the text to its maker isn't used. */
-    private suspend fun sayReply(text: String, onPhone: Boolean = false) {
-        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), answers = true, onPhone = onPhone) }
+    private suspend fun sayReply(text: String, onPhone: Boolean = false, maths: Boolean = false) {
+        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(if (maths) SpokenMaths.words(text) else text), answers = true, onPhone = onPhone) }
         if (callOn) { callReply = text; callPhase = CallPhase.Speaking; speakJob?.join() }
     }
 
@@ -1111,16 +1135,21 @@ class Hub(private val app: Application) {
             val small = by == Models.LFM
             // what is to be translated is a text, not something to look up or to work out
             val toTamil = !small && !tamil && Prompt.wantsTamil(q)
-            val found: List<Hit> = if (store.useNotes && !testing && !locked && !small && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
+            // a maths problem is explained in steps, in a chat of its own; nothing is looked up for it
+            val before = history.takeLast(2).takeIf { it.size == 2 && it[1].maths }
+            if (!small && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
+            // "why step 2?"
+            val step = if (small || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
+            val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !small && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
             // someone who is waiting in a live chat gets the best part of the notes; reading three takes the model three times as long
             val hits = if (inCall) found.take(1) else found
             // "How should I prepare for my exam?" comes with the note about that exam
-            val told = if (locked || small || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
+            val told = if (step != null || locked || small || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
             val added = (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
-            val listed = if (small || toTamil || with != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
+            val listed = if (small || toTamil || with != null || step != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
             // small things that a small model can't know are looked up, when the phone is online; the notes come first
-            val lookup = if (!store.useWeb || small || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
+            val lookup = if (step != null || !store.useWeb || small || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
             val web = if (lookup != null && withContext(Dispatchers.IO) { phone.network() } != null) Web.find(lookup, brief = inCall) else null
             if (web == null && lookup is Lookup.News) {
                 val said = "News isn't available right now, because I can't reach it on the internet."
@@ -1129,7 +1158,7 @@ class Hub(private val app: Application) {
             }
             // a percentage, total, difference or average: the model finds the numbers, the code does the sum
             val given = WebQuestion.given(asked(history))
-            val sum = if (small || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
+            val sum = if (step != null || small || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
             if (sum != null) {
                 val wanted = StringBuilder(); var enough = false
                 val r = withContext(Dispatchers.Default) {
@@ -1148,8 +1177,10 @@ class Hub(private val app: Application) {
                 if (r.code == ChatResult.STOPPED && !enough) { reply.text = "(stopped)"; return reply.text to false }
                 // the numbers weren't there, or not where the model looked: an ordinary answer then
             }
-            val withNotes = Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
+            val ofPhoto = with != null && Tutor.inPhoto(q)
+            val withNotes = if (step != null) q + step else if (ofPhoto) q + MathPrompt.PHOTO else Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
             user.sent = withNotes
+            reply.maths = step != null || ofPhoto
             reply.commands = listed.map { it.text }
             if (hits.isNotEmpty() || told != null) { reply.sources = told?.second.orEmpty() + hits.map { "${it.doc}, part ${it.part}" } }
             val written = StringBuilder()
@@ -1200,6 +1231,8 @@ class Hub(private val app: Application) {
             if (held && r.code == ChatResult.DONE) { firstAt = SystemClock.uptimeMillis(); onPiece?.invoke(written.toString()) }
             main.removeCallbacksAndMessages(null)
             if (r.done) reply.sent = written.toString()
+            // signs that models write for a printer are made readable
+            if (r.done) { val whole = written.toString(); val shape = if (ofPhoto) shaped(whole) else MathText.plain(whole); if (shape != whole) { written.clear(); written.append(shape); reply.maths = true } }
             reply.text = written.toString().trim().ifEmpty {
                 when (r.code) {
                     ChatResult.TOO_LONG -> "That question is too long for the model's memory. Try a shorter one."
@@ -1217,6 +1250,76 @@ class Hub(private val app: Application) {
             busy = false
             keepChat()
         }
+    }
+
+    // ---------- maths ----------
+
+    /** The model explains a maths problem in short steps. Each line shows once its sums were worked out again; at a wrong one the model gets the right result and goes on from there. Then the answer is looked for in a second way. */
+    private suspend fun explain(q: String, reply: Msg, inCall: Boolean, asked: Long, before: List<Msg>?, onPiece: ((String) -> Unit)?): Pair<String, Boolean> {
+        val tamil = Tutor.isTamil(q)
+        reply.maths = true
+        var firstAt = 0L; var tokens = 0; var ms = 0L
+        val lines = MathLines(tamil) { line ->
+            if (firstAt == 0L && line.isNotBlank()) firstAt = SystemClock.uptimeMillis()
+            onPiece?.invoke(SpokenMaths.words(line, tamil) + "\n")
+        }
+        // "and if the rate is 10%?" speaks of the problem before
+        val halted = halts
+        if (big != Models.GEMMA_LITE) withContext(Dispatchers.Default) { warm(big, MathPrompt.start(tamil)) }
+        if (halts != halted) { reply.text = "(stopped)"; return reply.text to false }
+        val earlier = before?.takeIf { Tutor.goesOn(q) || Tutor.changes(q) }
+        // a slow phone gets the shorter form, too
+        val chat = MathPrompt.chat(q, inCall || big != Models.GEMMA_LITE, earlier?.let { it[0].text to it[1].text })
+        suspend fun write(turns: List<Pair<String, String>>, max: Int, temp: Float = 0f, onText: (String) -> Boolean): ChatResult = withContext(Dispatchers.Default) {
+            bigChat(turns.map { (role, words) -> Turn(role, words) }, max, temp = temp, onText = onText)
+        }.also { tokens += it.newTokens; ms += it.writeMs }
+        try {
+            var turns = chat; var goes = 0; var r: ChatResult
+            while (true) {
+                var enough = false
+                val wrong = wrongFirst; wrongFirst = null
+                if (wrong != null) { enough = !lines.add(wrong); r = ChatResult(ChatResult.DONE, 0, 0, 0, 0, 0) } else r = write(turns, MAX_MATHS) { piece -> val more = lines.add(piece); enough = !more; val t = lines.text; main.post { reply.text = t }; more }
+                if (r.code == ChatResult.FAILED && big == Models.GEMMA_LITE) { wayFailed("it stopped in an answer", photo = forPhoto); loadNow(); if (model != ModelState.Ready) break; lines.goOn(); reply.model = big.short; if (++goes > MAX_GOES) break; if (lines.written.isEmpty()) continue else break }
+                if (r.code == ChatResult.STOPPED && !enough) { main.removeCallbacksAndMessages(null); reply.text = lines.text.ifEmpty { "(stopped)" }; return reply.text to false }
+                lines.end()
+                val s = lines.slip ?: break
+                Log.i("AiHelper", "maths: '${s.sum}' put right to ${s.right}")
+                if (++goes > MAX_GOES) break
+                turns = MathPrompt.goOn(chat, lines, s); lines.goOn()
+            }
+            main.removeCallbacksAndMessages(null)
+            if (!r.done && lines.text.isEmpty()) { reply.text = if (r.code == ChatResult.TOO_LONG) "That question is too long for the model's memory. Try a shorter one." else "The model couldn't answer. Try again, or reload it in Settings."; return reply.text to false }
+            val answer = MathCheck.answer(lines.text)
+            reply.text = lines.text + if (answer != null) "\n" + MathPrompt.checking(tamil) else ""
+            val written = StringBuilder()
+            val second = if (answer == null) null else write(MathPrompt.inSigns((earlier?.let { it[0].text + "\n" } ?: "") + q), MAX_SIGNS) { written.append(it); true }.takeIf { it.code != ChatResult.STOPPED }?.let { MathCheck.setup(written.toString()) }
+            var shown = lines.text; var note = MathPrompt.note(tamil, answer, second, lines)
+            // two answers: on a fast phone the model tries it once more, and an explanation that agrees with the second way takes the place of the first
+            if (answer != null && second != null && MathCheck.agree(answer, second) == false && SystemClock.uptimeMillis() - asked < TIME_FOR_MORE_MS) {
+                reply.text = shown + "\n" + MathPrompt.onceMore(tamil)
+                val more = MathLines(tamil) {}
+                val done = write(chat, MAX_MATHS, temp = 0.7f) { more.add(it) }; more.end()
+                val now = MathCheck.answer(more.text)
+                if (done.code == ChatResult.DONE && more.slip == null && now != null && MathCheck.agree(now, second) == true) { shown = more.text; note = MathPrompt.corrected(tamil, now) }
+                else if (now != null && MathCheck.sameAnswer(answer, now)) note = MathPrompt.likely(tamil, second.shown)
+                Log.i("AiHelper", "maths: once more gives '$now'")
+            }
+            Log.i("AiHelper", "maths: second way '${written.toString().replace("\n", " / ")}' gives ${second?.answers}, answer '$answer', ${lines.fixed} put right")
+            reply.text = shown + "\n" + note
+            if (!inCall || note != MathPrompt.checked(tamil) && note != MathPrompt.twice(tamil)) onPiece?.invoke(note)
+            if (firstAt > 0) reply.stats = "first word %.1f s".format((firstAt - asked) / 1000f) + (if (ms > 0) " · %.1f words/s".format(tokens * 750f / ms) else "") + " · %.0f s in all".format((SystemClock.uptimeMillis() - asked) / 1000f)
+            return reply.text to true
+        } finally {
+            // the model has read something else than the chat now: it reads that again before the next question comes
+            if (!testing) scope.launch { while (busy) delay(50); if (!callOn && model == ModelState.Ready) readAhead() }
+        }
+    }
+
+    /** An explanation that came in one piece, as from a photo, in the shape of the others, with its sums worked out again. */
+    private fun shaped(whole: String): String {
+        val lines = MathLines(Tutor.isTamil(whole)) {}
+        for (l in whole.lines()) { lines.add(l + "\n"); if (lines.slip != null) lines.goOn() }
+        return lines.text + if (lines.fixed > 0) "\n" + MathPrompt.unchecked(Tutor.isTamil(whole)) else ""
     }
 
     /** For the tests on a phone: taken for the model's first answer to the next question, to see what is made of a wrong one. */
@@ -1274,7 +1377,7 @@ class Hub(private val app: Application) {
         var late = false
         val watch = scope.launch { delay(SelfTest.LONGEST_MS); late = true; halt() }
         try {
-            if (if (t.tamil) actInTamil(t.ask, aloud = false) else act(t.ask, aloud = false)) said += SpokenText.sentences(messages.last().text)
+            if (if (t.tamil) actInTamil(t.ask, aloud = false) else act(t.ask, aloud = false)) said += SpokenText.sentences(messages.last().let { if (it.maths) SpokenMaths.words(it.text) else it.text })
             else {
                 val (_, ok) = answer(t.ask, tamil = t.tamil) { piece -> val n = SystemClock.elapsedRealtime(); first.compareAndSet(0, n); last.set(n); said += feed.feed(piece) }
                 if (ok) said += feed.finish()
@@ -1288,7 +1391,7 @@ class Hub(private val app: Application) {
             a.text, a.model.ifEmpty { "no model" }, a.web, ((if (first.get() > 0) first.get() else end) - began) / 1000.0,
             if (writing > 300 && words > 2) (words - 1) * 1000.0 / writing else null, said.toList(),
             listOfNotNull(if (late) "No full answer in ${SelfTest.LONGEST_MS / 1000} seconds" else null, if (a.text.startsWith("The model couldn't answer") || a.text.startsWith("That question is too long")) a.text else null, voiceProblem).joinToString("; "),
-            commands = a.commands,
+            commands = a.commands, whole = (end - began) / 1000.0,
         )
     }
 
@@ -1906,10 +2009,10 @@ class Hub(private val app: Application) {
         }
     }
 
-    fun speak(text: String) {
+    fun speak(text: String, maths: Boolean = false) {
         stopSpeaking()
         val fromCalendar = messages.any { it.sent == CalendarTalk.UNSEEN && it.text == text }
-        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), onPhone = fromCalendar) }
+        speakJob = scope.launch { sayAloud(PhoneVoice.sentences(if (maths) SpokenMaths.words(text) else text), onPhone = fromCalendar) }
     }
 
     private fun quiet() { phoneVoice.stop() }
@@ -1992,6 +2095,13 @@ class Hub(private val app: Application) {
         /** Tokens the model keeps in view: the question, notes, earlier messages and the answer. */
         const val CONTEXT = 4096
         const val MAX_ANSWER = 768
+        /** An explanation of a maths problem has about 160 tokens, the problem in signs 30. */
+        const val MAX_MATHS = 500
+        const val MAX_SIGNS = 120
+        /** Later than this, nobody wants to wait for another try. */
+        const val TIME_FOR_MORE_MS = 20_000L
+        /** How often the model goes on after a wrong sum. */
+        const val MAX_GOES = 3
         /** The small model works on one sentence at a time. */
         const val SMALL_CONTEXT = 1024
         const val MAX_SMALL = 120

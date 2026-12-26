@@ -33,7 +33,7 @@ class SelfTest(private val dir: File) {
     )
 
     /** [wordsPerSecond] is null when no model wrote the answer, or it was too short to measure. [voice] is each sentence as the voice got it. [commands] came from the command list. [skipped] says why it couldn't be asked on this phone. */
-    data class Answer(val text: String, val model: String = "", val web: String = "", val firstWord: Double = 0.0, val wordsPerSecond: Double? = null, val voice: List<String> = emptyList(), val error: String = "", val commands: List<String> = emptyList(), val skipped: String = "", val note: String = "")
+    data class Answer(val text: String, val model: String = "", val web: String = "", val firstWord: Double = 0.0, val wordsPerSecond: Double? = null, val voice: List<String> = emptyList(), val error: String = "", val commands: List<String> = emptyList(), val skipped: String = "", val note: String = "", /** Seconds until the whole answer was there. */ val whole: Double = 0.0)
 
     /** Whether its screen shows. */
     var open by mutableStateOf(false)
@@ -112,6 +112,7 @@ class SelfTest(private val dir: File) {
                 if (a.commands.isNotEmpty()) appendLine("From the command list: ${a.commands.joinToString(" | ")}")
                 appendLine("Online source: ${a.web.ifEmpty { "none" }}")
                 appendLine("Seconds to the first word: ${"%.1f".format(Locale.ENGLISH, a.firstWord)}")
+                if (a.whole > 0) appendLine("Seconds in all: ${"%.1f".format(Locale.ENGLISH, a.whole)}")
                 appendLine("Words per second: ${a.wordsPerSecond?.let { "%.1f".format(Locale.ENGLISH, it) } ?: "not measured (written at once, or too short)"}")
                 appendLine("Sent to the voice:${if (a.voice.isEmpty()) " (nothing)" else ""}")
                 a.voice.forEach { appendLine("  [${Tongue.of(it)?.title ?: "same"}] $it") }
@@ -142,6 +143,8 @@ class SelfTest(private val dir: File) {
             val cost = Regex("That costs ₹([0-9,]+), and ₹([0-9,]+) stays").find(a.text)?.groupValues?.drop(1)?.map { it.replace(",", "").toInt() } ?: return false
             return says(a, "^For ₹[0-9,]+ today I would buy \\d+ shares? of ") && cost[0] in 1..amount && kotlin.math.abs(cost.sum() - amount) <= 1 && says(a, "\\*\\* (?:buy now|fair price)\\.")
         }
+        /** What is given, and at least two numbered steps. */
+        private fun steps(a: Answer) = says(a, "\\*\\*Given:") && says(a, "(?m)^1\\. ") && says(a, "(?m)^2\\. ")
         private val price = Regex("₹([0-9,.]+[0-9])")
 
         /** Invented, so that nobody can know it from elsewhere. */
@@ -161,6 +164,10 @@ class SelfTest(private val dir: File) {
             Question("Numbers and units", "Convert 50 ms to seconds.", "0.05 seconds. The voice says units as words.", right = has("0.05")),
             Question("Percentages", "What is 15% of 3,400?", "510", right = has("510")),
             Question("Percentages", "What percent is 45 of 180?", "25%", right = has("25")),
+            Question("Maths, steps by the app", "Find the simple interest on ₹5,000 at 8% per annum for 2 years.", "₹800, at once, with what is given, numbered steps with their reasons, and a check") { a -> steps(a) && "Answer: simple interest = ₹800" in a.text && "Checked:" in a.text },
+            Question("Maths, one step", "Why step 2?", "Only step 2 explained, in a few sentences", newChat = false) { a -> a.model.isNotEmpty() && says(a, "\\b(?:year|interest|rate|multipl|percent|100|divid)") && a.text.length < 900 },
+            Question("Maths, steps by the model", "A rope 81 m long is cut into two pieces, one 9 m longer than the other. How long is the longer piece?", "45 m, with numbered steps. The last line says whether a second way gave the same answer. Look at the seconds in all: at most 30 on a Pixel 9a.") { a -> steps(a) && says(a, "Answer: [^\\n]*\\b45\\b") && says(a, "\\n(?:Checked|Not checked|Probably right|Careful|Corrected):") },
+            Question("Maths in Tamil", "ரூ.5000க்கு ஆண்டுக்கு 8% வீதம் 2 ஆண்டுகளுக்கு தனிவட்டி காண்க.", "₹800, in Tamil. The voice says the signs as words.", tamil = true) { a -> tamil(a) && "₹800" in a.text && a.voice.none { s -> s.any { it in "×÷=²√" } } },
             Question("Gold", "1 gram of gold", "Today's price for 1 gram in rupees, 22 and 24 carat, with its source and time") { a -> price.containsMatchIn(a.text) && says(a, "for 1 gram\\b") && a.web.isNotEmpty() },
             Question("Gold", "And 10 grams?", "Today's price for 10 grams: ten times the one before", newChat = false) { a -> price.containsMatchIn(a.text) && says(a, "for 10 grams\\b") && a.web.isNotEmpty() },
             Question("Gold", "1 gram 22 carat gold in Chennai", "The rate of Chennai's jewellers for 22 carat today, with its time") { a -> says(a, "^22 carat gold in Chennai is ₹[0-9,]+ for 1 gram\\.") && a.web.isNotEmpty() },
