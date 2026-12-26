@@ -44,7 +44,6 @@ import com.bspblueprint.aihelper.phone.Clock
 import com.bspblueprint.aihelper.phone.ClockTalk
 import com.bspblueprint.aihelper.phone.Phone
 import com.bspblueprint.aihelper.phone.PhoneFacts
-import com.bspblueprint.aihelper.phone.PhoneNow
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
 import com.bspblueprint.aihelper.route.Route
@@ -784,52 +783,6 @@ class Hub(private val app: Application) {
         return noSuchNote(q, aloud)
     }
 
-    // ---------- what the user asked to remember ----------
-
-    /** Their own words, with the days worked out. Shown, changed and deleted under Notes. */
-    val remembered = Remembered(File(app.filesDir, "remembered.json"))
-    private val keeper = NoteKeeper(remembered)
-    /** The self-test's notes are made up, and only in memory: it never sees the user's own, and leaves none. */
-    private val testKeeper = NoteKeeper(Remembered(null))
-    private val keeps get() = if (testing) testKeeper else keeper
-    /** Only the day counts for notes, and asking the phone for more would take longer. */
-    private fun day() = PhoneNow(System.currentTimeMillis(), java.util.TimeZone.getDefault(), false)
-
-    /** "Remember that my exam is on Feb 2", "What did I ask you to remember?" and "Forget my exam". */
-    private suspend fun remember(q: String, aloud: Boolean): Boolean {
-        val last = messages.lastOrNull()?.text
-        val said = withContext(Dispatchers.IO) {
-            // not logged with its cause: that could hold the words of a note
-            try { keeps.act(q, day(), last, files = docs.isNotEmpty()) } catch (e: IOException) { NoteKeeper.Said("The phone didn't let me save that. Is its storage full?") }
-        } ?: return false
-        if (said.remind != null) return setClock(said.remind, aloud, said = q)
-        reply(said.instead ?: q, said.text, aloud)
-        return true
-    }
-
-    /** Answers from what the user asked to remember, in their own words and without a model. */
-    private suspend fun recall(q: String, aloud: Boolean): Boolean {
-        val said = withContext(Dispatchers.IO) { keeps.find(q, day()) } ?: return false
-        reply(q, said.text, aloud); return true
-    }
-
-    /** "When is my exam?", and nobody told: a model would guess. An added file may still have it. */
-    private suspend fun noSuchNote(q: String, aloud: Boolean): Boolean {
-        val said = keeps.nothing(q, messages.map { it.text }) ?: return false
-        if (store.useNotes && !testing && withContext(Dispatchers.IO) { runCatching { notes.search(q, 1) }.getOrDefault(emptyList()) }.isNotEmpty()) return false
-        reply(q, said.text, aloud); return true
-    }
-
-    /** From the list on the screen. Null when it is done, or what is wrong with [text]. */
-    fun keepNote(id: Long?, text: String): String? {
-        val t = text.trim()
-        if (t.isEmpty()) return "Write something first."
-        if (NoteTalk.isSecret(t)) return "This looks like a password, a PIN, a card number or a code. Notes have no lock of their own, so they don't take it."
-        if (t.length > NoteTalk.LONGEST) return "Please use up to ${NoteTalk.LONGEST} characters."
-        return try { val now = System.currentTimeMillis(); val today = java.time.LocalDate.now(); if (id == null) remembered.add(t, now, today) else remembered.change(id, t, today); null } catch (e: IOException) { "The phone didn't let me save that. Is its storage full?" }
-    }
-    fun forgetNote(id: Long) { runCatching { remembered.delete(listOf(id)) } }
-
     /** What an alarm, a timer or a task still needs: "6 in the morning or 6 in the evening?" */
     private var clockAsked: ClockTalk.Pending? = null
     /** Shows Android's question about the calendar, and tells the answer. Set by the screen while there is one. */
@@ -1435,6 +1388,52 @@ class Hub(private val app: Application) {
         chats.delete(id)
         if (id == chatId && !busy) { chatId = chats.newId(); store.currentChat = chatId; messages.clear() }
     }
+
+    // ---------- what the user asked to remember ----------
+
+    /** Their own words, with the days worked out. Shown, changed and deleted under Notes. */
+    val remembered = Remembered(File(app.filesDir, "remembered.json"))
+    private val keeper = NoteKeeper(remembered)
+    /** The self-test's notes are made up, and only in memory: it never sees the user's own, and leaves none. */
+    private val testKeeper = NoteKeeper(Remembered(null))
+    private val keeps get() = if (testing) testKeeper else keeper
+    /** Only the day counts for notes, and asking the phone for more would take longer. */
+    private fun day() = com.bspblueprint.aihelper.phone.PhoneNow(System.currentTimeMillis(), java.util.TimeZone.getDefault(), false)
+
+    /** "Remember that my exam is on Feb 2", "What did I ask you to remember?" and "Forget my exam". */
+    private suspend fun remember(q: String, aloud: Boolean): Boolean {
+        val last = messages.lastOrNull()?.text
+        val said = withContext(Dispatchers.IO) {
+            // not logged with its cause: that could hold the words of a note
+            try { keeps.act(q, day(), last, files = docs.isNotEmpty()) } catch (e: IOException) { NoteKeeper.Said("The phone didn't let me save that. Is its storage full?") }
+        } ?: return false
+        if (said.remind != null) return setClock(said.remind, aloud, said = q)
+        reply(said.instead ?: q, said.text, aloud)
+        return true
+    }
+
+    /** Answers from what the user asked to remember, in their own words and without a model. */
+    private suspend fun recall(q: String, aloud: Boolean): Boolean {
+        val said = withContext(Dispatchers.IO) { keeps.find(q, day()) } ?: return false
+        reply(q, said.text, aloud); return true
+    }
+
+    /** "When is my exam?", and nobody told: a model would guess. An added file may still have it. */
+    private suspend fun noSuchNote(q: String, aloud: Boolean): Boolean {
+        val said = keeps.nothing(q, messages.map { it.text }) ?: return false
+        if (store.useNotes && !testing && withContext(Dispatchers.IO) { runCatching { notes.search(q, 1) }.getOrDefault(emptyList()) }.isNotEmpty()) return false
+        reply(q, said.text, aloud); return true
+    }
+
+    /** From the list on the screen. Null when it is done, or what is wrong with [text]. */
+    fun keepNote(id: Long?, text: String): String? {
+        val t = text.trim()
+        if (t.isEmpty()) return "Write something first."
+        if (NoteTalk.isSecret(t)) return "This looks like a password, a PIN, a card number or a code. Notes have no lock of their own, so they don't take it."
+        if (t.length > NoteTalk.LONGEST) return "Please use up to ${NoteTalk.LONGEST} characters."
+        return try { val now = System.currentTimeMillis(); val today = java.time.LocalDate.now(); if (id == null) remembered.add(t, now, today) else remembered.change(id, t, today); null } catch (e: IOException) { "The phone didn't let me save that. Is its storage full?" }
+    }
+    fun forgetNote(id: Long) { runCatching { remembered.delete(listOf(id)) } }
 
     // ---------- notes ----------
 

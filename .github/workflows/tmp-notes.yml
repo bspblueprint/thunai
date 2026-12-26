@@ -3,6 +3,7 @@ on: { push: { branches: [claude/remember-notes-tdczk4] } }
 jobs:
   t:
     runs-on: ubuntu-latest
+    strategy: { fail-fast: false, matrix: { api: [30, 35] } }
     timeout-minutes: 60
     env: { AIHELPER_TEST_PHONE: true }
     steps:
@@ -19,7 +20,7 @@ jobs:
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
-          image="system-images;android-30;google_apis;x86_64"
+          image="system-images;android-${{ matrix.api }};google_apis;x86_64"
           yes | sdkmanager --install emulator platform-tools "$image" > /dev/null
           echo no | avdmanager create avd -n phone -k "$image" -d pixel_4 --force
           printf 'hw.ramSize=4096\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
