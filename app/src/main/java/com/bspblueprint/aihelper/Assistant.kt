@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.bspblueprint.aihelper.notes.NoteTalk
 import com.bspblueprint.aihelper.phone.ClockTalk
 import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.TamilTalk
@@ -102,5 +103,9 @@ object Locked {
     /** Whether [q] is about the owner, or wants something done on the phone. Numbers from the internet wait as well: some of them are about what the owner has. */
     fun needsUnlocking(q: String): Boolean =
         ClockTalk.mayBe(q) || TamilTalk.app(q) != null || TamilTalk.wantsLive(q) || WebQuestion.of(q, emptyList())?.live == true ||
-            PhoneFacts.About.Alarm in PhoneFacts.about(q) || mine.containsMatchIn(q) || before.containsMatchIn(q) || tamilMine.containsMatchIn(q)
+            PhoneFacts.About.Alarm in PhoneFacts.about(q) || mine.containsMatchIn(q) || before.containsMatchIn(q) || tamilMine.containsMatchIn(q) || aNote(q)
+
+    /** To be remembered or forgotten, or asked from what was: "Where did I keep the key?", "What is Kumar's number?" But "Which tool can I use to flash U-Boot?" is for anybody. */
+    private val anybody = Regex("\\b(?:i|we)\\b", RegexOption.IGNORE_CASE)
+    private fun aNote(q: String) = NoteTalk.wish(q) != null || NoteTalk.ownThings(q).isNotEmpty() || NoteTalk.ask(q)?.let { it.sure || it.own && !anybody.containsMatchIn(q) } == true
 }

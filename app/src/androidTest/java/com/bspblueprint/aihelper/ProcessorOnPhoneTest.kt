@@ -45,7 +45,8 @@ class ProcessorOnPhoneTest {
         own("What is the processor used in this mobile?").let { assertTrue(it, "cores" in it && "Helio" !in it) }
         own("How many cores?").let { assertTrue(it, "${h.phone.processor.count} cores" in it) }
         own("how many calls")
-        own("What is the current speed of the CPU?").let { assertTrue(it, "GHz" in it || "doesn't tell the speed" in it) }
+        assertFalse("no speed that can't be", h.messages.any { "0 GHz" in it.text })
+        own("What is the current speed of the CPU?").let { assertTrue(it, Regex("at [0-9.]*[1-9] GHz").containsMatchIn(it) || "doesn't tell the speed" in it) }
         own("இந்த போனில் என்ன processor இருக்கு")
 
         until("the models") { h.model == ModelState.Ready }
@@ -61,7 +62,7 @@ class ProcessorOnPhoneTest {
         // another processor is a question for the model, which gets none of these facts
         ask(h, "How many cores does the Raspberry Pi 5 have?").let { a -> assertTrue(a.model.isNotEmpty()); assertFalse(a.text, "This phone" in a.text) }
         assertFalse("This phone's processor" in h.messages[h.messages.size - 2].sent.orEmpty())
-        ask(h, "Is the processor in my phone good for large games? One sentence.").let { assertTrue(it.model.isNotEmpty()) }
+        ask(h, "Is the processor in my phone good for large games?").let { assertTrue(it.model.isNotEmpty()) }
         assertTrue(h.messages[h.messages.size - 2].sent, "This phone's processor is" in h.messages[h.messages.size - 2].sent.orEmpty())
     }
 }

@@ -34,8 +34,8 @@ class ProcessorTest {
     private val realme = Processor.read(Told(codes = listOf("sdm710", "qcom")), realmeRoot)
     private val pixelRoot = phone(List(4) { Core(0x41, 0xD80, 1_950_000, 820_000) } + List(3) { Core(0x41, 0xD81, 2_600_000, 357_000) } + Core(0x41, 0xD82, 3_105_000, 700_000))
     private val pixel = Processor.read(Told("Google", "Tensor G4", listOf("tegu", "tegu", "zumapro")), pixelRoot)
-    /** As on the virtual phones: no speeds, no designs. */
-    private val silent = Processor.read(Told(codes = listOf("goldfish_x86_64", "ranchu")), phone(List(4) { Core(null, 0, null, null) }))
+    /** As on the virtual phones: a speed of 2 kHz, which is none, and no designs. */
+    private val silent = Processor.read(Told(codes = listOf("goldfish_x86_64", "ranchu")), phone(List(4) { Core(null, 0, 2, 1) }))
 
     private val names = listOf("realme", "realme", "RMX1901", "Realme X")
     private fun asks(q: String, vararg earlier: String) = ProcessorTalk.asks(q, earlier.toList(), names)

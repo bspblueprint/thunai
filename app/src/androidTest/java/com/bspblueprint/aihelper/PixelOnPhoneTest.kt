@@ -103,6 +103,9 @@ class PixelOnPhoneTest {
         WayTrial.cache(app).walk().filter { it.isFile }.forEach { log("pixel: prepared ${it.name}, ${it.length() / 1_000_000} MB") }
     }
 
+    /** The same as on other phones, with Google's engine. */
+    @Test fun englishWithGooglesEngine() { englishOnThisPhone(app, Models.GEMMA_LITE.short) }
+
     /** The choice in Settings: it is taken into use at once, and kept. */
     @Test fun theProcessorCanBePicked() {
         val h = hub()
@@ -171,6 +174,22 @@ class PixelOnPhoneTest {
         Store(app).bigModel = Models.GEMMA_LITE.id
         val h = hub(); assertEquals(Models.GEMMA_LITE, h.big)
         Translations.check(h, ::log)
+    }
+
+    /** Problems from school, explained in steps, and one that is in a photo. */
+    @Test fun itExplainsMaths() {
+        Store(app).bigModel = Models.GEMMA_LITE.id
+        val h = hub(); assertEquals(Models.GEMMA_LITE, h.big)
+        Explained.check(h, ::log)
+        val f = File(app.cacheDir, "sum.png"); val b = Bitmap.createBitmap(1600, 700, Bitmap.Config.ARGB_8888)
+        Canvas(b).apply { drawColor(Color.WHITE); val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; textSize = 170f }; drawText("Solve:", 120f, 260f, p); drawText("3x + 8 = 29", 120f, 500f, p) }
+        f.outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        until("ready") { !h.busy }
+        inst.runOnMainSync { h.newChat(); h.addPhoto(Uri.fromFile(f)) }
+        until("the photo") { h.photo != null }
+        val a = ask(h, "Solve this problem step by step.")
+        log("pixel: from the photo: ${a.text.replace("\n", " / ")}")
+        assertTrue(a.text, a.maths && Regex("x = 7|Answer: \\D*7\\b").containsMatchIn(a.text)); assertFalse(a.text, "\\frac" in a.text || "$$" in a.text)
     }
 
     /** The self-test with Gemma in Google's engine: the sums come from it too, and Stop ends it in the middle of an answer. */

@@ -37,6 +37,7 @@ object Llm {
     private external fun nativeThreads(slot: Int, write: Int, read: Int, writeCores: Long, readCores: Long)
     private external fun nativeSpeed(slot: Int, read: Int, write: Int): LongArray
     private external fun nativeWarm(slot: Int, roles: Array<String>, texts: Array<ByteArray>, kept: String): Int
+    private external fun nativeAside(slot: Int): Int
     private external fun nativeStop()
     private external fun nativeTids(slot: Int): IntArray
     private external fun nativeClocks(cores: IntArray, ms: Int): DoubleArray
@@ -45,7 +46,7 @@ object Llm {
     private external fun nativeProgress(): Float
     private external fun nativeUnload(slot: Int)
     private external fun nativeSystemInfo(): String
-    private external fun nativeChat(slot: Int, roles: Array<String>, texts: Array<ByteArray>, maxNew: Int, temp: Float, aside: Boolean, callback: Pieces): LongArray
+    private external fun nativeChat(slot: Int, roles: Array<String>, texts: Array<ByteArray>, maxNew: Int, temp: Float, callback: Pieces): LongArray
 
     /** Only the first call counts. [build] is the file of the processor part to use; without it llama.cpp picks the best one for this processor. */
     fun init(nativeLibDir: String, build: String? = Tensor.PROCESSOR_BUILD.takeIf { Tensor.here && java.io.File(nativeLibDir, it).isFile }) = nativeInit(nativeLibDir, build ?: "")
@@ -90,19 +91,22 @@ object Llm {
 
     fun warm(slot: Int, system: String, kept: String = ""): Int = warm(slot, listOf("system" to system), kept)
 
+    /** Before the model in [slot] reads something that doesn't belong to the open chat: it then goes on with the chat without reading it again. Takes some milliseconds. */
+    fun aside(slot: Int): Int = nativeAside(slot)
+
     fun unload(slot: Int) = nativeUnload(slot)
     fun stop() = nativeStop()
     /** How much of the model that is being loaded has been loaded, from 0 to 1. */
     fun progress(): Float = nativeProgress()
     fun systemInfo(): String = nativeSystemInfo()
 
-    /** Writes the next answer of a chat, or with [maxNew] 0 only reads the chat. [aside]: this isn't the open chat, which stays read. Slow: run it off the main thread. */
-    fun chat(slot: Int, messages: List<Pair<String, String>>, maxNew: Int, temp: Float, aside: Boolean = false, onText: (String) -> Boolean): ChatResult {
+    /** Writes the next answer of a chat, or with [maxNew] 0 only reads the chat. Slow: run it off the main thread. */
+    fun chat(slot: Int, messages: List<Pair<String, String>>, maxNew: Int, temp: Float, onText: (String) -> Boolean): ChatResult {
         val r = nativeChat(
             slot,
             messages.map { it.first }.toTypedArray(),
             messages.map { it.second.toByteArray(Charsets.UTF_8) }.toTypedArray(),
-            maxNew, temp, aside,
+            maxNew, temp,
         ) { bytes -> onText(String(bytes, Charsets.UTF_8)) }
         return ChatResult(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt(), r[4], r[5]).also { Log.i("AiHelper", "answer: $it") }
     }

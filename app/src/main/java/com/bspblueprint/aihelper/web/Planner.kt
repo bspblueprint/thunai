@@ -48,6 +48,9 @@ object News {
 
     /** In a tax headline, "ITC" is input tax credit: "GST ITC fraud" isn't about the company. */
     private val tax = r("\\bGST\\b|input[ -]tax|tax credit|(?:fake|bogus|wrongful|ineligible) (?:ITC|invoices?|bills?)|ITC (?:claims?|refunds?)|claim\\w* (?:of )?ITC")
+    /** A fraud headline with only "ITC" in it is nearly always about that tax credit, so it has to say that it means the company. */
+    private val firm = r("\\bITC(?: Ltd| Limited|['’]s)\\b|\\b(?:shares?|stock|cigarettes?|tobacco|hotels?|fmcg|board|shareholders?|auditors?|sebi)\\b")
+    private fun aboutTax(title: String) = tax.containsMatchIn(title) || serious.containsMatchIn(title) && !firm.containsMatchIn(title)
     private val before = Regex("(\\p{Lu}[\\p{L}\\p{N}&.]*)(?:['’]s)? (?i:$person)\\b"); private val common = "new former ex its group interim the as top acting indian vice deputy current outgoing chief founder co-founder after with and".split(' ').toSet()
 
     /** Whether a headline about a leader is about [names]' own: not "Ola Slides, NVIDIA CEO Quits". */
@@ -62,7 +65,7 @@ object News {
     fun read(xml: String, c: Company): Pair<Item?, Item?> {
         val names = (listOf(c.name) + c.name.removeSuffix(" of India").removeSuffix(" Industries")).distinct()
         // "17 Dec 2026: Headline - Paper"
-        val all = WebAnswers.readNews(xml, 30).mapNotNull { l -> Regex("^(\\d{1,2} \\p{L}{3}) \\d{4}: (.+)$").find(l)?.let { Item(it.groupValues[2].substringBeforeLast(" - ").trim(), it.groupValues[1]) } }.filter { i -> names.any { n -> Regex("(?<![\\p{L}\\p{N}])${Regex.escape(n)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(i.title) } && !(c.symbol == "ITC" && tax.containsMatchIn(i.title)) }
+        val all = WebAnswers.readNews(xml, 30).mapNotNull { l -> Regex("^(\\d{1,2} \\p{L}{3}) \\d{4}: (.+)$").find(l)?.let { Item(it.groupValues[2].substringBeforeLast(" - ").trim(), it.groupValues[1]) } }.filter { i -> names.any { n -> Regex("(?<![\\p{L}\\p{N}])${Regex.escape(n)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(i.title) } && !(c.symbol == "ITC" && aboutTax(i.title)) }
         return all.firstOrNull { i -> serious.containsMatchIn(i.title) || names.any { control(it).containsMatchIn(i.title) } } to all.firstOrNull { leaders.containsMatchIn(it.title) && own(it.title, names) || outlook.containsMatchIn(it.title) }
     }
 }
