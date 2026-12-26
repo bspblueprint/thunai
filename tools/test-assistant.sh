@@ -8,7 +8,8 @@ look() { adb shell dumpsys "$@" 2>/dev/null | tr -d '\r' > "$seen" || true; }
 front() { look activity activities; grep -m1 ResumedActivity "$seen" || true; }
 in_front() { front | grep -F "$1" > /dev/null; }
 hears() { look audio; grep -F "pack:$p" "$seen" | grep -F "silenced:false" > /dev/null; }
-quiet() { look audio; ! grep -F "pack:$p" "$seen" > /dev/null; }
+# of what records now, not of what the phone remembers
+quiet() { look audio; ! grep -F "pack:$p" "$seen" | grep -F "silenced:" > /dev/null; }
 locked() { look window; look trust; grep -E "deviceLocked=1" "$seen" > /dev/null; }
 running() { [ -n "$(adb shell pidof $p | tr -d '\r')" ]; }
 gone() { ! running; }
@@ -21,7 +22,8 @@ wait_for() {
 }
 # the button itself, pressed on the test phone's keyboard device
 adb root > /dev/null; adb wait-for-device; sleep 2
-key=$(adb shell getevent -lp 2>/dev/null | tr -d '\r' | awk '/^add device/ { d = $4 } /KEY_POWER/ { print d; exit }')
+adb shell getevent -lp 2>/dev/null | tr -d '\r' > "$seen" || true
+key=$(awk '/^add device/ { d = $4 } /KEY_POWER/ { print d; exit }' "$seen")
 echo "the power button is on ${key:-nothing}"
 hold_power() { adb shell "sendevent $key 1 116 1; sendevent $key 0 0 0; sleep ${1:-1.2}; sendevent $key 1 116 0; sendevent $key 0 0 0"; }
 
@@ -57,7 +59,6 @@ wait_for "the microphone over the lock screen" 20 hears
 locked || { echo "::error::it isn't locked"; exit 1; }
 sleep 2; adb shell uiautomator dump /data/local/tmp/ui.xml > /dev/null || true
 echo "over the lock screen: $(adb exec-out cat /data/local/tmp/ui.xml | grep -oE 'text="[^"]+"' | tr '\n' ' ')"
-adb exec-out screencap -p > assistant-locked.png || true
 adb shell input keyevent KEYCODE_SLEEP
 wait_for "silence with the screen off" 15 quiet
 echo "with the screen off it no longer listens"

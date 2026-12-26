@@ -51,11 +51,18 @@ class AssistantOnPhoneTest {
     private fun shell(c: String) = ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(c)).bufferedReader().readText()
     private fun main(what: () -> Unit) = inst.runOnMainSync(what)
     private fun front() = shell("dumpsys activity activities").lines().firstOrNull { "ResumedActivity" in it }.orEmpty().trim()
-    private fun texts(): List<String> { val l = mutableListOf<String>(); fun AccessibilityNodeInfo.all() { text?.let { l += it.toString() }; for (i in 0 until childCount) getChild(i)?.all() }; auto.windows.forEach { it.root?.all() }; return l }
+    /** What is on the screen, in all its windows. Setting the service again forgets what was there before. */
+    private fun texts(): List<String> { auto.serviceInfo = auto.serviceInfo; val l = mutableListOf<String>(); fun AccessibilityNodeInfo.all() { text?.let { l += it.toString() }; for (i in 0 until childCount) getChild(i)?.all() }; auto.windows.forEach { it.root?.all() }; return l }
     private fun picture(name: String) = runCatching { File(app.filesDir, "pictures").apply { mkdirs() }.let { d -> File(d, "$name.png").outputStream().use { auto.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) } } }
     /** As Android opens it. */
     private fun call() { shell("am start -a android.intent.action.ASSIST -n ${app.packageName}/${AssistActivity::class.java.name}") }
     private fun lock() { shell("input keyevent KEYCODE_SLEEP"); until("locking") { guard.isDeviceLocked }; Thread.sleep(1000) }
+    /** Unlocks the phone, also with the code of these tests. */
+    private fun open() {
+        shell("input keyevent KEYCODE_WAKEUP"); Thread.sleep(500); shell("wm dismiss-keyguard"); Thread.sleep(1500)
+        if (guard.isDeviceLocked) { shell("input text 1234"); shell("input keyevent ENTER") }
+        until("unlocking") { !guard.isKeyguardLocked }
+    }
 
     /** Arrives as fast as from a microphone, with a faint hiss after its end. */
     private class Tape(private val speech: FloatArray) : Sound {
@@ -84,7 +91,7 @@ class AssistantOnPhoneTest {
 
     @After fun asBefore() {
         main { hub.endCall(); hub.sound = ::Microphone }
-        shell("locksettings clear --old 1234"); shell("input keyevent KEYCODE_WAKEUP"); shell("wm dismiss-keyguard"); Thread.sleep(500); shell("input keyevent HOME")
+        open(); shell("locksettings clear --old 1234"); shell("input keyevent HOME")
     }
 
     @Test fun a_recordings() {
@@ -148,7 +155,7 @@ class AssistantOnPhoneTest {
         until("its end") { !hub.locked && "AssistActivity" !in front() && hub.messages.size == 2 }; assertEquals(chat, hub.chatId)
         assertTrue(guard.isDeviceLocked)
         // locked in the middle of it
-        shell("input keyevent KEYCODE_WAKEUP"); call(); until("once more") { hub.callOn && hub.locked && "AssistActivity" in front() }
+        shell("input keyevent KEYCODE_WAKEUP"); call(); until("once more") { hub.callOn && hub.locked && "AssistActivity" in front() }; Thread.sleep(1500)
         shell("input keyevent KEYCODE_SLEEP"); until("nothing listens with the screen off") { !hub.callOn && !hub.locked }
     }
 
