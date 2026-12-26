@@ -1320,6 +1320,8 @@ class Hub(private val app: Application) {
     /** Over the lock screen, instead of [act]. Everything that isn't surely harmless waits. */
     private suspend fun actLocked(q: String, tamil: Boolean): Boolean {
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) return false
+        // "my phone's processor" is on its box
+        if (aboutProcessor(q, aloud = true)) return true
         Sums.direct(q)?.let { reply(q, it, aloud = true); return true }
         val now = withContext(Dispatchers.IO) { phone.now() }
         if (tamil) TamilTalk.clock(q, now)?.let { reply(q, it, aloud = true); return true }
