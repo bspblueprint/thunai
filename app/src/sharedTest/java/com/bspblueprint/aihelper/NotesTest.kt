@@ -63,14 +63,14 @@ class NotesTest {
 
     @Test fun secretsAreNotKept() {
         for (t in listOf(
-            "My wifi password is karuna123", "The password for the router is admin", "password admin123 for the board", "My ATM PIN is 4512", "the pin is 4512", "my card pin 4512", "mpin 123456", "My card number is 4111 1111 1111 1111", "4111-1111-1111-1111", "The door code is 4512", "OTP 884512", "the CVV is 123", "The recovery phrase is apple tree moon", "the locker code is 99",
-            "என் பாஸ்வேர்ட் karuna123", "என் பின் நம்பர் 4512", "The security code of the gate is 22",
+            "My wifi password is sesame123", "The password for the router is admin", "password admin123 for the board", "My ATM PIN is 4512", "the pin is 4512", "my card pin 4512", "mpin 123456", "My card number is 4111 1111 1111 1111", "4111-1111-1111-1111", "The door code is 4512", "OTP 884512", "the CVV is 123", "The recovery phrase is apple tree moon", "the locker code is 99",
+            "என் பாஸ்வேர்ட் sesame123", "என் பின் நம்பர் 4512", "The security code of the gate is 22",
         )) assertTrue(t, NoteTalk.isSecret(t))
         for (t in listOf(
             "My password expires on 5 January", "change my email password tomorrow", "The reset pin is 45", "GPIO pin 1234 is not there", "PIN code of my mother's town is 600096", "my pin code is 600096", "Ravi's phone number is 98765 43210", "The error code is 110", "The country code is 91", "The order number is 1234567890123456", "The locker number is 45",
             "My card expires in May", "the pin 1204 of the chip is the clock",
         )) assertFalse(t, NoteTalk.isSecret(t))
-        assertEquals("secret", wish("Remember that my wifi password is karuna123"))
+        assertEquals("secret", wish("Remember that my wifi password is sesame123"))
     }
 
     private fun days(t: String, on: LocalDate = today) = NoteDates.find(t, on).joinToString { (if (it.yearly) "yearly " else "") + it.date + if (it.kind == NoteDay.Kind.Day) "" else " ${it.kind}" }
@@ -87,7 +87,7 @@ class NotesTest {
     ) { days(it) }
 
     @Test fun wordsMeet() {
-        for ((a, b) in listOf("exam" to "exams", "parked" to "park", "exam" to "பரீட்சைக்கு", "exam" to "தேர்வு", "exam" to "எக்ஸாம்", "anvika" to "அன்விகா", "anvika" to "அன்விகாவுக்கு", "insurance" to "இன்சூரன்ஸ்", "passport" to "பாஸ்போர்ட்", "ravi" to "ரவி", "meena" to "மீனா", "key" to "சாவி", "chennai" to "சென்னை", "சாவி" to "சாவியை", "mother" to "amma", "vaccination" to "vaccine", "madurai" to "மதுரைக்கு", "priya" to "பிரியா", "locker" to "லாக்கர்"))
+        for ((a, b) in listOf("exam" to "exams", "parked" to "park", "exam" to "பரீட்சைக்கு", "exam" to "தேர்வு", "exam" to "எக்ஸாம்", "kavitha" to "கவிதா", "kavitha" to "கவிதாவுக்கு", "insurance" to "இன்சூரன்ஸ்", "passport" to "பாஸ்போர்ட்", "ravi" to "ரவி", "meena" to "மீனா", "key" to "சாவி", "chennai" to "சென்னை", "சாவி" to "சாவியை", "mother" to "amma", "vaccination" to "vaccine", "madurai" to "மதுரைக்கு", "priya" to "பிரியா", "locker" to "லாக்கர்"))
             assertTrue("$a $b", NoteWords.same(a, b) && NoteWords.same(b, a))
         for ((a, b) in listOf("exam" to "example", "car" to "card", "bank" to "பணம்", "ravi" to "river", "kernel" to "சாவி", "internet" to "interview", "meena" to "மனைவி", "bus" to "பாஸ்", "wife" to "wifi", "son" to "sun", "ravi" to "இரவு", "address" to "dress")) assertFalse("$a $b", NoteWords.same(a, b) || NoteWords.same(b, a))
     }
@@ -140,7 +140,7 @@ class NotesTest {
         assertEquals("அதைப் பற்றி என்னிடம் குறிப்பு எதுவும் இல்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன்.", c.new().say("என் சாவி எங்கே இருக்கு"))
     }
 
-    private val some = listOf("My exam is on Feb 2", "The I2C address of the sensor is 0x48", "I2C bus 3 has the temperature sensor", "The kernel version on my board is 6.6.30", "My locker number is 45", "The spare key is with Ravi", "Mom's birthday is on March 5", "I parked the car on level 3", "Rent is 12,000 rupees, due on the 5th", "Anvika's vaccination is on 10 January", "ITC shares: bought 10 at 400", "The board boots from the SD card", "Driver interview with Kumar on Monday", "Gold ring size is 14", "Temperature of the oven: 180 degrees")
+    private val some = listOf("My exam is on Feb 2", "The I2C address of the sensor is 0x48", "I2C bus 3 has the temperature sensor", "The kernel version on my board is 6.6.30", "My locker number is 45", "The spare key is with Ravi", "Mom's birthday is on March 5", "I parked the car on level 3", "Rent is 12,000 rupees, due on the 5th", "Kavitha's vaccination is on 10 January", "ITC shares: bought 10 at 400", "The board boots from the SD card", "Driver interview with Kumar on Monday", "Gold ring size is 14", "Temperature of the oven: 180 degrees")
 
     /** Every extra word slows a small phone, and a note about something else would only mislead. */
     @Test fun ordinaryQuestionsGetNoNotes() {
@@ -160,8 +160,8 @@ class NotesTest {
     @Test fun whatIsAskedIsFound() {
         val c = Chat(); some.forEach { c.keeper.notes.add(it, now.time, today) }
         val wrong = listOf(
-            "What is my locker number?" to "Locker number is 45", "Who has the spare key?" to "with Ravi", "Where is my spare key?" to "with Ravi", "Where did I park the car?" to "level 3", "Where did I park?" to "level 3", "Where is the spare key?" to "with Ravi", "சாவி எங்க இருக்கு" to "with Ravi", "When is the exam?" to "Feb 2", "What is the I2C address of the sensor?" to "0x48", "Which kernel version is on my board?" to "6.6.30", "When is Anvika's vaccination?" to "10 January 2027",
-            "How much is my rent?" to "12,000", "When do I need to pay the rent?" to "12,000", "What is my ring size?" to "14", "அன்விகாவுக்கு தடுப்பூசி எப்போது" to "vaccination is on 10 January", "என் பரீட்சை எப்போது?" to "My exam is on Feb 2", "என் லாக்கர் நம்பர் என்ன" to "45", "என் சாவி யார் கிட்ட இருக்கு" to "with Ravi", "When is my mother's birthday?" to "March 5",
+            "What is my locker number?" to "Locker number is 45", "Who has the spare key?" to "with Ravi", "Where is my spare key?" to "with Ravi", "Where did I park the car?" to "level 3", "Where did I park?" to "level 3", "Where is the spare key?" to "with Ravi", "சாவி எங்க இருக்கு" to "with Ravi", "When is the exam?" to "Feb 2", "What is the I2C address of the sensor?" to "0x48", "Which kernel version is on my board?" to "6.6.30", "When is Kavitha's vaccination?" to "10 January 2027",
+            "How much is my rent?" to "12,000", "When do I need to pay the rent?" to "12,000", "What is my ring size?" to "14", "கவிதாவுக்கு தடுப்பூசி எப்போது" to "vaccination is on 10 January", "என் பரீட்சை எப்போது?" to "My exam is on Feb 2", "என் லாக்கர் நம்பர் என்ன" to "45", "என் சாவி யார் கிட்ட இருக்கு" to "with Ravi", "When is my mother's birthday?" to "March 5",
         ).mapNotNull { (q, w) -> val a = c.keeper.find(q, now)?.text; if (a != null && w.lowercase() in a.lowercase() && "\n" !in a) null else "$q -> $a" }
         assertTrue(wrong.joinToString("\n", "\n"), wrong.isEmpty())
         c.keeper.notes.add("Kumar's phone number is 98765 43210", now.time, today); assertTrue(c.say("What is Kumar's number?")!!.startsWith("You asked me to remember: “Kumar's phone")); assertNull("not Kumar's", c.keeper.find("What is my phone number?", now))
@@ -224,7 +224,7 @@ class NotesTest {
     @Test fun secretsLeaveTheChatToo() {
         val c = Chat()
         assertTrue(c.say("Remember that my ATM PIN is 4512")!!.startsWith("I don't keep passwords, PINs, card numbers or secret codes")); assertTrue(c.notes.isEmpty()); assertFalse(c.said.any { "4512" in it.first + it.second })
-        assertEquals("What should I remember? Say it in one sentence.", c.say("Remember this")); assertTrue(c.say("My wifi password is karuna123")!!.startsWith("I don't keep")); assertFalse(c.said.any { "karuna123" in it.first })
+        assertEquals("What should I remember? Say it in one sentence.", c.say("Remember this")); assertTrue(c.say("My wifi password is sesame123")!!.startsWith("I don't keep")); assertFalse(c.said.any { "sesame123" in it.first })
         c.say("Remember this"); assertEquals("I'll remember: “The spare key is with Ravi”.", c.say("the spare key is with Ravi"))
         assertTrue(c.say("Remember that " + "very ".repeat(120) + "long")!!.startsWith("That is too long for a note"))
     }

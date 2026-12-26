@@ -2,7 +2,7 @@ package com.bspblueprint.aihelper.notes
 
 /**
  * Compares the words of a question with the words of a note, across small differences ("parked", "parking") and between English and Tamil: everyday words by a
- * list, and names and borrowed words by their sound ("Anvika" and "அன்விகா", "insurance" and "இன்சூரன்ஸ்"). A plain rule, free of Android.
+ * list, and names and borrowed words by their sound ("Kavitha" and "கவிதா", "insurance" and "இன்சூரன்ஸ்"). A plain rule, free of Android.
  */
 object NoteWords {
     private fun set(s: String) = s.split(' ').toSet()
