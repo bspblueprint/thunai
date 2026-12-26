@@ -60,12 +60,17 @@ R4=RULES_TA.replace("none\n","note: <a fact to keep for later, as it was said>\n
 X4=[("The plumber takes 400 a visit, that's good to have for later","note: the plumber takes 400 a visit"),("Every morning at 6:30 I'd like to hear what my day looks like","brief: on ; 6:30 AM"),
 ("My cousin's shop opens at 10","none"),("I don't want that message each morning any more","brief: off"),("ஸ்கூட்டர் கோவில் பின்னாடி நிக்குது, அப்புறம் கேப்பேன்","note: ஸ்கூட்டர் கோவில் பின்னாடி நிக்குது"),("Good morning, how are you?","none")]
 S4=S3[:-4]+X4+S3[-4:]
+X5=X4[:5]+[("I swim every morning at 6","none")]
+S5=S3[:3]+X5+S3[3:]
+S6=S3[:3]+[X4[0],X4[1],X5[5],X4[3]]+S3[3:]
 def build(v,q):
     if v=="nat": R,S=NAT,[(a,nat(b)) for a,b in S3]
     elif v=="natshort": R,S="Say what the person wants as a short order to their phone, or \"No order.\" for questions about the world, talk, and texts to correct, translate or write.",[(a,nat(b)) for a,b in S3]
     elif v=="s3": R,S=R3,S3
     elif v=="s3long": R,S=RULES_TA,S3
     elif v=="s4": R,S=R4,S4
+    elif v=="s5": R,S=R4,S5
+    elif v=="s6": R,S=R4,S6
     m=[{"role":"system","content":R}]
     for a,b in S: m+=[{"role":"user","content":a},{"role":"assistant","content":b}]
     return m+[{"role":"user","content":q}]

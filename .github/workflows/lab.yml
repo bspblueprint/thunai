@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [gemma s3long, gemma s4]
+        run: [gemma s5, gemma s6]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
