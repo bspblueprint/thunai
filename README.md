@@ -121,7 +121,7 @@ The names of events can come from anyone who sends an invitation. They are only 
 | | How punctual |
 |---|---|
 | Android 11 and older | at the minute |
-| Android 12 and newer | within about 10 minutes. After lying still for long, a phone sleeps deeply: then within about an hour, or when it is picked up. To the minute would need a permission meant for alarm clocks, which Thunai doesn't ask for. |
+| Android 12 and newer | within a minute or two, by a detour (`MorningTime.wake`): to the minute would need a permission meant for alarm clocks, which Thunai doesn't ask for. If Android's battery saving gets in the way, later, or when the phone is picked up. |
 | Realme, Oppo and OnePlus | only if the phone's own battery settings let Thunai start by itself and work in the background. Settings › Morning brief says where. |
 
 If Android shows no Google calendar, Thunai says so and never calls the day free: in the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on.
