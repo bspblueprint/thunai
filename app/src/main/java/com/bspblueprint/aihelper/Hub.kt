@@ -774,6 +774,8 @@ class Hub(private val app: Application) {
         // before anything is looked up: what the user told Thunai stays on the phone, and so does a question about it
         if (recall(q, aloud)) return true
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
+        // "Where did I keep the umbrella?" isn't about the weather
+        if (lookup != null && noSuchNote(q, aloud)) return true
         if (lookup != null && lookup.live) { live(q, lookup, aloud); return true }
         if (q.length > 100) return false
         if (PhoneFacts.asks(q)) { reply(q, PhoneFacts.answer(q, withContext(Dispatchers.IO) { phone.now() }), aloud); return true }
