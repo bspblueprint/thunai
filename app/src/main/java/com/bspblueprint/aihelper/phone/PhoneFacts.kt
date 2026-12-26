@@ -67,7 +67,7 @@ object PhoneFacts {
         "^(?:$TALK(?:battery|charge|storage|free storage|free space|ram|free ram|free memory|android version|phone (?:model|details|name|storage|battery)|next alarm)\\b.{0,40}|(?:how much|how many|is|am|are|do|does|which|what|when|at what|have)\\b.*)$", RegexOption.IGNORE_CASE,
     )
     /** These make it a question about how something works. */
-    private val notFacts = Regex("\\b(?:how do|how to|how can|how does|why|command|linux|kernel|driver|code|script|function|program|board|best|should|explain|save|saving|improve|last longer|drain|difference|mean)\\b", RegexOption.IGNORE_CASE)
+    private val notFacts = Regex("\\b(?:how do|how to|how can|how does|why|command|linux|kernel|driver|code|script|function|program|board|best|should|explain|save|saving|improve|last longer|drain|difference|mean|good|(?:is|are) an?)\\b", RegexOption.IGNORE_CASE)
 
     /** Whether [question] only asks for the time, the date or another fact that the phone knows. A plain rule: no model is needed for it. */
     fun asks(question: String): Boolean {
