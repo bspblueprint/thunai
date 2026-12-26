@@ -989,6 +989,8 @@ class Hub(private val app: Application) {
     /** What was offered: "Should I add milk to your shopping list?" It counts only right after that question. */
     private var offered: Pair<String, List<Agent.Job>>? = null
 
+    private suspend fun offer(q: String, jobs: List<Agent.Job>, now: PhoneNow, aloud: Boolean) { val text = Agent.offer(jobs, now); offered = text to jobs; tell(q, Daily.Said(text), aloud) }
+
     /** "Yes" or "no" to an offer. Null when there is none, or something else was said. */
     private suspend fun agreed(q: String, aloud: Boolean): Boolean? {
         val (asked, jobs) = offered ?: return null; offered = null
@@ -1061,6 +1063,8 @@ class Hub(private val app: Application) {
         val after = messages.lastOrNull()?.sent == CalendarTalk.UNSEEN
         if (!CalendarTalk.mayBe(q, after) && !DayTalk.mayBe(q)) return false
         val now = withContext(Dispatchers.IO) { phone.now() }
+        // "every morning" is the brief
+        Agent.eachMorning(q, now)?.let { offer(q, listOf(it), now, aloud); return true }
         val more = DayTalk.asks(q, now, after, messages.lastOrNull()?.text)
         val day = if (more != null) null else when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
             // "When is my next meeting?" can stand in what the user asked to remember
