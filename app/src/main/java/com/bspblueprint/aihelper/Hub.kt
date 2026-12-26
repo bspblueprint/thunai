@@ -1128,7 +1128,8 @@ class Hub(private val app: Application) {
         if (big != Models.GEMMA_LITE) withContext(Dispatchers.Default) { warm(big, MathPrompt.start(tamil)) }
         if (halts != halted) { reply.text = "(stopped)"; return reply.text to false }
         val earlier = before?.takeIf { Tutor.goesOn(q) || Tutor.changes(q) }
-        val chat = MathPrompt.chat(q, inCall, earlier?.let { it[0].text to it[1].text })
+        // a slow phone gets the shorter form, too
+        val chat = MathPrompt.chat(q, inCall || big != Models.GEMMA_LITE, earlier?.let { it[0].text to it[1].text })
         suspend fun write(turns: List<Pair<String, String>>, max: Int, temp: Float = 0f, onText: (String) -> Boolean): ChatResult = withContext(Dispatchers.Default) {
             bigChat(turns.map { (role, words) -> Turn(role, words) }, max, temp = temp, onText = onText)
         }.also { tokens += it.newTokens; ms += it.writeMs }

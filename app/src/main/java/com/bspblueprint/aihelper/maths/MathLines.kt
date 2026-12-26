@@ -81,8 +81,8 @@ object MathPrompt {
     fun start(tamil: Boolean) = talk(SYSTEM, if (tamil) EXAMPLES_TAMIL else EXAMPLES)
 
     /** [before]: the problem and its explanation that the new one speaks of. */
-    fun chat(q: String, aloud: Boolean, before: Pair<String, String>?): List<Pair<String, String>> =
-        start(Tutor.isTamil(q)) + (before?.let { listOf("user" to it.first, "assistant" to it.second.replace("**", "").take(1500)) } ?: emptyList()) + ("user" to q + if (aloud) SHORT else "")
+    fun chat(q: String, short: Boolean, before: Pair<String, String>?): List<Pair<String, String>> =
+        start(Tutor.isTamil(q)) + (before?.let { listOf("user" to it.first, "assistant" to it.second.replace("**", "").take(1500)) } ?: emptyList()) + ("user" to q + if (short) SHORT else "")
 
     /** After a wrong sum: the lines so far with the right result, and the request to go on. */
     fun goOn(chat: List<Pair<String, String>>, lines: MathLines, slip: MathCheck.Slip): List<Pair<String, String>> =
