@@ -838,8 +838,8 @@ class Hub(private val app: Application) {
             // needs no numbers: such money shouldn't go into shares at all
             l is Lookup.Plan && PlanAnswers.tooSoon(l) -> PlanAnswers.soon(tamil)
             l is Lookup.NoSource -> "I have no free source for ${l.what} prices, so I can't tell you, and I won't guess."
-            !store.useWeb -> "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
-            now.network == null -> "That is not available offline. Connect to the internet and ask me again."
+            !store.useWeb -> if (tamil) "இதற்கு இணையம் தேவை. அமைப்புகளில், Internet பக்கத்தில், இணையத்தில் தேடுவது அணைக்கப்பட்டுள்ளது." else "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
+            now.network == null -> if (tamil) "இப்போது இணையம் இல்லை. இணைத்த பிறகு மீண்டும் கேளுங்கள்." else "That is not available offline. Connect to the internet and ask me again."
             l == Lookup.WhichPlace -> { whichTown = true; "Which town? I will remember it for next time." }
             else -> null
         }
@@ -852,7 +852,7 @@ class Hub(private val app: Application) {
         if (l is Lookup.Plan) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
-        if (f == null) reply(q, "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (l is Lookup.Plan) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
+        if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (l is Lookup.Plan) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
         else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan)
     }
 

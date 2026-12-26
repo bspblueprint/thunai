@@ -92,7 +92,7 @@ object Planner {
         (f.quarterProfit ?: 0.0) <= -15 -> "its profit in the last quarter was ${pc(-f.quarterProfit!!)} lower than a year before"
         (f.profit3 ?: f.profit5 ?: 0.0) < 0 -> "its profit has been falling for years"
         c.warnings.isNotEmpty() -> c.warnings[0].replaceFirstChar { it.lowercase() }
-        c.trouble != null -> "of news on ${c.trouble.day}: \u201c${c.trouble.title}\u201d"
+        c.trouble != null -> "there is news of ${c.trouble.day}: \u201c${c.trouble.title}\u201d"
         checks.count { it.first } * 10 < checks.size * 6 -> "only ${checks.count { it.first }} of its ${checks.size} checks look good"
         else -> null
     }

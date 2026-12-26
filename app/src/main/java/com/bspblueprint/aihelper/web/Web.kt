@@ -7,6 +7,7 @@ import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
@@ -111,7 +112,7 @@ object Web {
         })
         planStep("Reading the news about them…")
         val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> soon(5000) { News.read(get(News.search(j.name)), j.it.stock.company) }.let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
+        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> headlines(j.it.stock.company).let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
         val p = Planner.plan(l, all, found != null, if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, first.size, unread)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
         val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
@@ -134,6 +135,16 @@ object Web {
             val said = l.of.map { i -> i to async { price(i.symbol) } }.map { (i, q) -> MarketAnswers.metal(i, q.await(), rupees.await(), zone, clock24, l.grams, l.carat) }
             Found(said.joinToString("\n"), listOf("Yahoo Finance"), l.words)
         }
+    }
+
+    /** The news of the last hours about companies, so that the same question gets the same answer when the news service is busy. Gone when the app closes. */
+    private val newsLately = object : LinkedHashMap<String, Pair<Long, Pair<News.Item?, News.Item?>>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Pair<News.Item?, News.Item?>>>) = size > 100 }
+
+    /** What the headlines say about [c], see [News.read]. Null when they can't be read, also not at the second try. */
+    private suspend fun headlines(c: Company): Pair<News.Item?, News.Item?>? {
+        synchronized(newsLately) { newsLately[c.symbol] }?.let { (at, n) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return n }
+        suspend fun ask() = soon(5000) { News.read(get(News.search(c.name)), c) }
+        return (ask() ?: run { delay(1500); ask() })?.also { n -> synchronized(newsLately) { newsLately[c.symbol] = System.currentTimeMillis() to n } }
     }
 
     /** The numbers of the companies that were asked about last. They change once a day, and "and its P/E ratio?" shouldn't fetch the page again. Gone when the app closes. */
