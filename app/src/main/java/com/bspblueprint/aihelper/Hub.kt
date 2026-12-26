@@ -916,11 +916,11 @@ class Hub(private val app: Application) {
         val jobs = try {
             stopMeasuring(); rightModelFor(withPhoto = messages.any { it.photo != null })
             val out = StringBuilder()
-            withContext(Dispatchers.Default) { bigChat(Agent.turns(q).map { (role, words) -> Turn(role, words) }, Agent.MAX_TOKENS, temp = 0f, aside = true) { out.append(it); !Agent.enough(out) } }
+            val how = withContext(Dispatchers.Default) { bigChat(Agent.turns(q).map { (role, words) -> Turn(role, words) }, Agent.MAX_TOKENS, temp = 0f, aside = true) { out.append(it); !Agent.enough(out) } }
+            // what it was about stays out of the log
+            Log.i("AiHelper", "free wording: read ${how.promptTokens - how.reused} of ${how.promptTokens} tokens in ${SystemClock.elapsedRealtime() - began} ms")
             Agent.read(out.toString(), q, now)
         } finally { checking = false; checkingWhat = "" }
-        // what it was about stays out of the log
-        Log.i("AiHelper", "free wording: ${jobs.size} jobs in ${SystemClock.elapsedRealtime() - began} ms")
         if (jobs.isEmpty()) return false
         val said = jobs.filter { it.reads }.map { run(it) }.toMutableList()
         val changes = jobs.filter { !it.reads }
