@@ -795,7 +795,7 @@ class Hub(private val app: Application) {
         agreed(q, aloud)?.let { return it }
         if (remember(q, aloud)) return true
         // two requests in one: both must be ones that the app knows
-        if (Jobs.mayBe(q) && clockAsked?.asked != messages.lastOrNull()?.text && !WebQuestion.isWriting(q)) {
+        if (Jobs.mayBe(q) && clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text } == null && !WebQuestion.isWriting(q)) {
             val now = withContext(Dispatchers.IO) { phone.now() }
             // what still has to be asked comes last, so that the next words can answer it
             Jobs.split(q, now, daily.lists.names())?.sortedBy { ClockTalk.step(it, now) is ClockTalk.Step.Ask }?.let { (first, second) -> if (act(first, aloud)) { speakJob?.join(); act(second, aloud); return true } }
