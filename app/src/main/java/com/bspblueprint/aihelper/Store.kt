@@ -14,10 +14,14 @@ class Store(context: Context) {
     var bigModel: String?
         get() = p.getString("bigModel", null)
         set(v) = p.edit().putString("bigModel", v).apply()
-    /** How often in a row a picked model was being loaded when the app ended. Written at once: Android may end the app the next moment. */
+    /** How often in a row the app was ended while it was loading its models, as [LoadEnd] counts it. */
     var loadsCutShort: Int
-        get() = p.getInt("loadsCutShort", 0)
-        set(v) { p.edit().putInt("loadsCutShort", v).commit() }
+        get() = p.getInt("loadsEnded", 0)
+        set(v) { p.edit().putInt("loadsEnded", v).commit() }
+    /** When the load that is under way began, by the clock, or 0. Written at once: Android may end the app the next moment. */
+    var loadBegan: Long
+        get() = p.getLong("loadBegan", 0)
+        set(v) { p.edit().putLong("loadBegan", v).commit() }
     /** What trying the graphics chip gave with the model [id] in this version of the app, see [com.bspblueprint.aihelper.llm.GpuResult]. */
     fun gpu(id: String): String? = p.getString("gpu.$id", null)?.takeIf { it.substringBefore('\n') == "${BuildConfig.VERSION_CODE}" }?.substringAfter('\n')
     fun setGpu(id: String, v: String) = p.edit().putString("gpu.$id", "${BuildConfig.VERSION_CODE}\n$v").apply()

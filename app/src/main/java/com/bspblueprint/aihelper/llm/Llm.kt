@@ -31,7 +31,7 @@ object Llm {
     }
 
     private external fun nativeInit(libDir: String, only: String)
-    private external fun nativeLoad(slot: Int, path: String, nCtx: Int, write: Int, read: Int, writeCores: Long, readCores: Long, noThink: Boolean, gpuLayers: Int): Int
+    private external fun nativeLoad(slot: Int, path: String, nCtx: Int, write: Int, read: Int, writeCores: Long, readCores: Long, noThink: Boolean, gpuLayers: Int, lean: Boolean): Int
     private external fun nativeGpu(path: String): String
     private external fun nativeLikely(slot: Int, roles: Array<String>, texts: Array<ByteArray>, given: IntArray, n: Int): IntArray
     private external fun nativeThreads(slot: Int, write: Int, read: Int, writeCores: Long, readCores: Long)
@@ -59,9 +59,12 @@ object Llm {
     /** How fast [cores] read memory together, in GB a second. */
     fun memory(cores: List<Int>, ms: Int = 600): Double = nativeMemory(cores.toIntArray(), ms)
 
-    /** 0 when loaded; 1 the file isn't a model it can read; 2 not enough memory. Slow: run it off the main thread. */
-    fun load(slot: Int, path: String, contextTokens: Int, threads: Threads, noThink: Boolean, gpuLayers: Int = 0): Int =
-        nativeLoad(slot, path, contextTokens, threads.write.count, threads.read.count, threads.write.cores, threads.read.cores, noThink, gpuLayers)
+    /**
+     * 0 when loaded; 1 the file isn't a model it can read; 2 not enough memory. Slow: run it off the main thread.
+     * With [lean], the memory never holds the model twice, see llm.cpp.
+     */
+    fun load(slot: Int, path: String, contextTokens: Int, threads: Threads, noThink: Boolean, gpuLayers: Int = 0, lean: Boolean = false): Int =
+        nativeLoad(slot, path, contextTokens, threads.write.count, threads.read.count, threads.write.cores, threads.read.cores, noThink, gpuLayers, lean)
 
     fun load(slot: Int, path: String, contextTokens: Int, threads: Int, noThink: Boolean): Int = load(slot, path, contextTokens, Threads(Team(threads), Team(threads)), noThink)
 

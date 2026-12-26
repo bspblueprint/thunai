@@ -343,7 +343,7 @@ JNIEXPORT void JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeInit(JNIEnv 
 }
 
 // 0 when loaded, 1 when the file can't be read as a model, 2 when there isn't memory for the chat.
-JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv *env, jobject, jint slot, jstring path, jint n_ctx, jint n_write, jint n_read, jlong write_cores, jlong read_cores, jboolean no_think, jint gpu_layers) {
+JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv *env, jobject, jint slot, jstring path, jint n_ctx, jint n_write, jint n_read, jlong write_cores, jlong read_cores, jboolean no_think, jint gpu_layers, jboolean lean) {
     std::lock_guard<std::mutex> hold(g_lock);
     FreeAgain free_again;
     g = &g_loaded[slot];
@@ -354,6 +354,14 @@ JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv 
     // without layers for it the graphics chip gets nothing at all to do, also not single steps
     ggml_backend_dev_t none[] = {nullptr};
     if (gpu_layers == 0) mp.devices = none;
+    if (lean) {
+        // llama.cpp lays the weights out anew for the processor. By default it first brings the whole file into memory for that, so the phone
+        // holds two copies. Here each piece goes straight from the storage into its new place, past Android's file memory where
+        // that is possible.
+        mp.load_mode = LLAMA_LOAD_MODE_DIRECT_IO;
+        // the lists that a word needs only a row of (1.5 of Gemma's 2.6 GB) stay in the file and are read when needed
+        mp.lazy_mode = LLAMA_LAZY_MODE_ON;
+    }
     g_progress = 0;
     mp.progress_callback = [](float part, void *) { g_progress = part; return true; };
     try {
