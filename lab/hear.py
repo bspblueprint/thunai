@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor as T
 K='kokoro-multi-lang-v1_0'
 tts=so.OfflineTts(so.OfflineTtsConfig(model=so.OfflineTtsModelConfig(kokoro=so.OfflineTtsKokoroModelConfig(model=K+'/model.onnx',voices=K+'/voices.bin',tokens=K+'/tokens.txt',data_dir=K+'/espeak-ng-data',lexicon=K+'/lexicon-us-en.txt,'+K+'/lexicon-zh.txt'),num_threads=4)))
 r=so.OfflineRecognizer.from_transducer('p/encoder.int8.onnx','p/decoder.int8.onnx','p/joiner.int8.onnx','p/tokens.txt',num_threads=2,model_type='nemo_transducer',feature_dim=80)
-sid=int(sys.argv[3]); n=st=ot=0; kept={}
+sid=int(sys.argv[2]); n=st=ot=0; kept={}
 def hear(t):
     a=tts.generate(t,sid=sid,speed=1.0); s=r.create_stream(); s.accept_waveform(a.sample_rate,np.array(a.samples,dtype='float32')); r.decode_stream(s); return s.result.text.strip()
 for part in('dev','test'):
