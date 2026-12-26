@@ -38,10 +38,10 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Looks up small things** when the phone is online, so that a small model can answer them too: "who is…", news, the weather in a town, and money rates. See "What is sent". It can be switched off in Settings, and without internet nothing changes.
 - **Voice, offline:** answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See "The voice". To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English.
 - **Live voice chat:** tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A small robot shows whether it listens, thinks or speaks. Tap it to cut in.
-- **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 - **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English, and Thunai says so instead of making a number up.
 - **Past chats** are kept on the phone, in the side panel.
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
+- **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 
 Chats, notes and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
@@ -84,10 +84,6 @@ Answers are read by the phone's own text-to-speech, in English and Tamil, with v
 
 `voice/SpokenText.kt` prepares the text: units become words ("50 ms", "100 MHz"), code is not read out, and no other word is left out. Names from U-Boot are said without their signs (`${kernel_addr_r}` is "kernel address r"), and the dash of an option is said ("i2cdetect dash l"). Under an answer that was read aloud stands how long it took until the first word was heard.
 
-## The live chat in other apps
-
-Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. A small robot floats over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
-
 ## The assistant button
 
 Settings › Assistant button opens Android's own page for the default assistant. An app can't ask for this role with a question of its own. Choosing Thunai there means that the assistant before it, such as Gemini, no longer opens with the button; choose it again on the same page to go back.
@@ -99,6 +95,10 @@ Settings › Assistant button opens Android's own page for the default assistant
 - **What was on the screen** can be handed to an assistant by Android. Thunai doesn't read it.
 
 `tools/test-assistant.sh` tries it from outside on a test phone, with its power button.
+
+## The live chat in other apps
+
+Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. A small robot floats over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
 
 ## Sums
 
