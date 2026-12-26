@@ -22,6 +22,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
@@ -126,7 +127,7 @@ class SettingsPicturesTest {
             assertTrue("${p.title}: $b", b.height < 54.dp && b.right <= 330.dp)
         }
         text = 1f; screen.waitForIdle()
-        screen.onNodeWithText("Appearance").performClick()
+        screen.onNodeWithText("Appearance").performScrollTo().performClick()
         screen.runOnIdle { assertEquals(SettingsPart.Look, part) }
         val before = hub.theme
         screen.onNodeWithText("Dark").performClick()
