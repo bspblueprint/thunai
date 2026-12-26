@@ -56,7 +56,7 @@ internal fun PlanView(card: PlanCard, modifier: Modifier = Modifier, open: Boole
 }
 
 @Composable
-private fun More(text: String, onClick: () -> Unit) = Text(text, Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+internal fun More(text: String, onClick: () -> Unit) = Text(text, Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
 
 @Composable
 private fun Others(title: String, all: List<Pair<String, String>>) {
