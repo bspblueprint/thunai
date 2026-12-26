@@ -94,9 +94,8 @@ class Assistant(private val app: Application, private val hub: Hub) {
 
 /** What Thunai doesn't do while the phone is locked, because whoever holds it may not be its owner. The model itself then sees no earlier chat and no notes. */
 object Locked {
-    private const val MINE = "notes?|documents?|datasheets?|pdfs?|files?|photos?|pictures?|gallery|contacts?|calendar|schedule|agenda|tasks?|to-?dos?|reminders?|meetings?|appointments?|events?|" +
-        "portfolio|shares?|stocks?|holdings?|investments?|funds?|bank|balance|salary|loan|chats?|conversations?|history|messages?|sms|e-?mails?|mails?|calls?|passwords?|address|location|birthday|name"
-    private val mine = Regex("\\b(?:my|mine|our)\\b.{0,40}\\b(?:$MINE)\\b", RegexOption.IGNORE_CASE)
+    /** What is "mine" isn't for whoever holds the phone: "When is my exam?", "What is in my calendar?" */
+    private val mine = Regex("\\b(?:my|mine|our|remember|remind)\\b", RegexOption.IGNORE_CASE)
     private val before = Regex("\\b(?:did i|have i|i (?:asked|said|told|wrote)|do i (?:have|own)|we (?:talked|spoke)|last time|earlier|previous(?:ly)?)\\b", RegexOption.IGNORE_CASE)
     private val tamilMine = Regex("(?:என்|என்னோட|என்னுடைய|எனது)\\s")
 
