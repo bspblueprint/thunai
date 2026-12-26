@@ -37,7 +37,7 @@ object Times {
     // ---- numbers ----
     private val ones = "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(' ').withIndex().associate { it.value to it.index + 1 }
     private val tens = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fourty" to 40, "fifty" to 50, "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90)
-    private val tamilNumbers: Map<String, Int> = buildMap {
+    internal val tamilNumbers: Map<String, Int> = buildMap {
         fun n(value: Int, words: String) = words.split(' ').forEach { put(it, value) }
         n(1, "ஒரு ஒன்று ஒண்ணு ஒன்னு"); n(2, "இரண்டு ரெண்டு"); n(3, "மூன்று மூணு மூனு"); n(4, "நான்கு நாலு"); n(5, "ஐந்து அஞ்சு"); n(6, "ஆறு"); n(7, "ஏழு"); n(8, "எட்டு"); n(9, "ஒன்பது ஒம்பது"); n(10, "பத்து")
         n(11, "பதினொன்று பதினொன்னு பதினொண்ணு பதினோரு"); n(12, "பன்னிரண்டு பன்னிரெண்டு பன்னெண்டு பனிரெண்டு பனிரண்டு"); n(13, "பதிமூன்று பதிமூணு"); n(14, "பதினான்கு பதினாலு"); n(15, "பதினைந்து பதினஞ்சு"); n(16, "பதினாறு"); n(17, "பதினேழு"); n(18, "பதினெட்டு"); n(19, "பத்தொன்பது பத்தொம்பது")
@@ -56,7 +56,7 @@ object Times {
 
     private val word = any(ones.keys + tens.keys + listOf("hundred"))
     private val words = "$word(?:(?:[ -]and[ -]|[ -])$word)*"
-    private fun number(s: String): Double? {
+    internal fun number(s: String): Double? {
         s.replace(',', '.').toDoubleOrNull()?.let { return it }
         tamilNumbers[s]?.let { return it.toDouble() }
         var sum = 0

@@ -51,4 +51,10 @@ class CalendarTalkTest {
         "Is the gold rate low today?" to null, "What is my name" to null, "Is ITC a good buy today" to null, "I want to invest 25,000 rupees today" to null, "what's my plan for investing" to null, "What is happening today" to null, "which i2c devices do I have" to null, "Delete my meeting tomorrow" to null, "What is ITC current price?" to null, "என் பெயர் என்ன" to null,
         "இன்னைக்கு தங்கம் விலை என்ன" to null, "நாளைக்கு மழை வருமா" to null, "Set an alarm for tomorrow 6 AM" to null, "Do I have enough storage" to null, "do i have internet today" to null, "what is the schedule of the IPL today" to null,
     )
+
+    /** What Thunai is asked to remember, and what it kept, isn't the calendar, and the other way round. */
+    @Test fun besideNotes() {
+        all("Remember that my exam is on 2 February" to null, "What did I ask you to remember?" to null, "What did I ask you to remember for tomorrow?" to null, "Show my notes for today" to null, "Forget my meeting" to null, "When is my exam?" to null, "என் பரீட்சை எப்போது" to null, "மீட்டிங் நாளைக்கு என்று நினைவில் வை" to null)
+        for (q in listOf("What's my day?", "What's on my calendar tomorrow?", "Tell me about my day", "Do I have a meeting on Friday?", "Read out my calendar", "brief me on my day", "இன்னைக்கு என் நாள் எப்படி இருக்கு?", "இன்று என் காலண்டரில் என்ன இருக்கிறது?")) assertTrue(q, com.bspblueprint.aihelper.notes.NoteTalk.wish(q) == null)
+    }
 }

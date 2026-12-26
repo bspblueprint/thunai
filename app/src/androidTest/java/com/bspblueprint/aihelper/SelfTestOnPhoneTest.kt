@@ -23,6 +23,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bspblueprint.aihelper.llm.Llm
 import com.bspblueprint.aihelper.llm.Models
+import com.bspblueprint.aihelper.notes.Remembered
 import com.bspblueprint.aihelper.ui.AppTheme
 import com.bspblueprint.aihelper.ui.SelfTestScreen
 import com.bspblueprint.aihelper.voice.TamilFiles
@@ -59,6 +60,8 @@ class SelfTestOnPhoneTest {
         inst.runOnMainSync { h = Hub(app) }
         until("loading", 200) { h.voice == VoiceState.Ready && h.canSelfTest && h.messages.size == 2 && h.tongues != null }
         val before = chats.list().map { it.id to it.updated }
+        // a note of the phone's owner about the same thing that the self-test asks about
+        h.remembered.clear(); h.remembered.add("My test exam is on 9 March in Zanzibarium", System.currentTimeMillis(), java.time.LocalDate.now()); val mine = h.remembered.all
 
         // stopped in the middle: the chat comes back, and what was answered is kept
         inst.runOnMainSync { h.startSelfTest() }
@@ -101,7 +104,9 @@ class SelfTestOnPhoneTest {
         Log.i("AiHelperTest", "self-test: command questions to look at: $garbled"); assertTrue("$garbled", garbled.size <= 3)
         // the English voice says it, and the app hears it as English
         all.first { it.first.group == "Hearing English" }.second.let { assertEquals("", it.skipped); assertTrue(it.text, "kernel module" in it.text.lowercase()) }
-        // no chats in the report, no report in the chats
+        all.filter { it.first.group.startsWith("Remember") || it.first.group.startsWith("Forget") }.let { l -> assertEquals(7, l.size); l.forEach { (q, a) -> assertTrue("${q.ask}: $a", SelfTest.right(q, a) || a.error.isNotEmpty()) } }
+        assertEquals("the owner's notes are as before", mine, h.remembered.all); assertEquals(mine, Remembered(File(app.filesDir, "remembered.json")).all); h.remembered.clear()
+        // no chats and no notes in the report, no report in the chats
         assertFalse("Zanzibarium" in report)
         assertEquals(listOf("My secret word is Zanzibarium", "I will keep it."), h.messages.map { it.text })
         assertEquals(before, chats.list().map { it.id to it.updated })
