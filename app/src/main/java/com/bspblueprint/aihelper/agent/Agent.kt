@@ -171,14 +171,18 @@ object Agent {
         "torch" -> Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
         "volume" -> when (of.lowercase().substringBefore(' ')) { "up" -> Job.Phone(PhoneTalk.Do.Volume(true, null, tamil)); "down" -> Job.Phone(PhoneTalk.Do.Volume(false, null, tamil)); else -> null }
         "note" -> note(of, q)?.let { Job.Note(it, tamil) }
-        "brief" -> if (!r("$B(?:morning|daily|every ?day|each day|brief(?:ing)?)$E|காலை|தினம|தினசரி").containsMatchIn(q)) null else if (of.startsWith("off", true)) Job.Brief(false, null, tamil) else time(of.substringAfter(';', ""), q, true, now).clock.let { c ->
+        "brief" -> if (!routine.containsMatchIn(q)) null else if (of.startsWith("off", true)) Job.Brief(false, null, tamil) else time(of.substringAfter(';', ""), q, true, now).clock.let { c ->
             Job.Brief(true, c?.let { (it.hour % 12 + if (it.half == Times.Half.PM) 12 else 0) * 60 + it.minute }, tamil) }
         else -> null
     }
 
+    /** "Our cat is called Mimi" is only told; "I'll need that later" asks for more. */
+    private val keep = r("$B(?:later|again|afterwards|some ?day|one day|some ?where|(?:need|have|keep|store|save|lose|hold on to|hold of|find|remember|note|forget|track of) (?:it|this|that|them)|keep|track of|lose it|good to (?:know|have)|in mind|handy|for (?:me|the record))$E|அப்புறம்|பிறகு|தேவை|மறந்|மறக்க|ஞாபக|நினைவ")
+    /** "I run every morning" isn't about the brief, and "a joke every morning" isn't either. */
+    private val routine = r("^(?=.*(?:$B(?:mornings?|daily|every ?day|each day|brief(?:ing)?)$E|காலை|தினம|தினசரி)).*(?:$B(?:(?:my|the|our) (?:day|plans?|schedule|agenda|calendar|meetings?|appointments?|diary)|what(?:'s| is| do i have) on|(?:morning|daily) (?:[a-z]+ )?(?:brief(?:ing)?|summary|updates?|messages?|notifications?|notice|reminder|thing)|brief(?:ing)?|(?:message|notification|update|summary)s? (?:each|every|in the) (?:morning|day))$E|அறிவிப்|சுருக்க|என் நாள|என் காலண்டர|என்ன (?:வேலை|பிளான்|மீட்டிங்|இருக்கு))")
     /** What is kept has to be the user's own words: the piece that the model picked if it stands in the sentence like that, and else all of it. A left out "not" would turn it around. */
     private fun note(of: String, q: String): String? {
-        if (words(of).size < 2 || !said(of, q) || NoteTalk.isSecret(q)) return null
+        if (words(of).size < 2 || !said(of, q) || !keep.containsMatchIn(q) || NoteTalk.isSecret(q)) return null
         val at = q.lowercase().indexOf(of.lowercase().trim('"', ' ', '.', ','))
         return (if (at >= 0) q.substring(at, at + of.trim('"', ' ', '.', ',').length) else q).trim(' ', ',', '.', '!').replaceFirstChar(Char::uppercase)
     }
