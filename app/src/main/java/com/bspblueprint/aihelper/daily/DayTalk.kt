@@ -99,14 +99,7 @@ object DayTalk {
         if (!(CalendarTalk.asks("$left ${if (tamil) "இன்று" else "today"}", now) == CalendarTalk.Ask.OnDay(today, tamil) && asksFree.containsMatchIn(left) || after && left.isEmpty() ||
                 after && r("^(?:and|what about|how about|then|also)(?: (?:at|in|the))*$").matches(left))) return null
         if (isNow) return Ask.Free(now.time, null, true, today, tamil)
-        fun day(of: Day?): LocalDate? = when (of) {
-            null -> null
-            is Day.In -> today.plusDays(of.days.toLong())
-            is Day.Weekday -> (0L..6).map(today::plusDays).first { it.dayOfWeek.value % 7 + 1 == of.day }
-            is Day.Date -> (0L..366).map(today::plusDays).firstOrNull { it.dayOfMonth == of.day && (of.month == null || it.monthValue == of.month + 1) }
-            is Day.Every -> null
-        }
-        val on = day(h.day); if (h.day != null && on == null) return null
+        val on = h.day?.let { CalendarTalk.on(it, now) }; if (h.day != null && on == null) return null
         val zone = now.zone.toZoneId()
         fun at(d: LocalDate, hour: Int, minute: Int = 0) = d.atTime(LocalTime.MIDNIGHT).plusHours(hour.toLong()).plusMinutes(minute.toLong()).atZone(zone).toInstant().toEpochMilli()
         val c = h.clock
@@ -131,6 +124,12 @@ object DayTalk {
             else -> null
         }
         return Ask.Free(from, to, false, d, tamil)
+    }
+    /** Whether one is free at the time and day in [h], which has a time. */
+    fun at(h: Times.Heard, now: PhoneNow, tamil: Boolean): Ask.Free? {
+        val zone = now.zone.toZoneId(); val on = h.day?.let { CalendarTalk.on(it, now) }; if (h.day != null && on == null) return null
+        val (from, d) = moment(h.clock ?: return null, on, DayBrief.today(now), now) { d, hour, minute -> d.atTime(LocalTime.MIDNIGHT).plusHours(hour.toLong()).plusMinutes(minute.toLong()).atZone(zone).toInstant().toEpochMilli() }
+        return Ask.Free(from, null, false, d, tamil)
     }
     private val asksFree = r("$B(?:free|busy|have|anything|something|any|meetings?|events?|appointments?|scheduled|on|got|calendar)$E|ஃப்ரீ|ப்ரீ|பிரீ|பிஸி|இருக்|உள்ள")
 

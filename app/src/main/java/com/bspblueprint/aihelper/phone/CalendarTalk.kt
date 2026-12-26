@@ -84,7 +84,7 @@ object CalendarTalk {
     private val AND = words("and what about how is on for the then also show me tell உம் என்ன எப்படி சொல்லு சொல்லுங்க சொல்லுங்கள் அப்போ")
 
     /** The next such day, today included. */
-    private fun on(day: Day, now: PhoneNow): LocalDate? {
+    internal fun on(day: Day, now: PhoneNow): LocalDate? {
         val today = DayBrief.today(now)
         return when (day) {
             is Day.In -> today.plusDays(day.days.toLong())

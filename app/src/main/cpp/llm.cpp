@@ -572,10 +572,28 @@ JNIEXPORT jstring JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeSystemInf
 }
 
 // Writes an answer to the chat. Each piece of text goes to callback.piece(byte[]), which returns false to stop.
+// Keeps what the model has read of the open chat while it reads something else, and gives it back at the end.
+struct Aside {
+    Kept chat;
+    bool on;
+    explicit Aside(bool wanted) : on(wanted && g->ctx && !g->seen.empty() && g->seen.size() <= 2048) {
+        if (!on) return;
+        chat.tokens = g->seen;
+        chat.state.resize(llama_state_seq_get_size(g->ctx, 0));
+        chat.state.resize(llama_state_seq_get_data(g->ctx, chat.state.data(), chat.state.size(), 0));
+    }
+    ~Aside() {
+        if (!on || chat.state.empty()) return;
+        forget_chat();
+        if (llama_state_seq_set_data(g->ctx, chat.state.data(), chat.state.size(), 0) > 0) g->seen = chat.tokens;
+        else forget_chat();
+    }
+};
+
 // Returns {result, prompt tokens, tokens reused, new tokens, ms reading, ms writing}.
 // result: 0 done, 1 stopped, -1 no model, -2 the chat is too long for the model's memory, -3 the model failed.
 JNIEXPORT jlongArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeChat(
-        JNIEnv *env, jobject, jint slot, jobjectArray jroles, jobjectArray jtexts, jint max_new, jfloat temp, jobject callback) {
+        JNIEnv *env, jobject, jint slot, jobjectArray jroles, jobjectArray jtexts, jint max_new, jfloat temp, jboolean aside, jobject callback) {
     std::lock_guard<std::mutex> hold(g_lock);
     FreeAgain free_again;
     g = &g_loaded[slot];
@@ -587,6 +605,7 @@ JNIEXPORT jlongArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeChat(
         return a;
     };
     if (!g->ctx) return give();
+    const Aside keeps(aside);
 
     std::vector<std::string> roles, texts;
     read_chat(env, jroles, jtexts, roles, texts);

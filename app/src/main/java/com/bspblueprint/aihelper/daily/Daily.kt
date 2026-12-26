@@ -37,7 +37,7 @@ class Daily(private val app: Context) {
         val loan = loan.takeIf { open }; val call = call.takeIf { open }; val which = which.takeIf { open }; val clearing = clearing.takeIf { open }
         asked = null; this.loan = null; this.call = null; this.which = null; this.clearing = null
         if (here.testing && here.last == null) trial = Lists(null)
-        val lists = if (here.testing) trial else lists
+        val lists = lists(here)
         val tamil = q.any { it in '\u0B80'..'\u0BFF' }
         if (call != null) when (val a = CallTalk.answer(q, call)) { CallTalk.Answer.No -> return Said(okay(tamil), CONTACTS); is CallTalk.Answer.Who -> return dial(a.who.name, a.who.number, tamil || call.wish.tamil, here); null -> Unit }
         if (which != null) which.second.filter { ListTalk.matches(q.trim().trimEnd('.', '!', '?'), DailyList("", listOf(it))).isNotEmpty() }.singleOrNull()?.let { lists.remove(which.first, listOf(it)); return list(ListTalk.removed(which.first, listOf(it.text), emptyList(), tamil)) }
@@ -47,6 +47,12 @@ class Daily(private val app: Context) {
         CallTalk.wish(q)?.let { return call(it, here) }
         return PhoneTalk.wish(q)?.let { control(it, here) }
     }
+
+    private fun lists(here: Here) = if (here.testing) trial else lists
+    // the same steps for what the model picked out of free wording, see Agent
+    fun run(d: ListTalk.Do, here: Here) = list(d, lists(here), here)
+    suspend fun run(w: CallTalk.Wish, here: Here) = call(w, here)
+    suspend fun run(d: PhoneTalk.Do, here: Here) = control(d, here)
 
     private fun okay(tamil: Boolean) = if (tamil) "சரி, எதையும் மாற்றவில்லை." else "Okay, I left it as it is."
     private fun list(text: String) = Said(text, LISTS)
@@ -116,6 +122,7 @@ class Daily(private val app: Context) {
         const val CONTACTS = "(I looked for a contact and opened the phone's dialer here. Contacts aren't shown to me.)"
         /** These answers came from what is the user's own: they aren't said with a voice from the internet, and don't go with a question to a website. */
         val PRIVATE = setOf(CalendarTalk.UNSEEN, LISTS, CONTACTS)
+        fun isPrivate(sent: String?) = sent != null && PRIVATE.any { it in sent }
         private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
         private val YES = r("^(?:yes|yeah|yep|ok|okay|sure|do it|please do|yes please|clear it|ஆமா|ஆமாம்|ஆம்|சரி|ஓகே)[ .!,]*(?:please|clear it|do it)?[ .!]*$")
         private val NO = r("^(?:no|nope|don't|do not|cancel|stop|leave it|never ?mind|வேண்டாம்|இல்லை|இல்ல|விடு)[ .!,]*(?:thanks|thank you|leave it|don't)?[ .!]*$")

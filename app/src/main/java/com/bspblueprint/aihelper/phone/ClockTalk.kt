@@ -195,6 +195,17 @@ object ClockTalk {
         return go(w.copy(heard = old.copy(clock = clock, seconds = h.seconds ?: old.seconds.takeIf { h.clock == null }, day = h.day ?: old.day, unclear = h.unclear, several = h.several, part = h.part ?: old.part)), now)
     }
 
+    /** For what the model picked out of free wording: the same questions and checks as for a request that the rules know. */
+    fun make(kind: Kind, heard: Heard, label: String, tamil: Boolean, now: PhoneNow): Step = go(Wish(kind, heard, label, tamil, reminds = kind == Kind.Task), now)
+
+    /** [act] as something that is still to be agreed to: "an alarm for 6:00 AM tomorrow, Sunday". */
+    fun offer(act: Act, now: PhoneNow, tamil: Boolean): String = when (act) {
+        is Act.Alarm -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d ${tamilTime(now, act.at)} மணிக்கு அலாரம்" else "an alarm for ${PhoneFacts.time(now, act.at)} $d" }
+        is Act.Timer -> if (tamil) "${long(act.seconds, true, forIt = true)} டைமர்" else "a timer for ${long(act.seconds, false)}"
+        is Act.Task -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d${if (act.timed) " ${tamilTime(now, act.at)} மணிக்கு" else ""} \u201c${act.title}\u201d நினைவூட்டல்" else "a reminder, \u201c${act.title}\u201d, ${if (act.timed) PhoneFacts.time(now, act.at) + " " else ""}$d" }
+        else -> ""
+    }
+
     private fun go(w: Wish, now: PhoneNow): Step {
         val h = w.heard; val ta = w.tamil
         fun ask(text: String, wish: Wish = w, yes: Wish? = null) = Step.Ask(text, Pending(wish, text, yes))

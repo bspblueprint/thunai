@@ -44,7 +44,7 @@ object Llm {
     private external fun nativeProgress(): Float
     private external fun nativeUnload(slot: Int)
     private external fun nativeSystemInfo(): String
-    private external fun nativeChat(slot: Int, roles: Array<String>, texts: Array<ByteArray>, maxNew: Int, temp: Float, callback: Pieces): LongArray
+    private external fun nativeChat(slot: Int, roles: Array<String>, texts: Array<ByteArray>, maxNew: Int, temp: Float, aside: Boolean, callback: Pieces): LongArray
 
     /** Only the first call counts. [build] is the file of the processor part to use; without it llama.cpp picks the best one for this processor. */
     fun init(nativeLibDir: String, build: String? = Tensor.PROCESSOR_BUILD.takeIf { Tensor.here && java.io.File(nativeLibDir, it).isFile }) = nativeInit(nativeLibDir, build ?: "")
@@ -90,13 +90,13 @@ object Llm {
     fun progress(): Float = nativeProgress()
     fun systemInfo(): String = nativeSystemInfo()
 
-    /** Writes the next answer of a chat, or with [maxNew] 0 only reads the chat. Slow: run it off the main thread. */
-    fun chat(slot: Int, messages: List<Pair<String, String>>, maxNew: Int, temp: Float, onText: (String) -> Boolean): ChatResult {
+    /** Writes the next answer of a chat, or with [maxNew] 0 only reads the chat. [aside]: this isn't the open chat, which stays read. Slow: run it off the main thread. */
+    fun chat(slot: Int, messages: List<Pair<String, String>>, maxNew: Int, temp: Float, aside: Boolean = false, onText: (String) -> Boolean): ChatResult {
         val r = nativeChat(
             slot,
             messages.map { it.first }.toTypedArray(),
             messages.map { it.second.toByteArray(Charsets.UTF_8) }.toTypedArray(),
-            maxNew, temp,
+            maxNew, temp, aside,
         ) { bytes -> onText(String(bytes, Charsets.UTF_8)) }
         return ChatResult(r[0].toInt(), r[1].toInt(), r[2].toInt(), r[3].toInt(), r[4], r[5]).also { Log.i("AiHelper", "answer: $it") }
     }
