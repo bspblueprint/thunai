@@ -31,11 +31,26 @@ class TamilVoicesTest {
 
     @Test fun keepsWhatWasChosen() {
         assertEquals("ta-in-x-tag-local", TamilVoices.inUse(google, "ta-in-x-tag-local")?.name)
-        assertEquals("ta-in-x-tad-network", TamilVoices.inUse(google, "ta-in-x-tad-network")?.name)
-        // an online one has one on the phone behind it, for when there is no internet
-        assertEquals("ta-in-x-tac-local", TamilVoices.offline(google, "ta-in-x-tad-network")?.name)
+        // someone who had picked an online voice gets the same speaker from the phone
+        assertEquals("ta-in-x-tad-local", TamilVoices.inUse(google, "ta-in-x-tad-network")?.name); assertNull(TamilVoices.online(google, "ta-in-x-tad-network"))
+        assertEquals("ta-in-x-tac-local", TamilVoices.inUse(google, "ta-in-x-tac-network")?.name)
+        // a speaker who is only there over the internet stays picked, with one on the phone behind it
+        val some = google.filter { it.name != "ta-in-x-tad-local" }
+        assertEquals("ta-in-x-tad-network", TamilVoices.inUse(some, "ta-in-x-tad-network")?.name); assertEquals("ta-in-x-tac-local", TamilVoices.offline(some, "ta-in-x-tad-network")?.name)
+        // a voice that was taken off the phone isn't replaced by its online copy, which would send out what it reads
+        assertEquals("ta-in-x-tac-local", TamilVoices.inUse(google.map { if (it.name == "ta-in-x-tad-local") it.copy(here = false) else it }, "ta-in-x-tad-local")?.name)
         // one that was removed from the phone
         assertEquals("ta-in-x-tac-local", TamilVoices.inUse(google, "ta-in-x-gone-local")?.name)
+    }
+
+    @Test fun listsEachSpeakerOnce() {
+        assertEquals(listOf("tac-local", "taf-local", "tad-local", "tag-local"), TamilVoices.sorted(TamilVoices.onePerSpeaker(google)).map { it.name.substringAfter("-x-") })
+        // online only when the phone doesn't have that speaker
+        val woman = listOf(v("ta-in-x-tac-local"), v("ta-in-x-tac-network", online = true), v("ta-in-x-tad-local", here = false), v("ta-in-x-tad-network", online = true), v("ta-in-x-taf-local", here = false))
+        assertEquals(listOf("tac-local", "tad-network", "taf-local"), TamilVoices.sorted(TamilVoices.onePerSpeaker(woman)).map { it.name.substringAfter("-x-") }.sortedBy { it != "tac-local" && it != "tad-network" })
+        val t = TamilVoices.titles(TamilVoices.onePerSpeaker(google)); assertEquals("no title twice", t.size, t.values.toSet().size)
+        // another engine's voices are different speakers, whatever their names begin with
+        val other = listOf(v("ta-IN-voice-a"), v("ta-IN-voice-b")); assertEquals(other, TamilVoices.onePerSpeaker(other)); assertEquals(setOf("Voice 1", "Voice 2"), TamilVoices.titles(other).values.toSet())
     }
 
     @Test fun namesThem() {

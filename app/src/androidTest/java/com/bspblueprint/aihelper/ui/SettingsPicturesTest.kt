@@ -18,7 +18,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +28,8 @@ import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bspblueprint.aihelper.AiApp
+import com.bspblueprint.aihelper.update.Release
+import com.bspblueprint.aihelper.update.UpdateState
 import com.bspblueprint.aihelper.voice.TamilVoice
 import com.bspblueprint.aihelper.voice.TamilVoices
 import org.junit.Assert.assertEquals
@@ -45,12 +46,12 @@ class SettingsPicturesTest {
 
     /** The test phone may have no Tamil voices, so these are made up, with the names of Google's. */
     @Test fun tamilVoicesCanBeReadAndPicked() {
-        val voices = TamilVoices.sorted(listOf("tag-local", "tac-network", "tac-local", "tad-local").map { TamilVoice("ta-in-x-$it", TamilVoices.sexByName("ta-in-x-$it"), 400, "network" in it, it != "tad-local") })
+        val voices = TamilVoices.sorted(TamilVoices.onePerSpeaker(listOf("tag-local", "tag-network", "tac-network", "tac-local", "tad-local").map { TamilVoice("ta-in-x-$it", TamilVoices.sexByName("ta-in-x-$it"), 400, "network" in it, it != "tad-local") }))
         var picked by mutableStateOf(TamilVoices.inUse(voices, null)?.name); var played = ""; var got = 0
         var text by mutableStateOf(1f)
         screen.setContent {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = text)) {
-                AppTheme("light") { Surface(color = MaterialTheme.colorScheme.background) { Box(Modifier.width(360.dp).testTag("card")) { TamilVoiceCard(voices, picked, { picked = it.name }, { played = it.name }, { got++ }) } } }
+                AppTheme("light") { Surface(color = MaterialTheme.colorScheme.background) { Box(Modifier.width(360.dp).testTag("card")) { TamilVoiceSection(voices, picked, true, { picked = it.name }, { played = it!!.name }) { got++ } } } }
             }
         }
         val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "pictures").apply { mkdirs() }
@@ -59,7 +60,7 @@ class SettingsPicturesTest {
             File(dir, "tamil-voices-$t.png").outputStream().use { screen.onNodeWithTag("card").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         // large text: each name stays on one or two lines, next to its button
-        for (n in listOf("Female voice", "Male voice 1", "Male voice 2")) screen.onAllNodesWithText(n, useUnmergedTree = true)[0].getUnclippedBoundsInRoot().let { b -> assertTrue("$n: $b", b.height < 54.dp && b.right <= 300.dp) }
+        for (n in listOf("Female voice", "Male voice 1", "Male voice 2")) screen.onNodeWithText(n, useUnmergedTree = true).getUnclippedBoundsInRoot().let { b -> assertTrue("$n: $b", b.height < 54.dp && b.right <= 300.dp) }
         text = 1f; screen.waitForIdle()
         screen.runOnIdle { assertEquals("ta-in-x-tac-local", picked) }
         screen.onNodeWithContentDescription("Play Male voice 2").performClick()
@@ -69,6 +70,29 @@ class SettingsPicturesTest {
         screen.onNodeWithText("Male voice 1").performClick()
         screen.runOnIdle { assertEquals("one that isn't downloaded can't be picked", "ta-in-x-tag-local", picked) }
         screen.onNodeWithText("Get it").performClick(); screen.runOnIdle { assertEquals(1, got) }
+    }
+
+    /** From finding a new version to installing it, as About shows it. */
+    @Test fun anUpdateCanBeInstalledAgain() {
+        val r = Release(140, "1.0.140", "https://example.org/a.apk", 42_000_000, null)
+        var state by mutableStateOf<UpdateState>(UpdateState.Found(r)); var text by mutableStateOf(1f); var look by mutableStateOf("light"); var installs = 0; var allowed by mutableStateOf(true); var asked = 0
+        screen.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale = text)) {
+                AppTheme(look) { Surface(color = MaterialTheme.colorScheme.background) { Box(Modifier.width(360.dp).testTag("card")) { UpdateSection(state, allowed, {}, { installs++ }) { asked++ } } } }
+            }
+        }
+        val dir = File(InstrumentationRegistry.getInstrumentation().targetContext.filesDir, "pictures").apply { mkdirs() }
+        val button = mapOf(UpdateState.Found(r) to "Download and install", UpdateState.Ready(r, "Downloaded, but not installed yet.") to "Install", UpdateState.Asking(r) to "Ask again")
+        button.entries.forEachIndexed { i, (s, name) ->
+            state = s; screen.waitForIdle()
+            screen.onNodeWithText(name).performClick(); screen.runOnIdle { assertEquals(name, i + 1, installs) }
+            for ((l, t) in listOf("light" to 1f, "dark" to 1f, "light" to 1.5f)) {
+                look = l; text = t; screen.waitForIdle()
+                File(dir, "$l-$t-update-$i.png").outputStream().use { screen.onNodeWithTag("card").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
+            }
+            text = 1f
+        }
+        allowed = false; screen.waitForIdle(); screen.onNodeWithText("Allow installing updates").performClick(); screen.runOnIdle { assertEquals(1, asked); assertEquals(3, installs) }
     }
 
     @Test fun everyPageOpensAndCanBeRead() {
@@ -100,7 +124,7 @@ class SettingsPicturesTest {
             assertTrue("${p.title}: $b", b.height < 54.dp && b.right <= 330.dp)
         }
         text = 1f; screen.waitForIdle()
-        screen.onNodeWithText("Look").performClick()
+        screen.onNodeWithText("Appearance").performClick()
         screen.runOnIdle { assertEquals(SettingsPart.Look, part) }
         val before = hub.theme
         screen.onNodeWithText("Dark").performClick()

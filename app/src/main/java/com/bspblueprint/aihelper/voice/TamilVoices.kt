@@ -14,8 +14,8 @@ object TamilVoices {
     private val women = setOf("tac", "taf")
     private val men = setOf("tad", "tag")
 
-    /** The letters for the speaker in a name like ta-in-x-tac-local, or the whole name. The same speaker can have an offline and an online voice. */
-    private fun speaker(name: String) = name.lowercase().let { it.substringAfter("-x-", it).substringBefore('-') }
+    /** Who speaks, by a name like ta-in-x-tac-local: Google has the same speaker as a voice for the phone (local) and as one that needs the internet (network). */
+    private fun speaker(name: String) = name.lowercase().removeSuffix("-local").removeSuffix("-network").let { it.substringAfter("-x-", it) }
 
     fun sexByName(name: String): Sex? = when {
         speaker(name) in women || "female" in name.lowercase() -> Sex.Female
@@ -29,19 +29,24 @@ object TamilVoices {
     /** Google also lists "ta-IN-language", which is one of the others once more. It is left out when there are others. */
     fun worthListing(names: List<String>): List<String> = names.filterNot { it.endsWith("-language", ignoreCase = true) }.ifEmpty { names }
 
+    /** Each speaker once: the voice on the phone, else the one that needs the internet, else the one that can be downloaded. */
+    fun onePerSpeaker(all: List<TamilVoice>): List<TamilVoice> = all.groupBy { speaker(it.name) }.values.map { same -> same.firstOrNull { it.here && !it.online } ?: same.firstOrNull { it.online } ?: same.first() }
+
     /** What is shown: on the phone first, then those to download, then those that need the internet; women before men. */
     fun sorted(all: List<TamilVoice>): List<TamilVoice> = all.sortedWith(compareBy({ it.online }, { !it.here }, { it.sex?.ordinal ?: 9 }, { -it.quality }, { it.name }))
 
-    /** The one that reads without the internet: [chosen] if it can, else a woman's, else the best there is. */
-    fun offline(all: List<TamilVoice>, chosen: String?): TamilVoice? = sorted(all).filter { !it.online && it.here }.let { l -> l.firstOrNull { it.name == chosen } ?: l.firstOrNull() }
+    /** The one that reads without the internet: [chosen] if it can, else a woman's, else the best there is. The same speaker counts, whichever of the two voices was picked. */
+    fun offline(all: List<TamilVoice>, chosen: String?): TamilVoice? = sorted(all).filter { !it.online && it.here }.let { l -> l.firstOrNull { it.name == chosen } ?: l.firstOrNull { sameSpeaker(it, chosen) } ?: l.firstOrNull() }
 
-    /** The chosen voice if it is one that needs the internet. */
-    fun online(all: List<TamilVoice>, chosen: String?): TamilVoice? = all.firstOrNull { it.name == chosen && it.online }
+    private fun sameSpeaker(v: TamilVoice, chosen: String?) = chosen != null && speaker(v.name) == speaker(chosen)
+
+    /** The chosen voice, if it needs the internet and the phone doesn't have that speaker. Never without having been picked: what it reads is sent out. */
+    fun online(all: List<TamilVoice>, chosen: String?): TamilVoice? = onePerSpeaker(all).firstOrNull { it.online && it.name == chosen }
 
     /** The one that is marked in the list. */
     fun inUse(all: List<TamilVoice>, chosen: String?): TamilVoice? = online(all, chosen) ?: offline(all, chosen)
 
-    /** "Female voice", numbered where there are several speakers. One speaker's offline and online voices have the same number, and it stays the same after a download. */
+    /** "Female voice", numbered where there are several speakers. A speaker's number stays the same after a download. */
     fun titles(all: List<TamilVoice>): Map<String, String> = all.groupBy { it.sex }.flatMap { (sex, same) ->
         val speakers = same.map { speaker(it.name) }.distinct().sorted()
         same.map { v -> v.name to (sex?.let { "${it.name} voice" } ?: "Voice") + if (speakers.size > 1) " ${speakers.indexOf(speaker(v.name)) + 1}" else "" }

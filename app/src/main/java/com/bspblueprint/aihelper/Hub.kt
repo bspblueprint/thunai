@@ -126,7 +126,7 @@ class Hub(private val app: Application) {
     val chats = Chats(app.filesDir)
     private val scope = MainScope()
     private val main = Handler(Looper.getMainLooper())
-    val updater = Updater(app, scope, store).also { Updater.current = it }
+    val updater = Updater(app, scope, store).also { Updater.current = it; it.begin() }
 
     var model by mutableStateOf<ModelState>(ModelState.Missing); private set
     /** Speech to text: the part of the voice that has to be downloaded before someone can speak to the app. */

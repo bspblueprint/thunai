@@ -105,12 +105,12 @@ class PixelPicturesTest {
         var look by mutableStateOf("light")
         try {
             screen.setContent { CompositionLocalProvider(LocalDensity provides Density(2.15f, 1f)) { AppTheme(look) { Surface(Modifier.requiredSize(412.dp, 924.dp).testTag("phone"), color = MaterialTheme.colorScheme.background) { SettingsScreen(h, SettingsPart.Models) {} } } } }
-            screen.onNodeWithText("Processor only").performScrollTo(); picture("light-pixel-chip-failed")
+            screen.onNodeWithText("Processor").performScrollTo(); picture("light-pixel-chip-failed")
             screen.onNodeWithText("Try the graphics chip again").assertIsDisplayed()
             inst.runOnMainSync { h.chooseChip(false) }
             screen.waitUntil(400_000) { h.model != ModelState.Loading }
-            for (l in listOf("light", "dark")) { look = l; screen.onNodeWithText("Processor only").performScrollTo(); picture("$l-pixel-chip-choice") }
-            screen.onNodeWithText("Graphics chip (fastest)").assertIsDisplayed()
+            for (l in listOf("light", "dark")) { look = l; screen.onNodeWithText("Processor").performScrollTo(); picture("$l-pixel-chip-choice") }
+            screen.onNodeWithText("Graphics chip").assertIsDisplayed()
         } finally { Store(inst.targetContext).apply { useChip = true; tried = null }; Lite.unload(); Llm.unload(0) }
     }
 

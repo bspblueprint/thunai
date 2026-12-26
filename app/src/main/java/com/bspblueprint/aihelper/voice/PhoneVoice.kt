@@ -45,7 +45,7 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     @Volatile private var voices: Map<Tongue, Pick> = emptyMap()
     /** A voice, or only its language with an engine that doesn't list its voices. */
     private class Pick(val voice: Voice?, val locale: Locale)
-    /** Every Tamil voice the engine has. [chosen] is the name of the one that was picked in the app; without one, a woman's voice speaks. */
+    /** The Tamil voices the engine has, each speaker once. [chosen] is the name of the one that was picked in the app; without one, a woman's voice speaks. */
     @Volatile var tamil: List<TamilVoice> = emptyList(); private set
     @Volatile var chosen: String? = null
         set(v) { field = v; picks[TamilVoices.offline(tamil, v)?.name]?.let { voices = voices + (Tongue.Tamil to it) } }
@@ -113,7 +113,7 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
             if (record("வணக்கம். இன்று எப்படி இருக்கிறீர்கள்?", picks.getValue(n), f) == null) TamilVoices.sexByTone(runCatching { Tone.of(Recording.read(f)) }.getOrNull())?.let { heard[n] = it }
             f.delete()
         }
-        tamil = names.map { n -> all.getValue(n).let { TamilVoice(n, TamilVoices.sexByName(n) ?: heard[n], it.quality, it.isNetworkConnectionRequired, here(it)) } }
+        tamil = TamilVoices.onePerSpeaker(names.map { n -> all.getValue(n).let { TamilVoice(n, TamilVoices.sexByName(n) ?: heard[n], it.quality, it.isNetworkConnectionRequired, here(it)) } })
     }
 
     private fun find(t: Tongue): Pick? {

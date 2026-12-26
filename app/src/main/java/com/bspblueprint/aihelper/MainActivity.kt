@@ -56,5 +56,5 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() { hub.askForCalendar = null; afterCalendar?.invoke(false); afterCalendar = null; super.onDestroy() }
     override fun onStart() { super.onStart(); hub.shown(true) }
     override fun onStop() { hub.shown(false); super.onStop() }
-    override fun onResume() { super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading() }
+    override fun onResume() { super.onResume(); hub.updater.back(); hub.keepDownloading() }
 }
