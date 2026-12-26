@@ -156,6 +156,7 @@ private fun Drawer(hub: Hub, go: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Thunai", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         DrawerRow("New chat", R.drawable.ic_new, bold = true) { hub.newChat(); go(Page.Chat) }
+        DrawerRow("English practice", R.drawable.ic_practice) { hub.startPractice(); go(Page.Chat) }
         DrawerRow("Notes", R.drawable.ic_note) { go(Page.Notes) }
         DrawerRow("Settings", R.drawable.ic_settings) { go(Page.Settings) }
         Spacer(Modifier.height(12.dp))
@@ -237,6 +238,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             }
         }
         if (hub.askForTamil) TamilVoiceOffer(hub)
+        hub.practice?.let { PracticeBar(it, enabled = !hub.busy && hub.waiting == null, onTopic = { t -> hub.send(t) }) { hub.send("Stop practice") } }
         VoiceLine(hub)
         InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
     }
@@ -254,6 +256,7 @@ private fun Welcome(hub: Hub) {
         Text(if (hub.store.useWeb) "The AI runs on this phone. When it looks up a small thing online, the answer shows what was sent." else "Runs on this phone. Nothing you type or say leaves it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(22.dp))
         listOf(
+            "Let's practise English",
             "Correct my English: I am having two brothers.",
             "Make this professional: send me the file fast.",
             "ITC share price and fundamentals",
@@ -371,6 +374,19 @@ private fun TypingDots() {
 private fun copy(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("text", text))
     Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+}
+
+/** While an English practice talk is on: what it is about, and how to end it. [topic] is empty until one is picked; the topics are buttons then. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+internal fun PracticeBar(topic: String, enabled: Boolean, onTopic: (String) -> Unit, onStop: () -> Unit) {
+    if (topic.isEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.bspblueprint.aihelper.english.Practice.Topic.entries.forEach { t -> OutlinedButton(onClick = { onTopic(t.title) }, enabled = enabled) { Text(t.title) } }
+    }
+    else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("English practice: $topic", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onStop, enabled = enabled) { Text("Stop practice") }
+    }
 }
 
 /** An answer was in Tamil, and the phone has no voice for it. */

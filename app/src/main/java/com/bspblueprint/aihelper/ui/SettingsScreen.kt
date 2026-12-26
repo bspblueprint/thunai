@@ -292,7 +292,7 @@ private fun ModelsPage(hub: Hub) {
     Card {
         var threads by remember { mutableStateOf(hub.store.threads) }
         Choices(listOf(0, 2, 4, 6).map { it to if (it == 0) "Auto" else "$it" }, threads) { threads = it; hub.setThreads(it) }
-        Note(if (hub.big == Models.GEMMA_LITE) "Only for ${Models.LFM.name}, which does short corrections. Where Gemma 4 answers is picked above." else "Auto uses what was fastest on this phone, or its ${hub.cores.count} fast cores until that is known. Try 2 if the phone gets hot.")
+        Note(if (hub.big == Models.GEMMA_LITE) "Only for ${Models.LFM.name}, which does short rewordings. Where Gemma 4 answers is picked above." else "Auto uses what was fastest on this phone, or its ${hub.cores.count} fast cores until that is known. Try 2 if the phone gets hot.")
     }
 }
 

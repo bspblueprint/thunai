@@ -369,18 +369,19 @@ class OnPhoneTest {
             val a = hub.messages.last()
             Log.i("AiHelperTest", "daily: '$q' shown after $first ms, in $steps steps, ${a.stats}: ${a.text.replace("\n", " / ")}")
             assertTrue("$q: ${a.text}", must in a.text.lowercase())
-            assertTrue("words should show as they are written: $steps", steps > 1)
-            assertEquals(q, if (q.startsWith("Correct")) Models.LFM.short else Models.GEMMA.short, a.model)
+            // a correction shows at once, when it has been compared with the sentence
+            assertTrue("words should show as they are written: $steps", steps > 1 || q.startsWith("Correct"))
+            assertEquals(q, Models.GEMMA.short, a.model)
         }
         // the button under an answer of the small model
-        inst.runOnMainSync { hub.newChat(); hub.send("Correct this: she go to office daily") }
+        inst.runOnMainSync { hub.newChat(); hub.send("Reword this: I am very hungry now") }
         until("the small answer") { hub.messages.size == 2 && !hub.busy }
         assertEquals(Models.LFM.short, hub.messages.last().model)
         inst.runOnMainSync { hub.askBig() }
         until("the big answer") { hub.messages.size == 3 && !hub.busy && hub.messages.last().text.isNotEmpty() }
         Log.i("AiHelperTest", "daily: asked again: '${hub.messages[1].text}' and then ${hub.messages.last().model}: '${hub.messages.last().text.replace("\n", " / ")}' ${hub.messages.last().stats}")
         assertEquals(Models.GEMMA.short, hub.messages.last().model)
-        inst.runOnMainSync { hub.send("And what is the past tense of it?") }
+        inst.runOnMainSync { hub.send("And what is the opposite of it?") }
         until("a follow-up") { hub.messages.size == 5 && !hub.busy }
         assertEquals("a question about the last answer isn't for the small model", Models.GEMMA.short, hub.messages.last().model)
         Log.i("AiHelperTest", "daily: follow-up: ${hub.messages.last().text.replace("\n", " / ")} ${hub.messages.last().stats}")

@@ -20,10 +20,14 @@ class Msg(val role: String, text: String, var sent: String? = null, sources: Lis
     /** Where the answer was looked up online, and the words that were sent for that. */
     var web by mutableStateOf(web)
     var commands by mutableStateOf(commands)
+    /** On an answer of Thunai: that an English practice talk begins or ends with it, see [com.bspblueprint.aihelper.english.Practice]. */
+    var practice: String? = null
+    /** On a message of the user: the same sentence in right English, when it was checked. The same words when they were right. */
+    var right: String? = null
     /** How long it took until the first word was said aloud. Only shown, not kept. */
     var voice by mutableStateOf("")
 
-    fun toJson() = JSONObject().put("role", role).put("text", text).put("sent", sent).put("sources", JSONArray(sources)).put("stats", stats).put("model", model).put("web", web).put("photo", photo).apply { if (commands.isNotEmpty()) put("commands", JSONArray(commands)); if (cards.isNotEmpty()) put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } }); if (plan != null) put("plan", plan.toJson()) }
+    fun toJson() = JSONObject().put("role", role).put("text", text).put("sent", sent).put("sources", JSONArray(sources)).put("stats", stats).put("model", model).put("web", web).put("photo", photo).put("practice", practice).put("right", right).apply { if (commands.isNotEmpty()) put("commands", JSONArray(commands)); if (cards.isNotEmpty()) put("cards", JSONArray().apply { cards.forEach { put(it.toJson()) } }); if (plan != null) put("plan", plan.toJson()) }
 
     companion object {
         fun fromJson(o: JSONObject) = Msg(
@@ -31,7 +35,10 @@ class Msg(val role: String, text: String, var sent: String? = null, sources: Lis
             o.strings("sources"), o.optString("stats"), o.optString("model"), o.optString("web"), o.strings("commands"), o.optString("photo").takeIf { o.has("photo") && !o.isNull("photo") },
             o.optJSONArray("cards")?.let { a -> (0 until a.length()).mapNotNull { runCatching { StockCard.fromJson(a.getJSONObject(it)) }.getOrNull() } }.orEmpty(),
             o.optJSONObject("plan")?.let { p -> runCatching { PlanCard.fromJson(p) }.getOrNull() },
-        )
+        ).apply {
+            practice = o.optString("practice").takeIf { o.has("practice") && !o.isNull("practice") }
+            right = o.optString("right").takeIf { o.has("right") && !o.isNull("right") }
+        }
         private fun JSONObject.strings(name: String) = optJSONArray(name)?.let { a -> (0 until a.length()).map { a.getString(it) } } ?: emptyList()
     }
 }

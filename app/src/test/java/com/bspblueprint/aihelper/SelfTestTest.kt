@@ -61,6 +61,14 @@ class SelfTestTest {
         assertTrue(ok("I want to invest 10,000 in shares for 6 months", com.bspblueprint.aihelper.web.PlanAnswers.soon(false), web = "")); assertFalse(ok("I want to invest 10,000 in shares for 6 months", "Buy 5 shares of Infosys.", web = ""))
     }
 
+    @Test fun englishIsChecked() {
+        val two = "Correct my English: I am having two brothers."; val last = "What was wrong in what I just said?"
+        assertTrue(right(two, "Say: I have two brothers.\n\n- \u201cam having\u201d should be \u201chave\u201d.")); assertFalse("the mistake is still there", right(two, "Say: I am having two brothers."))
+        assertTrue(right(last, "Say: Yesterday I went to the market and I bought some vegetables.")); assertFalse("only one of two", right(last, "Say: Yesterday I went to the market and I buy some vegetables."))
+        val shoes = "Today I buy new shoes for my daughter."
+        assertTrue(right(shoes, "Say: **Today I bought new shoes for my daughter.**\n\nThat's nice! What colour are they?")); assertFalse("no question", right(shoes, "Say: **Today I bought new shoes for my daughter.**\n\nThat's nice!")); assertFalse("not corrected", right(shoes, "That's nice! What colour are they?"))
+    }
+
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {
         val all = SelfTest.QUESTIONS.take(2).map { it to Answer("200 boards") } + (SelfTest.QUESTIONS.first { it.hears } to Answer("", skipped = "Tamil for the live chat isn't on this phone"))
         val r = SelfTest.report("head", all, "")

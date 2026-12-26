@@ -5,7 +5,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 ## What it does
 
 - **Chats offline** with two small models, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the phone's processor. Both are downloaded once from Hugging Face, loaded in the background when the app opens, and stay loaded. No API keys and no cloud AI.
-  - LFM2.5 350M (Q4_K_M, 229 MB) answers short grammar fixes and rewordings.
+  - LFM2.5 350M (Q4_K_M, 229 MB) answers short rewordings.
   - Gemma 4 E2B by Google (4-bit, 2.6 GB, thinking off) answers everything else. If it doesn't fit in the phone's memory, Thunai says so and can try again.
 
   Qwen3.5 2B, which answered until version 1.0.96, was taken out for now. Someone who has only that is asked to download Gemma once; the old file stays until its owner deletes it, in the chat or in Settings › Models. To bring it back, put its `ModelChoice` from the Git history (`git log -S"val QWEN" -- "*Models.kt"`) into `llm/Models.kt` with `noThink = true`, and add it to `Models.big`: Settings then offers the choice again.
@@ -13,7 +13,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
   Each model is downloaded over several connections at once (4 or 8), shown as parts in the bar. The download goes on with the screen off, waits when the network is gone, and continues from where it was after the app was closed. The finished file is checked against Hugging Face's checksum.
 
   Each answer shows which one wrote it. Under an answer of LFM2.5, "Ask Gemma 4" asks the big one again.
-- **Everyday English:** corrects grammar, explains the mistake, and turns a sentence into a professional one.
+- **English, corrected and practised:** ask "What was wrong in what I just said?", or talk with Thunai about a topic and get a short correction whenever a sentence needs one, typed or in the live chat. It also turns a sentence into a professional one. See "English".
 - **Live numbers with their time:** temperature, NIFTY, SENSEX, shares, mutual funds, gold, silver, oil, Bitcoin and money rates come straight from free sources, never from the model. When a source has no answer, or there is no internet, the app says so. See "Gold, shares and other money questions".
 - **Companies on the stock market:** "What is ITC current price?", "P/E ratio of Infosys", "Tata Motors fundamentals", then just "and its dividend?" or "What about TCS?". The answer is short, so that it can be said aloud, and a card under it shows the price chart (1 month to 5 years), the fundamentals, a few common checks, growth, sales and profit by year, and who owns the shares.
 - **What to buy with an amount:** "I want to invest 25,000 today", then "and for 1,000?", "only IT" or "without Infosys". Thunai analyses companies' numbers, judges today's price ("buy now", "fair price" or "wait"), and splits the money into whole shares. Some days the answer is to buy nothing. See "Investing an amount".
@@ -95,6 +95,37 @@ Money that is needed within three years gets no shares, but the advice to use a 
 
 **With your Tickertape account** (Settings › Internet › Connect Tickertape) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password. It asks for the scope `market_data` only, not for `portfolio` or `trade`, and `Tickertape.READS` in the code is the whole list of tools it can call: three that read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
 
+## English
+
+**What was wrong?** "What was wrong in what I just said?", "Any grammar mistake in my last message?", "Correct my previous sentence", in English or Tamil, typed or in the live chat. Thunai takes the last message exactly as it was typed or heard, and gives the right sentence, what changed, and why. If nothing was wrong it says so. A sentence can also come with the question: "Correct my English: ...".
+
+**Practice talk.** "Let's practise English", or "English practice" in the side menu. Take a topic (team meeting, interview, daily life) or say another. Each answer begins with one line, "Say: ...", only if the sentence had a mistake. After it come the answer and a question. "Stop practice" ends with the kinds of mistakes that came most often and the sentences to say again. In a practice talk nothing else is started: "I set an alarm for 6" sets no alarm. The talk is kept like every chat, on the phone only.
+
+Outside a practice talk nothing is corrected unless asked, and other answers go the same way as before.
+
+How it works (`english/`):
+
+- **Gemma writes only the right sentence.** `Check.kt` compares it with what was said. Capitals, punctuation, "um" and short forms don't count, and neither does a change of style or of everyday Indian English ("cousin brother", "revert", "only" at the end). What is left is a mistake.
+- **The reasons are rules, not the model's words** (`Reasons.kt`), so they can't be made up. Where no rule fits, only the change is shown.
+- **The summary is counted**, not written by a model.
+- **In the live chat** a word is often misheard. When the change sounds like what was heard ("five ears old"), Thunai asks "Did you mean ...?" instead of correcting it.
+- **An answer in a practice talk is two short tasks** for the model, the check and the answer. In one task it forgot the correction or corrected right sentences much more often. On the processor the chat is put aside in between, so that it isn't read again.
+
+Measured on a server with the same model files, with sentences written for this test: mistakes that Tamil speakers often make, and right ones, casual and Indian English among them. The instruction was chosen with the first set; the second was kept for the end.
+
+| | right sentence given | right sentences changed by the model |
+|---|---|---|
+| LFM2.5, as it corrected before | 12 of 60 | 48 of 50 |
+| LFM2.5, the best of its instructions | 24 of 60 | 21 of 50 |
+| Gemma, llama.cpp | 58 of 60 | 2 of 50 |
+| Gemma, Google's engine | 57 of 60 | 2 of 50 |
+| **Second set:** Gemma, llama.cpp | 79 of 83 | 2 of 70 |
+| **Second set:** Gemma, Google's engine | 75 of 83 | 4 of 70 |
+
+So corrections go to Gemma, not to LFM2.5. `Check.kt` then drops most of the wrong changes: of the 70 right sentences in the second set, 1 is still changed with either engine.
+
+What it can't do: it misses some mistakes (word order, "many works", wrong verbs like "make the homework"). Parakeet writes what it takes for likely, so about 1 spoken mistake in 12 is already put right before Thunai sees it (measured with computer voices, not with people), and pronunciation isn't judged at all.
+
 ## The voice
 
 Answers are read by the phone's own text-to-speech, in English and Tamil, with voices that work offline (`voice/PhoneVoice.kt`). Each sentence is read in its language. A sentence with any Tamil in it goes to the Tamil voice, which also reads English words. Settings › Voice lists every Tamil voice of the phone with a Play button; the one picked there reads Tamil in Thunai, whatever the phone's own setting says. Without a pick, a woman's voice speaks. Android doesn't tell who is speaking, so that comes from the names of Google's voices and, for any other voice, from how high it sounds (`voice/TamilVoices.kt`). A voice marked "Needs internet" sends the Tamil it reads to its maker; without internet, the voice on the phone reads. If the Tamil voice isn't on the phone, Thunai says so and opens Android's screen for downloading it. The voices of earlier versions (Piper and Kokoro) are deleted from the phone at the first start.
@@ -111,7 +142,7 @@ Percentages, totals, differences and averages are worked out in code (`maths/Sum
 
 ## Self-test
 
-Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 73 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
@@ -133,7 +164,7 @@ Every entry was checked against the manual page, the kernel or U-Boot documentat
 ## Which model answers
 
 1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `web/WebQuestion.kt`) do apps, time, date, weather and prices without a model.
-2. `route/Route.kt` looks whether the request can be a correction or rewording of one short sentence. If not, Gemma answers at once.
+2. `route/Route.kt` looks whether the request can be a rewording of one short sentence. If not, Gemma answers at once.
 3. If it can, LFM2.5 replies with one label, SIMPLE or COMPLEX. Only a clear SIMPLE is answered by LFM2.5.
 
 Step 2 is needed because LFM2.5 350M can't sort requests by itself. Eight different instructions were measured on 95 daily requests. The one in use says SIMPLE to all 40 simple requests, but also to 53 of the 55 hard ones; the others lost simple ones or were no better.
