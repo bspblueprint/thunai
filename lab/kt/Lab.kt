@@ -18,12 +18,12 @@ fun ask(chat: List<Pair<String, String>>, n: Int, temp: Double = 0.0, seed: Int 
 /** The way of the app, see Hub.explain. */
 fun main(a: Array<String>) {
     val rows = a[0].split(' ').flatMap { File(it).readLines() }.filter { it.isNotBlank() }.map { it.split("\t") }.filterIndexed { i, _ -> i % a[2].toInt() == a[1].toInt() }
-    val all = a.getOrNull(3) == "all"
+    val all = a.getOrNull(3) in setOf("all", "short"); val short = a.getOrNull(3) == "short"
     val pool = Executors.newFixedThreadPool(4)
     rows.map { (id, _, q) -> pool.submit(Callable {
         val code = if (all) null else Tutor.solve(q)
         if (code != null) return@Callable listOf(id, "code", "0", "0", "0", code.answer, "", code.text())
-        val ta = Tutor.isTamil(q); val lines = MathLines(ta) {}; val chat = MathPrompt.chat(q, false, null); var turn = chat; var wrote = 0; var goes = 0
+        val ta = Tutor.isTamil(q); val lines = MathLines(ta) {}; val chat = MathPrompt.chat(q, short, null); var turn = chat; var wrote = 0; var goes = 0
         while (true) { val g = ask(turn, 400); wrote += g.wrote; lines.add(g.text); lines.end(); val s = lines.slip ?: break; if (++goes > 3) break; turn = MathPrompt.goOn(chat, lines, s); lines.goOn() }
         val g2 = ask(MathPrompt.inSigns(q), 120); wrote += g2.wrote
         val second = MathCheck.setup(g2.text); val answer = MathCheck.answer(lines.text)
