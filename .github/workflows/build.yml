@@ -203,6 +203,17 @@ jobs:
           adb logcat -d -s AiHelperTest AiHelper AndroidRuntime | tail -60 | cut -c1-600
           grep -q "^OK (" bubble.txt
           tools/test-background-mic.sh
+      # a new process again: the first question comes while the models are still being loaded
+      - name: The phone's assistant
+        if: success() || failure()
+        run: |
+          p=com.bspblueprint.aihelper; t=$p.test/androidx.test.runner.AndroidJUnitRunner
+          adb shell am instrument -w -e class $p.AssistantOnPhoneTest#a_recordings $t
+          adb logcat -c
+          adb shell am instrument -w -e class $p.AssistantOnPhoneTest $t | tee assistant.txt
+          adb logcat -d -s AiHelperTest AiHelper TestRunner | tail -60 | cut -c1-600
+          grep -q "^OK (" assistant.txt
+          tools/test-assistant.sh
       - name: Pictures of the screens
         if: always()
         run: |

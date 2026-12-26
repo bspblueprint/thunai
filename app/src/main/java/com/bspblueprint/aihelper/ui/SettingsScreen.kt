@@ -78,6 +78,7 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Models("Models", R.drawable.ic_chip),
     Voice("Voice", R.drawable.ic_voice),
     Speech("Speech to text", R.drawable.ic_mic),
+    Assistant("Assistant button", R.drawable.ic_assistant),
     Internet("Internet", R.drawable.ic_globe),
     Look("Look", R.drawable.ic_look),
     Brief("Morning brief", R.drawable.ic_day),
@@ -96,6 +97,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Models -> ModelsPage(hub)
                 SettingsPart.Voice -> VoicePage(hub)
                 SettingsPart.Speech -> SpeechPage(hub)
+                SettingsPart.Assistant -> AssistantPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
                 SettingsPart.Look -> LookPage(hub)
                 SettingsPart.Brief -> BriefPage(hub)
@@ -123,6 +125,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
         is VoiceState.Problem -> "Needs attention"
         else -> "Starting…"
     }
+    SettingsPart.Assistant -> if (hub.assistant.chosen) "Opens Thunai, listening" else "Doesn't open Thunai"
     SettingsPart.Internet -> if (hub.store.useWeb) "Looks up small things online" else "Off, nothing is looked up"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
@@ -133,7 +136,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
 @Composable
 private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
     listOf(
-        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet),
+        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Assistant, SettingsPart.Internet),
         listOf(SettingsPart.Brief, SettingsPart.Look, SettingsPart.Updates, SettingsPart.About),
     ).forEach { group ->
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
