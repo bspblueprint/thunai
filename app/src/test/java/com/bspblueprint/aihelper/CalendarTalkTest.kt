@@ -28,7 +28,7 @@ class CalendarTalkTest {
     @Test fun inTamil() = all(
         "இன்னைக்கு என் நாள் எப்படி இருக்கு?" to "0 ta", "என் நாள் எப்படி இருக்கு" to "0 ta", "இன்றைய நாள் எப்படி இருக்கு" to "0 ta", "இன்று என் காலண்டரில் என்ன இருக்கிறது?" to "0 ta", "நாளைக்கு என் காலண்டரில் என்ன இருக்கு" to "1 ta", "இன்னைக்கு என்ன மீட்டிங் இருக்கு" to "0 ta",
         "நாளைக்கு எனக்கு மீட்டிங் இருக்கா?" to "1 ta", "இன்றைய நிகழ்ச்சிகள் என்ன" to "0 ta", "இன்று என்ன நிகழ்வுகள் உள்ளன" to "0 ta", "எனக்கு நாளைக்கு என்ன இருக்கு" to "1 ta", "இன்னைக்கு என்ன பிளான்" to "0 ta", "இன்னைக்கு என்ன வேலை இருக்கு" to "0 ta", "நாளை நான் ஃப்ரீயா" to "1 ta",
-        "calendar ல இன்னைக்கு என்ன இருக்கு" to "0 ta", "என் calendar படி" to "0 ta", "வெள்ளிக்கிழமை என்ன மீட்டிங் இருக்கு" to "6 ta", "innaiku enna meeting irukku" to "0", "en calendar la enna iruku" to "0", "naalaiku enaku enna irukku" to "1",
+        "calendar ல இன்னைக்கு என்ன இருக்கு" to "0 ta", "என் calendar படி" to "0 ta", "வெள்ளிக்கிழமை என்ன மீட்டிங் இருக்கு" to "6 ta", "innaiku enna meeting irukku" to "0", "en calendar la enna iruku" to "0", "இன்று என் நாள் எப்படி இருக்கு?" to "0 ta", "naalaiku enaku enna irukku" to "1",
     )
 
     /** One day at a time, and nothing made up. */
