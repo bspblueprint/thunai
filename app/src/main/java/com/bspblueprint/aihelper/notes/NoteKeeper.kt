@@ -33,8 +33,9 @@ class NoteKeeper(val notes: Remembered) {
     fun act(q: String, now: PhoneNow, last: String?, /** "My notes" can also be the files that were added. */ files: Boolean = false): Said? {
         val before = open?.takeIf { it.second == last }?.first; val saved = lastSaved?.takeIf { it.second == last }?.first
         open = null; lastSaved = null
-        val ta = isTamil(q) || last != null && before != null && isTamil(last)
-        if (before != null) answered(q, before, now, ta)?.let { return it }
+        val ta = isTamil(q)
+        // "ok" is an answer in the language of the question
+        if (before != null) answered(q, before, now, ta || isTamil(last.orEmpty()))?.let { return it }
         return when (val w = NoteTalk.wish(q) ?: return null) {
             is NoteTalk.Wish.Save -> save(w, now, ta)
             NoteTalk.Wish.SaveWhat -> ask(Open.What, if (ta) "எதை நினைவில் வைக்க வேண்டும்? ஒரே வாக்கியத்தில் சொல்லுங்கள்." else "What should I remember? Say it in one sentence.")
@@ -176,7 +177,7 @@ class NoteKeeper(val notes: Remembered) {
     /** What is said when [q] can only be answered from a note, and there is none. [talked]: what was said in this chat before, where the answer may stand. */
     fun nothing(q: String, talked: List<String>): Said? {
         val a = NoteTalk.ask(q) ?: return null
-        if (!a.sure && !NoteTalk.onlyFromUser(q)) return null
+        if ((!a.sure || NoteTalk.mayBeOrdinary(q)) && !NoteTalk.onlyFromUser(q)) return null
         val here = talked.flatMap { NoteWords.terms(it.take(4000)) }
         if (a.terms.any { t -> here.any { NoteWords.same(t, it) } }) return null
         return Said(if (isTamil(q)) "அதைப் பற்றி என்னிடம் குறிப்பு எதுவும் இல்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன்." else "I have no note about that, so I won't guess. Say \u201cremember that\u2026\u201d and I'll keep it for the next time.")

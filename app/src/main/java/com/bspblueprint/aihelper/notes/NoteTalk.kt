@@ -161,7 +161,10 @@ object NoteTalk {
     private val tamilQuestion = r("$B(?:எப்போ|எப்போது|எப்ப|எப்பொழுது|எங்கே|எங்க|எங்கு|என்ன|யார்|யாரு|எத்தனை|எவ்வளவு|எந்த|எது|என்னைக்கு|என்னிக்கு|என்றைக்கு|when|where|what)$T$E")
     /** Then it wants an explanation or a text, or it is about an app or the phone. */
     private val explains = r("\\bhow (?:to|do|does|can|should|would|is|are)\\b|\\bwhy\\b|\\bexplain|\\bdifference\\b|\\bmean(?:s|ing)?\\b|\\bcommand\\b|\\b(?:best|better|(?<!when |where |time )should i|good|suggest|recommend|example|ideas?|tips?)\\b|^(?:write|draft|translate|correct|rephrase|make|open|set|create)\\b|எப்படி|ஏன்")
-    private val defines = r("^(?:what|who) (?:is|are)(?: an?)? \\S+$|^what (?:is|are) an? ")
+    private val defines = r("^(?:what|who)(?: is| are|['’]s)(?: an?)? (?!the )\\S+(?: \\S+){0,2}$|^what (?:is|are) an? ")
+    /** "Do you remember the formula for a circle?" is an ordinary question. */
+    private val ordinary = r("\\b(?:do|can|could|will) you (?:still )?remember (?:the|an?|how|what|when|where|who|which|why)\\b")
+    fun mayBeOrdinary(q: String) = ordinary.containsMatchIn(q) && !mine.containsMatchIn(q) && !someones.containsMatchIn(q)
     /** "Kumar's number" is something of the user's own too. */
     private val someones = r("[\\p{L}\\p{M}]+['’]s (?:\\w+ )?(?:number|birth ?day|bday|address|name|size|wedding|anniversary)\\b")
     private val mine = r("\\b(?:my|mine|our|ours|i|we)\\b|$B(?:என்|என்னோட|என்னுடைய|எனக்கு|நான்|எங்கள்|எங்களோட|எங்க வீட்டு|நம்ம)$E")

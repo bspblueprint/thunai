@@ -144,14 +144,14 @@ class NotesTest {
 
     /** Every extra word slows a small phone, and a note about something else would only mislead. */
     @Test fun ordinaryQuestionsGetNoNotes() {
-        val c = Chat(); some.forEach { c.keeper.notes.add(it, now.time, today) }
+        val c = Chat(); (some + "The Zynq board boots from SD when SW6 is 1110").forEach { c.keeper.notes.add(it, now.time, today) }
         // the file with the daily questions isn't on a phone
         val asked = File("src/test/resources/routes.tsv").takeIf { it.exists() }?.readLines().orEmpty().map { it.split('\t') }.flatMap { it }.filter { it.length > 8 && ' ' in it }
         assertTrue("${asked.size}", asked.isEmpty() || asked.size > 150)
         val more = listOf(
             "What is I2C?", "How do I scan the I2C bus?", "What is the kernel?", "What is a kernel driver?", "How do I debug my kernel driver?", "What is the capital of France?", "Who is the prime minister of India?", "What is the temperature in Chennai?", "When is Diwali?", "1 gram of gold", "ITC share price", "What is ITC current price?", "How do I boot from an SD card?",
             "Which Linux command lists the I2C buses?", "What is the difference between insmod and modprobe?", "How many cores does the Raspberry Pi 5 have?", "Who found the fault?", "What percent of the boards failed?", "Where is Madurai?", "Give me tips for an interview", "What is the time?", "Open YouTube", "இந்தியாவின் தலைநகரம் எது", "device tree என்றால் என்ன", "இன்னைக்கு தங்கம் விலை என்ன", 
-            "Write a birthday wish for a friend", "What is a vaccination?", "Why is my sensor not answering?", "What is my IP address?", "When do we use a mutex?", "Where is the error in my code?", "Where is the kernel?", "When is the Olympics?", "Where is the sensor?", "Who is Kumar?", "What are my options in the kernel for tracing?",
+            "Write a birthday wish for a friend", "What is a vaccination?", "Why is my sensor not answering?", "What is my IP address?", "When do we use a mutex?", "Where is the error in my code?", "Where is the kernel?", "When is the Olympics?", "Where is the sensor?", "Who is Kumar?", "What is SD boot?", "What's kernel version numbering?", "Do you remember the formula for the area of a circle?", "Can you remember how DMA works?", "What are my options in the kernel for tracing?",
         ) + SelfTest.QUESTIONS.filter { !it.group.startsWith("Rememb") && !it.group.startsWith("Forget") }.map { it.ask }
         val got = (asked + more).distinct().mapNotNull { q -> (c.keeper.act(q, now, null)?.let { "did: ${it.text}" } ?: c.keeper.find(q, now)?.text ?: c.keeper.nothing(q, emptyList())?.text ?: c.keeper.forModel(q, now)?.first)?.let { "$q -> $it" } }
         assertTrue(got.joinToString("\n", "\n"), got.isEmpty())
@@ -187,6 +187,9 @@ class NotesTest {
         assertEquals("You have 2 notes about this, the newest first:\n1. “My exam moved to Feb 9”; Tuesday, 9 February 2027, in 42 days (saved today)\n2. “My exam is on Feb 2”; Tuesday, 2 February 2027, in 35 days (saved on 26 December 2026)", n.say("When is my exam?"))
         n.say("Remember that my exam is now on Feb 10"); assertEquals("Deleted 2 notes.", n.say("yes, delete them"))
         assertEquals(listOf("My exam is now on Feb 10"), n.notes)
+        // the older note's language isn't the new one's
+        val t = Chat(); t.say("Remember my bike service is on 15 January"); assertTrue("பழையதை நீக்கட்டுமா" in t.say("என் பைக் சர்வீஸ் ஜனவரி 20 என்று நினைவில் வை")!!)
+        assertEquals("I'll remember: “The gate opens at 6”.", t.say("Remember that the gate opens at 6"))
         // another exam isn't a correction
         assertFalse("older" in n.say("Remember the developer exam is on Feb 12")!!)
         assertEquals("I have that already: “The developer exam is on Feb 12”.", n.say("remember the developer exam is on Feb 12"))
