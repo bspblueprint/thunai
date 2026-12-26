@@ -80,6 +80,7 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Speech("Speech to text", R.drawable.ic_mic),
     Internet("Internet", R.drawable.ic_globe),
     Look("Look", R.drawable.ic_look),
+    Brief("Morning brief", R.drawable.ic_day),
     Updates("App updates", R.drawable.ic_update),
     About("About", R.drawable.ic_info),
 }
@@ -97,6 +98,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Speech -> SpeechPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
                 SettingsPart.Look -> LookPage(hub)
+                SettingsPart.Brief -> BriefPage(hub)
                 SettingsPart.Updates -> Card { UpdatesPage(hub, LocalContext.current) }
                 SettingsPart.About -> AboutPage(hub)
             }
@@ -106,7 +108,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
 }
 
 /** What each page is set to now, so that most questions are answered without opening it. */
-private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
+private fun summary(hub: Hub, part: SettingsPart, context: Context): String = when (part) {
     SettingsPart.Models -> hub.downloads.filterKeys { it != TamilFiles.KEY }.values.takeIf { it.isNotEmpty() }?.let { d -> "Downloading ${d.sumOf { it.done } * 100 / d.sumOf { it.total }.coerceAtLeast(1)}%" } ?: when (hub.model) {
         ModelState.Missing -> "Not downloaded"
         ModelState.Loading -> "Loading…"
@@ -123,6 +125,7 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
     }
     SettingsPart.Internet -> if (hub.store.useWeb) "Looks up small things online" else "Off, nothing is looked up"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
+    SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Updates -> if (hub.updater.state is UpdateState.Found) "A new version is ready" else "Version ${BuildConfig.VERSION_NAME}"
     SettingsPart.About -> "Licences and privacy"
 }
@@ -131,13 +134,13 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
 private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
     listOf(
         listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet),
-        listOf(SettingsPart.Look, SettingsPart.Updates, SettingsPart.About),
+        listOf(SettingsPart.Brief, SettingsPart.Look, SettingsPart.Updates, SettingsPart.About),
     ).forEach { group ->
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
             Column {
                 group.forEachIndexed { i, p ->
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp))
-                    PartRow(p, summary(hub, p)) { open(p) }
+                    PartRow(p, summary(hub, p, LocalContext.current)) { open(p) }
                 }
             }
         }
