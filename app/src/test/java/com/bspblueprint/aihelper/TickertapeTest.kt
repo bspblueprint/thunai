@@ -7,8 +7,6 @@ import com.bspblueprint.aihelper.web.Sector
 import com.bspblueprint.aihelper.web.SignIn
 import com.bspblueprint.aihelper.web.SignInNeeded
 import com.bspblueprint.aihelper.web.Tickertape
-import com.sun.net.httpserver.HttpExchange
-import com.sun.net.httpserver.HttpServer
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.After
@@ -19,35 +17,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
-import java.net.InetSocketAddress
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.net.URI
 import java.net.URL
 
 /** Signs in at a small server that behaves as the MCP and OAuth standards say, and reads from it. The real Tickertape isn't asked, and all numbers are made up. */
 class TickertapeTest {
     private class Box : KeyBox { var kept: String? = null; override fun load() = kept?.let { Access.fromJson(JSONObject(it)) }; override fun save(a: Access?) { kept = a?.toJson()?.toString() } }
 
+    /** One request to the server below, and its answer. */
+    private class Exchange(private val s: Socket) {
+        private val input = s.getInputStream().bufferedReader(); private val first = input.readLine().split(' ')
+        val headers = generateSequence { input.readLine()?.takeIf { it.isNotEmpty() } }.associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
+        val uri = URI(first[1]); val body = CharArray(headers["content-length"]?.toInt() ?: 0).also { b -> var n = 0; while (n < b.size) n += input.read(b, n, b.size - n) }.concatToString()
+        val more = mutableListOf<String>()
+        fun say(code: Int, text: String, type: String = "application/json") { val b = text.toByteArray(); s.getOutputStream().apply { write(("HTTP/1.1 $code X\r\nContent-Type: $type\r\nContent-Length: ${b.size}\r\nConnection: close\r\n" + more.joinToString("") { "$it\r\n" } + "\r\n").toByteArray()); write(b); flush() } }
+    }
+    /** Every test has a small server of its own, on this computer only. */
+    private class Server {
+        private val door = ServerSocket(0, 20, InetAddress.getByName("127.0.0.1")); private val pages = mutableMapOf<String, (Exchange) -> Unit>(); val port get() = door.localPort
+        fun page(path: String, answer: (Exchange) -> Unit) { pages[path] = answer }
+        fun start() { Thread { while (!door.isClosed) runCatching { door.accept() }.onSuccess { s -> Thread { s.use { runCatching { val x = Exchange(it); (pages[x.uri.path] ?: { e -> e.say(404, "") })(x) }.onFailure { e -> e.printStackTrace() } } }.start() } }.apply { isDaemon = true }.start() }
+        fun stop() = door.close()
+    }
+
     private var challenge = ""; private var token = "key-1"; private var renewed = 0; private var refuse = false; private var events = true; private val asked = mutableListOf<String>(); private var scopes = ""; private var back = ""
-    private val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
-        fun HttpExchange.say(code: Int, body: String, type: String = "application/json") { responseHeaders.add("Content-Type", type); val b = body.toByteArray(); sendResponseHeaders(code, if (b.isEmpty()) -1 else b.size.toLong()); if (b.isNotEmpty()) responseBody.write(b); close() }
+    private val server = Server().apply {
         fun fields(s: String) = s.split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
-        val me = "http://127.0.0.1:${address.port}"
-        createContext("/.well-known/oauth-protected-resource") { it.say(200, """{"resource":"$me","authorization_servers":["$me/"],"scopes_supported":["market_data","portfolio","trade"]}""") }
-        createContext("/.well-known/oauth-authorization-server") { it.say(200, """{"authorization_endpoint":"$me/authorize","token_endpoint":"$me/token","registration_endpoint":"$me/register"}""") }
-        createContext("/register") { x -> val o = JSONObject(x.requestBody.reader().readText()); assertEquals("none", o.getString("token_endpoint_auth_method")); back = o.getJSONArray("redirect_uris").getString(0); x.say(201, """{"client_id":"thunai-1"}""") }
-        createContext("/authorize") { x -> val f = fields(x.requestURI.rawQuery); challenge = f.getValue("code_challenge"); scopes = f.getValue("scope"); assertEquals(back, f["redirect_uri"]); x.say(200, f.getValue("state"), "text/plain") }
-        createContext("/token") { x ->
-            val f = fields(x.requestBody.reader().readText())
+        val me = "http://127.0.0.1:$port"
+        page("/.well-known/oauth-protected-resource") { it.say(200, """{"resource":"$me","authorization_servers":["$me/"],"scopes_supported":["market_data","portfolio","trade"]}""") }
+        page("/.well-known/oauth-authorization-server") { it.say(200, """{"authorization_endpoint":"$me/authorize","token_endpoint":"$me/token","registration_endpoint":"$me/register"}""") }
+        page("/register") { x -> val o = JSONObject(x.body); assertEquals("none", o.getString("token_endpoint_auth_method")); back = o.getJSONArray("redirect_uris").getString(0); x.say(201, """{"client_id":"thunai-1"}""") }
+        page("/authorize") { x -> val f = fields(x.uri.rawQuery); challenge = f.getValue("code_challenge"); scopes = f.getValue("scope"); assertEquals(back, f["redirect_uri"]); x.say(200, f.getValue("state"), "text/plain") }
+        page("/token") { x ->
+            val f = fields(x.body)
             if (f["grant_type"] == "refresh_token") { if (f["refresh_token"] != "again") x.say(400, """{"error":"invalid_grant"}""") else { renewed++; token = "key-2"; x.say(200, """{"access_token":"key-2","expires_in":3600}""") } }
             else if (f["code"] == "abc" && SignIn.challenge(f.getValue("code_verifier")) == challenge && f["resource"] == me) x.say(200, """{"access_token":"key-1","refresh_token":"again","expires_in":3600}""")
             else x.say(400, """{"error":"invalid_grant"}""")
         }
-        createContext("/mcp") { x ->
-            val o = JSONObject(x.requestBody.reader().readText())
-            if (refuse || x.requestHeaders.getFirst("Authorization") != "Bearer $token") return@createContext x.say(401, "")
-            if (!o.has("id")) return@createContext x.say(202, "")
-            val result = if (o.getString("method") == "initialize") JSONObject().put("protocolVersion", "2025-06-18").also { x.responseHeaders.add("Mcp-Session-Id", "s1") }
+        page("/mcp") { x ->
+            val o = JSONObject(x.body)
+            if (refuse || x.headers["authorization"] != "Bearer $token") return@page x.say(401, "")
+            if (!o.has("id")) return@page x.say(202, "")
+            val result = if (o.getString("method") == "initialize") JSONObject().put("protocolVersion", "2025-06-18").also { x.more += "Mcp-Session-Id: s1" }
             else {
-                assertEquals("s1", x.requestHeaders.getFirst("Mcp-Session-Id")); val p = o.getJSONObject("params"); asked += p.toString()
+                assertEquals("s1", x.headers["mcp-session-id"]); val p = o.getJSONObject("params"); asked += p.toString()
                 JSONObject().put("content", JSONArray().put(JSONObject().put("type", "text").put("text", answer(p.getString("name"), p.getJSONObject("arguments")))))
             }
             val body = JSONObject().put("jsonrpc", "2.0").put("id", o.getInt("id")).put("result", result).toString()
@@ -56,8 +72,8 @@ class TickertapeTest {
         start()
     }
     private val box = Box()
-    private fun tape(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }) = Tickertape(box, "http://127.0.0.1:${server.address.port}/mcp", ours)
-    @After fun stop() = server.stop(0)
+    private fun tape(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }) = Tickertape(box, "http://127.0.0.1:${server.port}/mcp", ours)
+    @After fun stop() = server.stop()
 
     /** The phone's browser: opens the page, and comes back with [code]. */
     private fun browser(page: String, code: String = "code=abc", state: String? = null) {
@@ -94,7 +110,7 @@ class TickertapeTest {
         val t = signedIn(); token = "key-2"
         assertEquals("the server forgot the first key", 2, t.search(Sector.It, null).size); assertEquals(1, renewed); assertTrue(box.kept!!.contains("key-2")); assertTrue("the old one is still good", box.kept!!.contains("again"))
         refuse = true; try { t.search(Sector.It, null); fail() } catch (e: SignInNeeded) { }
-        refuse = false; box.save(Access("c", "x", "gone", 0, "http://127.0.0.1:${server.address.port}/token", "r"))
+        refuse = false; box.save(Access("c", "x", "gone", 0, "http://127.0.0.1:${server.port}/token", "r"))
         val late = tape(); try { late.search(Sector.It, null); fail() } catch (e: SignInNeeded) { }; assertFalse(late.connected); assertNull(box.kept)
     }
 
