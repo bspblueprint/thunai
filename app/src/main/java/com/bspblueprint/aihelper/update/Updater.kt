@@ -72,6 +72,7 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
 
     /** The app is back on the screen. If Android's question was left without an answer, it can be asked for again. */
     fun back() {
+        returns++
         (state as? UpdateState.Asking)?.let { if (job?.isActive != true) state = UpdateState.Ready(it.release) }
         checkQuietly()
     }
@@ -100,7 +101,9 @@ class Updater(private val context: Context, private val scope: CoroutineScope, p
         state = if (here != null && here.number >= r.number) UpdateState.Ready(here, (state as? UpdateState.Ready)?.note) else UpdateState.Found(r)
     }
 
-    fun allowed() = context.packageManager.canRequestPackageInstalls()
+    /** Counts how often the app came back to the screen, so that a page that shows [allowed] looks again: it can change in Android's settings meanwhile. */
+    private var returns by mutableStateOf(0)
+    fun allowed(): Boolean { returns; return context.packageManager.canRequestPackageInstalls() }
     fun allowIntent() = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
 
     /** Has Android ask to install [r]. It is downloaded first, unless it is on the phone and still whole. */
