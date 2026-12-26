@@ -34,6 +34,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.bspblueprint.aihelper.maths.MathParts
 import com.bspblueprint.aihelper.maths.MathParts.Kind
 
@@ -66,9 +67,11 @@ private fun MathLine(parts: List<MathParts.Part>, style: TextStyle, modifier: Mo
                 is MathParts.Words -> if (p.bold) withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(p.text) } else append(p.text)
                 is MathParts.Fraction -> {
                     val sizes = remember(p, small, density) { listOf(p.top, p.bottom).map { measurer.measure(AnnotatedString(it), small, softWrap = false, maxLines = 1).size } }
-                    val place = with(density) { Placeholder((sizes.maxOf { it.width } + 8.dp.roundToPx()).toSp(), (sizes.sumOf { it.height } + 3.dp.roundToPx()).toSp(), PlaceholderVerticalAlign.Center) }
+                    // a placeholder grows evenly with the size of the letters, unlike toSp()
+                    fun sp(px: Int) = (px / (density.density * density.fontScale)).sp
+                    val place = with(density) { Placeholder(sp(sizes.maxOf { it.width } + 8.dp.roundToPx()), sp(sizes.sumOf { it.height } + 3.dp.roundToPx()), PlaceholderVerticalAlign.Center) }
                     held["f$i"] = InlineTextContent(place) {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(Modifier.fillMaxSize().testTag("fraction").padding(horizontal = 2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(p.top, style = small, maxLines = 1, softWrap = false)
                             Box(Modifier.fillMaxWidth().height(1.5.dp).background(ink))
                             Text(p.bottom, style = small, maxLines = 1, softWrap = false)

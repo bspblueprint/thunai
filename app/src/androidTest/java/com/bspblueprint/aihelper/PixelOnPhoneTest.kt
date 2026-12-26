@@ -65,6 +65,14 @@ class PixelOnPhoneTest {
         Store(app).apply { currentChat = null; useWeb = true; keepReady = true; tried = null; useChip = true; bigModel = null; wayAtWork = null; wayCutShort = 0 }
     }
 
+    /** The test of the processor next to Google's engine: it finds its sums, and Gemma answers after it as before. */
+    @Test fun theProcessorIsTestedAndGemmaGoesOn() {
+        val h = hub(); until("ready") { h.model == ModelState.Ready }
+        ask(h, "What is the processor used in this mobile?").let { assertEquals("", it.model); assertTrue(it.text, it.text.startsWith("This phone")) }
+        ask(h, "Test the CPU speed").let { assertTrue(it.text, "test is done" in it.text) }
+        ask(h, "What is the capital of France? One word.").let { assertTrue(it.text, "Paris" in it.text) }
+    }
+
     /** The engine itself: it answers, remembers, stops, and starts again. */
     @Test fun gemmaAnswersRemembersAndStops() {
         assertNull(Lite.load(gemma.path, WayTrial.cache(app), Way(Way.LITE, draft = true), 4096))

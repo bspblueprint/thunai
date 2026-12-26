@@ -62,7 +62,7 @@ internal class SolveWords(question: String, private val say: Say) {
         val years = time.singleOrNull()?.let { if (it.kind == Kind.Months) say("${n(it.v)} months = ${n(t!!)} year${if (t == Exact.ONE) "" else "s"}", "${n(it.v)} மாதங்கள் = ${n(t!!)} ஆண்டு") else say("${n(it.v)} year${if (it.v == Exact.ONE) "" else "s"}", "${n(it.v)} ஆண்டுகள்") } ?: ""
         val si = say("simple interest", "தனிவட்டி")
         val becomes = has("\\bbecomes?\\b|\\bamounts? to\\b|\\bamount (?:of|is|will be)\\b|\\bget back\\b|\\bgrows? to\\b|\\bto (?:₹|rs)|ஆகும்|தொகை")
-        val formula = say("Simple interest is the same for every year: I = P × R × T / 100, where P is the money lent, R the rate and T the years", "தனிவட்டி ஒவ்வோர் ஆண்டும் ஒரே அளவு: I = P × R × T / 100. P அசல், R வட்டி வீதம், T ஆண்டுகள்")
+        val formula = say("Simple interest is the same for every year: I = (P × R × T)/100, where P is the money lent, R the rate and T the years", "தனிவட்டி ஒவ்வோர் ஆண்டும் ஒரே அளவு: I = (P × R × T)/100. P அசல், R வட்டி வீதம், T ஆண்டுகள்")
         if (simple && money.size == 1 && r != null && t != null) {
             val p = money[0].v
             // "gets ₹1,200 as interest": then the sum is asked for
@@ -80,7 +80,7 @@ internal class SolveWords(question: String, private val say: Say) {
             val i = p * r * t / hundred
             return solution("P = ${rs(p)}, R = ${n(r)}% ${say("a year", "(ஓர் ஆண்டுக்கு)")}, T = $years", if (has("\\bamount\\b|மொத்தத் தொகை")) say("the simple interest and the amount", "தனிவட்டி, மொத்தத் தொகை") else say("the simple interest", "தனிவட்டி"), "$si = ${rs(i)}" + if (has("\\bamount\\b|மொத்த")) say(", amount = ", ", மொத்தத் தொகை = ") + rs(p + i) else "",
                 say("one year's interest is ${n(r)}% of ${rs(p)} = ${rs(p * r / hundred)}, and × ${n(t)} gives ${rs(i)}.", "ஓர் ஆண்டு வட்டி ${rs(p * r / hundred)}, அதை ${n(t)} ஆல் பெருக்கினால் ${rs(i)}."),
-                Step(formula, "I = P × R × T / 100"), Step(say("Put the numbers in", "எண்களைப் போடுக"), "I = ${rupees(p)} × ${n(r)} × ${n(t)} / 100 = ${rupees(i)}"),
+                Step(formula, "I = (P × R × T)/100"), Step(say("Put the numbers in", "எண்களைப் போடுக"), "I = (${rupees(p)} × ${n(r)} × ${n(t)})/100 = ${rupees(i)}"),
                 if (has("\\bamount\\b|மொத்த")) Step(say("The amount is the money lent plus the interest", "மொத்தத் தொகை = அசல் + வட்டி"), "${rupees(p)} + ${rupees(i)} = ${rupees(p + i)}") else null)
         }
         if (simple && money.size == 2 && (r == null) != (t == null)) {
@@ -90,9 +90,9 @@ internal class SolveWords(question: String, private val say: Say) {
             val know = r ?: t!!; val x = i * hundred / (p * know)
             val first = if (becomes) Step(say("The interest is what came on top: amount minus the money lent", "வட்டி = மொத்தத் தொகை - அசல்"), "${rupees(other)} - ${rupees(p)} = ${rupees(i)}") else null
             val given = "P = ${rs(p)}, " + (if (becomes) say("amount = ", "மொத்தத் தொகை = ") else "I = ") + rs(other) + ", " + if (r != null) "R = ${n(r)}%" else "T = $years"
-            val check = say("with ${n(x)}${if (r == null) "%" else " years"} the interest is ", "${n(x)}${if (r == null) "%" else " ஆண்டுகள்"} என்றால் வட்டி ") + "${rupees(p)} × ${n(r ?: x)} × ${n(t ?: x)} / 100 = ${rupees(i)}."
+            val check = say("with ${n(x)}${if (r == null) "%" else " years"} the interest is ", "${n(x)}${if (r == null) "%" else " ஆண்டுகள்"} என்றால் வட்டி ") + "(${rupees(p)} × ${n(r ?: x)} × ${n(t ?: x)})/100 = ${rupees(i)}."
             return solution(given, if (r == null) say("the rate R", "வட்டி வீதம் R") else say("the time T", "காலம் T"), if (r == null) say("${n(x)}% a year", "ஆண்டுக்கு ${n(x)}%") else say("${n(x)} years", "${n(x)} ஆண்டுகள்"), check, first,
-                Step(formula, "I = P × R × T / 100"),
+                Step(formula, "I = (P × R × T)/100"),
                 Step(if (r == null) say("Turn it round to get R: multiply by 100, divide by P and T", "R-ஐப் பெற: 100 ஆல் பெருக்கி, P, T ஆல் வகுக்க") else say("Turn it round to get T: multiply by 100, divide by P and R", "T-ஐப் பெற: 100 ஆல் பெருக்கி, P, R ஆல் வகுக்க"), "${rupees(i)} × 100 ÷ (${rupees(p)} × ${n(know)}) = ${n(x)}"))
         }
         if (compound && money.size == 1 && r != null && t != null && asks("interest|amount|வட்டி|தொகை|\\bhow much\\b|\\bpay\\b") && !has("\\bat what\\b|\\bwhat rate\\b|\\bprincipal\\b[^.]*\\?|\\bfind the (?:principal|sum|rate|time)\\b|\\bwhat sum\\b|\\bbecomes?\\b|\\bamounts to\\b|\\bdid \\w+ (?:invest|borrow|lend)|\\bas (?:compound )?interest\\b|\\binterest (?:of|is|was|=) (?:₹|rs)")) {

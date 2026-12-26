@@ -31,7 +31,7 @@ object Llm {
     }
 
     private external fun nativeInit(libDir: String, only: String)
-    private external fun nativeLoad(slot: Int, path: String, nCtx: Int, write: Int, read: Int, writeCores: Long, readCores: Long, noThink: Boolean, gpuLayers: Int): Int
+    private external fun nativeLoad(slot: Int, path: String, nCtx: Int, write: Int, read: Int, writeCores: Long, readCores: Long, noThink: Boolean, gpuLayers: Int, lean: Boolean): Int
     private external fun nativeGpu(path: String): String
     private external fun nativeLikely(slot: Int, roles: Array<String>, texts: Array<ByteArray>, given: IntArray, n: Int): IntArray
     private external fun nativeThreads(slot: Int, write: Int, read: Int, writeCores: Long, readCores: Long)
@@ -40,6 +40,7 @@ object Llm {
     private external fun nativeStop()
     private external fun nativeTids(slot: Int): IntArray
     private external fun nativeClocks(cores: IntArray, ms: Int): DoubleArray
+    private external fun nativeSums(cores: IntArray, warm: Int, ms: Int): DoubleArray
     private external fun nativeMemory(cores: IntArray, ms: Int): Double
     private external fun nativeProgress(): Float
     private external fun nativeUnload(slot: Int)
@@ -53,12 +54,17 @@ object Llm {
     fun tids(slot: Int): IntArray = nativeTids(slot)
     /** The real clock of [cores] in MHz, while all of them work. */
     fun clocks(cores: List<Int>, ms: Int = 400): List<Int> = nativeClocks(cores.toIntArray(), ms).map { it.toInt() }
+    /** How many simple sums each of [cores] does in a second, while all of them work. 0 for one that Android doesn't lend. */
+    fun sums(cores: List<Int>, warm: Int = 400, ms: Int = 700): List<Double> = nativeSums(cores.toIntArray(), warm, ms).toList()
     /** How fast [cores] read memory together, in GB a second. */
     fun memory(cores: List<Int>, ms: Int = 600): Double = nativeMemory(cores.toIntArray(), ms)
 
-    /** 0 when loaded; 1 the file isn't a model it can read; 2 not enough memory. Slow: run it off the main thread. */
-    fun load(slot: Int, path: String, contextTokens: Int, threads: Threads, noThink: Boolean, gpuLayers: Int = 0): Int =
-        nativeLoad(slot, path, contextTokens, threads.write.count, threads.read.count, threads.write.cores, threads.read.cores, noThink, gpuLayers)
+    /**
+     * 0 when loaded; 1 the file isn't a model it can read; 2 not enough memory. Slow: run it off the main thread.
+     * With [lean], the memory never holds the model twice, see llm.cpp.
+     */
+    fun load(slot: Int, path: String, contextTokens: Int, threads: Threads, noThink: Boolean, gpuLayers: Int = 0, lean: Boolean = false): Int =
+        nativeLoad(slot, path, contextTokens, threads.write.count, threads.read.count, threads.write.cores, threads.read.cores, noThink, gpuLayers, lean)
 
     fun load(slot: Int, path: String, contextTokens: Int, threads: Int, noThink: Boolean): Int = load(slot, path, contextTokens, Threads(Team(threads), Team(threads)), noThink)
 

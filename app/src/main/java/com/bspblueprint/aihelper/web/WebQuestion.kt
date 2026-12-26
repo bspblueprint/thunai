@@ -4,7 +4,7 @@ package com.bspblueprint.aihelper.web
 sealed interface Lookup {
     val words: String
     /** Numbers that change all the time. They are answered straight from the source: the model never sees or says them. */
-    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan
+    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine
     data class Weather(val place: String) : Lookup { override val words get() = place }
     data class Money(val amount: Double, val from: String, val to: String) : Lookup { override val words get() = "$from to $to" }
     data class News(override val words: String) : Lookup
@@ -21,6 +21,8 @@ sealed interface Lookup {
     data class MoneyNews(override val words: String, val about: String) : Lookup
     /** Which companies to put money into today. Neither the [amount] in rupees nor the [years] it can stay are sent. [without]: symbols that were ruled out. */
     data class Plan(val amount: Double?, val years: Double? = null, val sectors: Set<Sector> = emptySet(), val without: List<String> = emptyList()) : Lookup { override val words get() = "the names of the companies that were looked at" }
+    /** The shares that the user owns: those that were [typed] in this message, or those that are known already. Neither how many there are nor what was paid is sent to anyone. */
+    data class Mine(val typed: String? = null) : Lookup { override val words get() = "the names of your companies" }
     /** A price that no free source without a key has. */
     data class NoSource(val what: String) : Lookup { override val words get() = "" }
     /** The weather was asked for, but not where. */
@@ -96,11 +98,12 @@ object WebQuestion {
     fun of(question: String, earlier: List<String>): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         val l = of(question)
-        if (l is Lookup.Plan) return l
+        if (l is Lookup.Plan || l is Lookup.Mine) return l
         if (!isWriting(q) && !work.containsMatchIn(q)) {
             val plan = InvestQuestion.before(earlier)
             InvestQuestion.followUp(q, plan)?.let { return it }
-            InvestQuestion.company(q, plan)?.let { return it }
+            // the same after a review: "What about ITC?"
+            InvestQuestion.company(q, plan ?: if (earlier.takeLast(8).any { MineQuestion.of(it) != null }) Lookup.Plan(null) else null)?.let { return it }
         }
         if (!isWriting(q) && q.length <= 90 && !work.containsMatchIn(StockQuestion.heard(q))) {
             MarketQuestion.followUp(q, MarketQuestion.metalBefore(earlier))?.let { return it }
@@ -114,7 +117,7 @@ object WebQuestion {
     fun of(question: String): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         // nothing of such a question is sent, so it may hold any amount
-        if (!isWriting(q)) InvestQuestion.of(q)?.let { return it }
+        if (!isWriting(q)) (MineQuestion.of(q) ?: InvestQuestion.of(q))?.let { return it }
         // logs, code and long texts never leave the phone, whatever they hold
         if (q.length !in 3..160 || '\n' in q || "`" in q || "://" in q || '@' in q || Regex("\\d{6,}").containsMatchIn(q)) return null
         if (isWriting(q)) return null
