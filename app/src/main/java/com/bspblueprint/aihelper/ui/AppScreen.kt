@@ -391,6 +391,7 @@ private fun TamilVoiceOffer(hub: Hub) {
 @Composable
 private fun VoiceLine(hub: Hub) {
     val line = when {
+        hub.testingCpu -> "Testing the processor…"
         hub.hearingText.isNotEmpty() -> hub.hearingText
         hub.listening -> "Listening… tap stop when you're done, or just pause."
         hub.transcribing -> "Turning your words into text…"

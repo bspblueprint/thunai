@@ -52,6 +52,8 @@ import com.bspblueprint.aihelper.phone.DayRead
 import com.bspblueprint.aihelper.phone.Phone
 import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.PhoneNow
+import com.bspblueprint.aihelper.phone.CpuTest
+import com.bspblueprint.aihelper.phone.ProcessorTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
 import com.bspblueprint.aihelper.route.Route
@@ -802,6 +804,7 @@ class Hub(private val app: Application) {
         if (!asked && tellDay(q, aloud) || setClock(q, aloud) || asked && tellDay(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
+        if (aboutProcessor(q, aloud)) return true
         val town = whichTown; whichTown = false
         if (everyday(q, aloud)) return true
         // a sum whose numbers are all in the question
@@ -816,6 +819,40 @@ class Hub(private val app: Application) {
             reply(q, "You haven't added any notes yet. Add files under Notes in the side menu, and I can answer from them.", aloud); return true
         }
         return false
+    }
+
+    /** The processor of this phone: its name, its cores and their speed are read from the phone, and a short test measures it. A model would make them up. */
+    private suspend fun aboutProcessor(q: String, aloud: Boolean): Boolean {
+        val asks = ProcessorTalk.asks(q, messages.filter { it.role == "user" }.map { if (it.photo != null) ProcessorTalk.OF_A_PHOTO + it.text else it.text }, phone.names)
+        if (asks.isEmpty()) return false
+        val tamil = WhichTongue.isTamil(q)
+        val p = withContext(Dispatchers.IO) { phone.processor }
+        val text = if (ProcessorTalk.Ask.Test in asks) testProcessor(tamil)
+            else ProcessorTalk.answer(asks, p, if (ProcessorTalk.Ask.Clock in asks) withContext(Dispatchers.IO) { phone.clocks() } else emptyList(), tamil)
+        reply(q, text, aloud)
+        return true
+    }
+
+    /** True while the processor is being tested. */
+    var testingCpu by mutableStateOf(false); private set
+
+    /** About four seconds: one core of each kind by itself, then all of them, then their real clock. Not while a model works, because each would slow the other. */
+    private suspend fun testProcessor(tamil: Boolean): String {
+        if (model == ModelState.Loading) return if (tamil) "இந்த போன் இப்போது மொழி மாதிரியை ஏற்றிக்கொண்டிருக்கிறது, அதனால் CPU சோதனை சரியாக வராது. ஒரு நிமிடம் கழித்து மீண்டும் கேளுங்கள்." else "This phone is busy loading my models, so a CPU test would come out too slow. Ask me again in a minute."
+        checking = true; testingCpu = true
+        val ahead = aheadJob?.takeIf { it.isActive }
+        try {
+            stopMeasuring()
+            if (ahead != null) { ahead.cancel(); while (!ahead.isCompleted) { halt(); delay(20) } }
+            return withContext(Dispatchers.Default) {
+                val p = phone.processor; val all = (0 until p.count).toList()
+                val one = p.kinds.map { Llm.sums(listOf(it.cores.last())).first() }
+                val each = Llm.sums(all)
+                val t = CpuTest(one, each.sum(), Llm.clocks(all, 500), phone.savesPower(), lent = each.count { it > 0 })
+                Log.i("AiHelper", "processor: $p, $t")
+                ProcessorTalk.result(p, t, tamil)
+            }
+        } finally { checking = false; testingCpu = false; if (ahead != null && !callOn && !testing) readAhead() }
     }
 
     /** What an alarm, a timer or a task still needs: "6 in the morning or 6 in the evening?" */
@@ -1163,7 +1200,7 @@ class Hub(private val app: Application) {
             // someone who is waiting in a live chat gets the best part of the notes; reading three takes the model three times as long
             val hits = if (inCall) found.take(1) else found
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
-            val added = (if (toTamil || WebQuestion.isWriting(q)) "" else PhoneFacts.forQuestion(q, withContext(Dispatchers.IO) { phone.now() })) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
+            val added = (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
             val listed = if (small || toTamil || with != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
             // small things that a small model can't know are looked up, when the phone is online; the notes come first
             val lookup = if (!store.useWeb || small || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }

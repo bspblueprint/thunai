@@ -40,6 +40,7 @@ object Llm {
     private external fun nativeStop()
     private external fun nativeTids(slot: Int): IntArray
     private external fun nativeClocks(cores: IntArray, ms: Int): DoubleArray
+    private external fun nativeSums(cores: IntArray, warm: Int, ms: Int): DoubleArray
     private external fun nativeMemory(cores: IntArray, ms: Int): Double
     private external fun nativeProgress(): Float
     private external fun nativeUnload(slot: Int)
@@ -53,6 +54,8 @@ object Llm {
     fun tids(slot: Int): IntArray = nativeTids(slot)
     /** The real clock of [cores] in MHz, while all of them work. */
     fun clocks(cores: List<Int>, ms: Int = 400): List<Int> = nativeClocks(cores.toIntArray(), ms).map { it.toInt() }
+    /** How many simple sums each of [cores] does in a second, while all of them work. 0 for one that Android doesn't lend. */
+    fun sums(cores: List<Int>, warm: Int = 400, ms: Int = 700): List<Double> = nativeSums(cores.toIntArray(), warm, ms).toList()
     /** How fast [cores] read memory together, in GB a second. */
     fun memory(cores: List<Int>, ms: Int = 600): Double = nativeMemory(cores.toIntArray(), ms)
 
