@@ -19,4 +19,4 @@ for v in sys.argv[3:]:
     ok=lambda x:good(x[0][1],x[0][2],x[1][0])
     print(f"@@ {sys.argv[2]} {v}: actions {sum(map(ok,act))}/{len(act)}, none {sum(map(ok,non))}/{len(non)}, prompt {max(x[1][1]['prompt_tokens'] for x in res)} tokens, {time.time()-t:.0f} s",flush=True)
     for x in res:
-        if not ok(x): print(f"@- {x[0][0]} | want {x[0][1]} {x[0][2]} | got {x[1][0]!r}",flush=True)
+        if not ok(x): print(f"@- {x[0][0]} | want {x[0][1]} {x[0][2]} | got {x[1][0][:90]!r}",flush=True)
