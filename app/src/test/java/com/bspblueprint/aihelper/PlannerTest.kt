@@ -98,7 +98,8 @@ class PlannerTest {
     @Test fun saysItInWords() {
         val p = plan(25000.0); val t = say(p); println(t); println(say(p, true)); println(PlanAnswers.sayTamil(p, india, false)); println(say(plan(1000.0))); println(say(plan(null)))
         assertTrue(t, t.startsWith("For ₹25,000 today I would buy ")); for (x in listOf("Infosys:** buy now.", "P/E is 14.3, below the 24.0 that was usual", "These are the prices of 3:30 PM, 24 December, the last ones before today", "five years", "nobody can promise a gain", "You place the order yourself")) assertTrue("$x in $t", x in t)
-        assertTrue(say(p, true).length < t.length * 0.85); assertTrue(say(plan(1000.0)), "index fund" in say(plan(1000.0)))
+        assertTrue(t, "Hindustan Zinc:** fair price" in t && "a low P/E can mislead" in t); assertTrue(say(p, true).length < t.length * 0.85); assertTrue(say(plan(1000.0)), "index fund" in say(plan(1000.0)))
+        Planner.plan(Lookup.Plan(25000.0), good, false, unread = setOf("Infosys", "Lupin")).let { assertTrue(say(it), "I couldn't read the news about Infosys just now" in say(it)) }
         val none = plan(25000.0, good.filter { it.name == "Bharat Electronics" }); assertTrue(say(none), say(none).startsWith("I wouldn't buy anything today.") && "I would look again at Bharat Electronics (below about ₹273)." in say(none))
         assertTrue(PlanAnswers.tooSoon(Lookup.Plan(1000.0, 1.0))); assertFalse(PlanAnswers.tooSoon(Lookup.Plan(1000.0, 5.0))); assertFalse(PlanAnswers.tooSoon(Lookup.Plan(1000.0)))
     }

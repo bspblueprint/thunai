@@ -861,11 +861,12 @@ class Hub(private val app: Application) {
     private val tickertape = Tickertape(TokenBox(app)).also { Web.tickertape = it }
     var tape by mutableStateOf(if (tickertape.connected) TapeState.On else TapeState.Off); private set
     private var tapeDoor: java.net.ServerSocket? = null
+    @Volatile private var tapeStopped = false
 
     /** Opens Tickertape's own sign-in page in the browser, and waits for it to come back. Thunai never sees the password. */
     fun connectTape() {
         if (tape == TapeState.Signing) return
-        tape = TapeState.Signing
+        tape = TapeState.Signing; tapeStopped = false
         scope.launch {
             val problem = withContext(Dispatchers.IO) {
                 try {
@@ -878,7 +879,7 @@ class Hub(private val app: Application) {
                     // the message can be shown and holds no key; the error itself isn't written down
                     when (e) {
                         is java.net.SocketTimeoutException -> "Nobody signed in, or Tickertape didn't answer in time."
-                        is java.net.SocketException, is java.net.UnknownHostException -> if (tapeDoor?.isClosed == true) "" else "Tickertape can't be reached. Is the phone online?"
+                        is java.net.SocketException, is java.net.UnknownHostException -> if (tapeStopped) "" else "Tickertape can't be reached. Is the phone online?"
                         is android.content.ActivityNotFoundException -> "This phone has no browser to sign in with."
                         is IOException -> "Tickertape wasn't connected: ${e.message ?: "something went wrong"}."
                         else -> "Tickertape wasn't connected: its answer couldn't be read."
@@ -888,7 +889,7 @@ class Hub(private val app: Application) {
             tape = if (problem == null) TapeState.On else if (problem.isEmpty()) TapeState.Off else TapeState.Problem(problem)
         }
     }
-    fun stopTape() { runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = TapeState.Off }
+    fun stopTape() { tapeStopped = true; runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = TapeState.Off }
     fun disconnectTape() { tickertape.disconnect(); tape = TapeState.Off }
 
     private fun from(f: Found) = f.from.joinToString(", ") + ". Sent: \u201c${f.sent}\u201d"

@@ -110,8 +110,9 @@ object Web {
             }
         })
         planStep("Reading the news about them…")
-        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> soon(5000) { News.read(get(News.search(j.name)), j.it.stock.company) }.let { n -> j.it.with(trouble = n?.first, note = n?.second) } })
-        val p = Planner.plan(l, all, found != null, if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null)
+        val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> soon(5000) { News.read(get(News.search(j.name)), j.it.stock.company) }.let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
+        val p = Planner.plan(l, all, found != null, if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, first.size, unread)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
         val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
         val text = PlanAnswers.say(p, zone, clock24, brief)
