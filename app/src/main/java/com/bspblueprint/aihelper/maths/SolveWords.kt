@@ -48,7 +48,7 @@ internal class SolveWords(question: String, private val say: Say) {
     /** The first kind that fits, or null. */
     fun solve(): Solution? {
         if (facts.isEmpty() || facts.size > 14 || q.length > 420) return null
-        return interest() ?: growth() ?: profit() ?: discount() ?: change() ?: percent() ?: ratio() ?: angles() ?: shapes() ?: work() ?: speed() ?: price() ?: statistics() ?: chance()
+        return interest() ?: growth() ?: profit() ?: discount() ?: change() ?: percent() ?: remainder() ?: ratio() ?: angles() ?: shapes() ?: work() ?: speed() ?: price() ?: statistics() ?: chance()
     }
 
     // ---------- money ----------
@@ -211,7 +211,7 @@ internal class SolveWords(question: String, private val say: Say) {
     /** "35% of 480", "what percent of 180 is 45". */
     private fun percent(): Solution? {
         if (facts.size != 2) return null
-        Regex("([0-9.]+(?:/[0-9]+)?) ?(?:%|percent|per cent) of (?:₹|rs\\.? ?)?([0-9.]+)(?![0-9])(?: [a-z]+)?[ .?]*(?:explain.*|step.*|with .*|show .*)?$|([0-9.]+)\\S*(?: இல்| ல்)? ([0-9.]+) ?% (?:என்ன|எவ்வளவு|காண்க|எத்தனை)").find(q)?.let { m ->
+        Regex("([0-9.]+(?:/[0-9]+)?) ?(?:%|percent|per cent) of (?:₹|rs\\.? ?)?([0-9.]+)(?![0-9])(?: [a-z]+)?[ .?]*(?:explain.*|step.*|with .*|show .*)?$|([0-9.]+)\\S*(?: இல்| ல்| ல)? ([0-9.]+) ?% (?:என்ன|எவ்வளவு|காண்க|எத்தனை)").find(q)?.let { m ->
             if (!only(Kind.Percent, Kind.Plain) && !only(Kind.Percent, Kind.Money) && facts.none { it.kind == Kind.Percent } || !has("^(?:please |can you |explain |show |how |what |find |calculate |work out |tell |solve |step |to |do |is |me |i |the |value )*[0-9.]+(?:/[0-9]+)? ?(?:%|percent|per cent)|[஀-௿]")) return null
             val r = of(Kind.Percent).single().v; val f = facts.single { it.kind != Kind.Percent }; val x = f.v * r / hundred; val money = f.kind == Kind.Money
             fun s(v: Exact) = if (money) rs(v) else if (f.unit.isEmpty()) n(v) else "${n(v)} ${f.unit}"
@@ -222,6 +222,17 @@ internal class SolveWords(question: String, private val say: Say) {
         val g = m.groupValues; val (part, whole) = when { g[1].isNotEmpty() -> g[2] to g[1]; g[3].isNotEmpty() -> g[3] to g[4]; else -> g[5] to g[6] }
         val a = Exact.read(part.trimEnd('.')) ?: return null; val b = Exact.read(whole.trimEnd('.')) ?: return null; if (b.isZero) return null; val x = a * hundred / b
         return solution(say("${n(a)} out of ${n(b)}", "${n(b)}-இல் ${n(a)}"), say("the percent", "சதவீதம்"), "${about(x)}%", "${d(x)}/100 × ${n(b)} ${eq(x)}${n(a)}.", Step(say("Write the part as a fraction of the whole", "பகுதியை மொத்தத்தின் பின்னமாக எழுதுக"), "${n(a)}/${n(b)}"), Step(say("Percent means \u201cout of 100\u201d, so multiply by 100", "சதவீதம் என்றால் 100-இல் எத்தனை, எனவே 100-ஆல் பெருக்குக"), "${n(a)}/${n(b)} × 100 ${eq(x)}${d(x)}"))
+    }
+
+    /** "The remainder when 100 is divided by 7". */
+    private fun remainder(): Solution? {
+        if (facts.size != 2 || !asks("\\bremainder\\b|மீதி")) return null
+        val m = Regex("remainder (?:when|if|of) ([0-9]+) (?:is )?(?:divided )?by ([0-9]+)[ ?.]*$|([0-9]+)\\S* ([0-9]+)\\S* வகுத்தால்").find(q) ?: return null
+        val g = m.groupValues.drop(1).filter { it.isNotEmpty() }.map { it.toLongOrNull() ?: return null }; val (a, b) = g; if (b == 0L) return null
+        val times = a / b; val part = times * b; val rest = a - part
+        return solution(say("$a is divided by $b", "$a ஐ $b ஆல் வகுக்க வேண்டும்"), say("the remainder", "மீதி"), n(Exact.of(rest)), "$part + $rest = $a.",
+            Step(say("Find how often $b fits into $a whole times: $times times, and $b × ${times + 1} would be too much", "$a-இல் $b எத்தனை முழு முறை அடங்கும் என்று காண்க: $times முறை"), "$b × $times = $part"),
+            Step(say("What is left over is the remainder, so subtract", "மிஞ்சுவதே மீதி, எனவே கழிக்க"), "$a - $part = $rest"))
     }
 
     // ---------- ratios and angles ----------

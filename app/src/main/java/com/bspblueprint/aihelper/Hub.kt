@@ -1153,7 +1153,7 @@ class Hub(private val app: Application) {
             val note = MathPrompt.note(tamil, answer, second, lines)
             Log.i("AiHelper", "maths: second way '${written.toString().replace("\n", " / ")}' gives ${second?.answers}, answer '$answer', ${lines.fixed} put right")
             reply.text = lines.text + "\n" + note
-            if (!inCall || !note.startsWith(MathPrompt.checked(tamil))) onPiece?.invoke(note)
+            if (!inCall || note != MathPrompt.checked(tamil) && note != MathPrompt.twice(tamil)) onPiece?.invoke(note)
             if (firstAt > 0) reply.stats = "first word %.1f s".format((firstAt - asked) / 1000f) + (if (ms > 0) " · %.1f words/s".format(tokens * 750f / ms) else "") + " · %.0f s in all".format((SystemClock.uptimeMillis() - asked) / 1000f)
             return reply.text to true
         } finally {

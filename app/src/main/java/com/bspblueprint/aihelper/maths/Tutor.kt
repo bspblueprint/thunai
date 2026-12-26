@@ -35,7 +35,7 @@ object Tutor {
             // an article or "I" at the edge isn't a letter of the problem
             while (now.isNotEmpty() && now.last().lowercase() in setOf("a", "i", "s")) words += now.removeAt(now.lastIndex)
             while (now.isNotEmpty() && now.first().lowercase() in setOf("a", "i", "s") && now.getOrNull(1)?.first()?.let { it in "+-×÷/=^" } != true) words += now.removeAt(0)
-            val p = now.joinToString(" ").trim(',', '.', ' ', '-')
+            val p = now.joinToString(" ").trim(',', '.', ' ').trimEnd('-', ' ')
             if (p.any { it.isLetterOrDigit() }) parts += p
             now.clear()
         }
@@ -115,7 +115,9 @@ object Tutor {
             return if (plain) solver.calculation(if (subtract) Ex.Two('-', b, a) else Ex.Two('+', a, b)) else solver.between(a, b, subtract)
         }
         if (one == null || !common.containsAll(words)) return null
-        if (plain) return if (one is Ex.Num) null else solver.calculation(one)
+        // "1500 minus 20%" means 20% of the 1500; and a lone percentage is no sum
+        if (plain && ('%' in s.parts.single() && !Regex("%\\s*(?:of|×|\\*)").containsMatchIn(text) || one is Ex.Num)) return null
+        if (plain) return solver.calculation(one)
         // letters without a request: only when it says what to do
         if (s.words.none { it.startsWith("simplif") || it.startsWith("சுருக்") || it == "solve" || it == "evaluate" }) return null
         return if (one is Ex.Two && one.op == '×' || one is Ex.Pow) solver.expand(one) else solver.simplify(one)
@@ -138,11 +140,15 @@ object Tutor {
     private val story = r("\\b(?:costs?|total|sum|full|capacity|average|mean|median|each|left|years? old|ages?|km|litres?|liters?|kg|metres?|meters?|cm|marks|share[ds]?|twice|half|times|digits?|pens?|pencils?|books?|apples?|mangoes|oranges|students|boys|girls|workers?|days|hours|minutes|rupees|per cent|percent)\\b|₹|வயது|மொத்த|விலை|மாணவர்")
     private val numbers = Regex("(?<![\\p{L}0-9.])[0-9]+(?:[.,/][0-9]+)*")
 
+    /** Dates and the words of the share market. */
+    private val noMaths = r("\\b(?:how many|how much|what)\\b.*\\b(?:days?|weeks?|months?|years?|date|time)\\b.*\\b(?:since|until|till|from today|from now|ago|(?:from|between) \\d+(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|[0-9]+/[0-9]+/[0-9]{4}|\\bP/E\\b|\\bmarket (?:value|cap)\\b|\\bdividend yield\\b")
+
     /** Whether the model should explain [question] as a maths problem, in steps. */
     fun isProblem(question: String): Boolean {
         val q = question.trim()
         if (q.length !in 5..700 || "```" in q || q.count { it == '\n' } > 8) return false
         val t = MathText.digits(MathText.signs(q))
+        if (noMaths.containsMatchIn(t)) return false
         val n = numbers.findAll(t).count(); val word = school.containsMatchIn(t); val hard = other.containsMatchIn(t)
         val equation = Regex("(?<![=<>!])=(?!=)").containsMatchIn(t) && Regex("(?<![A-Za-z])[a-z](?![A-Za-z])|[0-9][a-z](?![a-z])").containsMatchIn(t) && !Regex("[;{}_\"]").containsMatchIn(t)
         if (equation && !hard) return true

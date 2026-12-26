@@ -103,14 +103,15 @@ object MathPrompt {
     // ---------- what is said about the check ----------
 
     fun checked(tamil: Boolean) = if (tamil) "சரிபார்த்தது: செயலி இந்தக் கணக்கை வேறு வழியிலும் செய்தது. அதே விடை வந்தது." else "Checked: the app worked the problem out in a second way and got the same answer."
+    fun twice(tamil: Boolean) = if (tamil) "சரிபார்த்தது: இரண்டாவது முறை செய்தபோதும் அதே விடை வந்தது." else "Checked: a second try gave the same answer."
     fun unchecked(tamil: Boolean) = if (tamil) "இந்த விடையை என்னால் வேறு வழியில் சரிபார்க்க முடியவில்லை. உங்கள் புத்தகத்துடன் ஒப்பிடுங்கள்." else "Not checked: I couldn't check this answer in a second way, so compare it with your book."
     fun unsure(tamil: Boolean, other: String) = if (tamil) "கவனம்: வேறு வழியில் செய்தபோது வேறு விடை வந்தது ($other). எனவே இந்த விடை தவறாக இருக்கலாம்." else "Careful: a second way gave another answer, $other. So this answer may be wrong."
 
     /** The line under an explanation: whether the answer was found a second way, and if not, that it wasn't. */
-    fun note(tamil: Boolean, answer: String?, second: MathCheck.Setup?, lines: MathLines): String = when {
-        answer == null || second == null || lines.doubtful -> unchecked(tamil)
-        MathCheck.agree(answer, second) -> checked(tamil)
-        else -> unsure(tamil, second.shown)
+    fun note(tamil: Boolean, answer: String?, second: MathCheck.Setup?, lines: MathLines): String = when (if (answer == null || second == null || lines.doubtful) null else MathCheck.agree(answer, second)) {
+        null -> unchecked(tamil)
+        true -> if (second!!.onlySaid) twice(tamil) else checked(tamil)
+        false -> unsure(tamil, second!!.shown)
     }
 
     /** What goes with "why step 2?", so that the model explains that step and nothing else. */
