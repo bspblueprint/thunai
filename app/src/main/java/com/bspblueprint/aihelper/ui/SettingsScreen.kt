@@ -63,6 +63,7 @@ import com.bspblueprint.aihelper.Hub
 import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.SelfTest
+import com.bspblueprint.aihelper.TapeState
 import com.bspblueprint.aihelper.VoiceState
 import com.bspblueprint.aihelper.llm.ModelChoice
 import com.bspblueprint.aihelper.llm.Models
@@ -77,6 +78,7 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Voice("Voice", R.drawable.ic_voice),
     Speech("Speech to text", R.drawable.ic_mic),
     Internet("Internet", R.drawable.ic_globe),
+    Shares("Shares", R.drawable.ic_shares),
     Look("Appearance", R.drawable.ic_look),
     Advanced("Advanced", R.drawable.ic_tune),
     About("About", R.drawable.ic_info),
@@ -94,6 +96,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Voice -> VoicePage(hub)
                 SettingsPart.Speech -> SpeechPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
+                SettingsPart.Shares -> SharesPage(hub)
                 SettingsPart.Look -> LookPage(hub)
                 SettingsPart.Advanced -> AdvancedPage(hub)
                 SettingsPart.About -> AboutPage(hub)
@@ -120,6 +123,7 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
         else -> "Starting…"
     }
     SettingsPart.Internet -> if (hub.store.useWeb) "Weather, prices and news" else "Off"
+    SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Advanced -> "Self-test, speed and processor"
     SettingsPart.About -> newer(hub)?.let { "Version $it is ready" } ?: "Version ${BuildConfig.VERSION_NAME}"
@@ -131,7 +135,7 @@ private fun newer(hub: Hub): String? = when (val s = hub.updater.state) { is Upd
 @Composable
 private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
     listOf(
-        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet),
+        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet, SettingsPart.Shares),
         listOf(SettingsPart.Look, SettingsPart.Advanced, SettingsPart.About),
     ).forEach { group -> Section { group.forEach { p -> PartRow(p, summary(hub, p), news = p == SettingsPart.About && newer(hub) != null) { open(p) } } } }
 }
@@ -302,7 +306,7 @@ private fun InternetPage(hub: Hub) {
     }
 }
 
-private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Money rates" to "Frankfurter, the two currencies only")
+private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Money rates" to "Frankfurter, the two currencies only")
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")
 

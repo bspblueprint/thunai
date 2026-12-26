@@ -2,9 +2,12 @@ package com.bspblueprint.aihelper.ui
 
 import android.graphics.Bitmap
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
@@ -20,6 +23,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -36,8 +40,11 @@ import com.bspblueprint.aihelper.AiApp
 import com.bspblueprint.aihelper.Hub
 import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.Msg
+import com.bspblueprint.aihelper.TapeState
+import com.bspblueprint.aihelper.web.PlanCard
 import com.bspblueprint.aihelper.web.Prices
 import com.bspblueprint.aihelper.web.StockCard
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -93,6 +100,29 @@ class ScreensPicturesTest {
             call = true; picture("$name-stock-call")
             screen.onNodeWithContentDescription("End live chat", useUnmergedTree = true).assertIsDisplayed()
             screen.onNodeWithContentDescription("Thunai").getUnclippedBoundsInRoot().let { assertTrue("the robot can still be tapped: $name $it", it.width >= 48.dp && it.height >= 48.dp) }
+        }
+    }
+
+    /** The plan for an investment, and the Tickertape account in the settings, in each of their states. The numbers are made up. */
+    @Test fun investmentPlan() {
+        fun row(name: String, call: String) = PlanCard.Row(name, "10 shares at ₹296.50", "₹2,965", call, "P/E is 19.7, below the 24.4 that was usual over 5 years", listOf("9 of 10 checks of the business look good", "Return on equity 29.3%"), listOf("Profit in the last quarter (Sep 2026) was 8% lower than a year before"),
+            listOf(Triple("Low price first (Anand Srinivasan)", "+", "P/E 19.7 is below 22"), Triple("Quality first (Warren Buffett)", "~", "A good business, but dearer than usual"), Triple("Growth at a fair price (Raamdeo Agrawal)", "-", "Profit grew only 8% a year")))
+        val plan = PlanCard("₹25,000 in shares", "Prices of 3:30 PM, 24 December", listOf(row("Mahindra & Mahindra", "Buy now"), row("Tata Motors Passenger Vehicles", "Fair price")), listOf("Shares cost" to "₹24,621", "Stays for charges and later" to "₹379"), listOf("Bharat Electronics" to "P/E is 45.0, and about 30.0 was usual over 5 years. Look again below about ₹273."), listOf("ITC" to "Its profit in the last quarter was 18.7% lower than a year before."), listOf("Looked at 25 companies, all big and well known."), "Numbers: Screener.in. Prices: Yahoo Finance")
+        var look by mutableStateOf("light"); var shows by mutableStateOf(0); val states = listOf(TapeState.Off, TapeState.Signing, TapeState.On, TapeState.Problem("Tickertape wasn't connected: it wasn't allowed."))
+        screen.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
+                AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
+                    if (shows == 0) CallView(Hub.CallPhase.Speaking, "I want to invest 25k", "For ₹25,000 today I would buy 10 shares of Mahindra & Mahindra.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), plan) }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { TapeSection(it, {}, {}, {}) } } }
+                } } }
+            }
+        }
+        for ((p, t) in listOf(phones[0] to 1f, phones[1] to 1f, phones[0] to 1.5f)) for (l in listOf("light", "dark")) {
+            phone = p; text = t; look = l
+            val name = "$l-${p.name}" + if (t > 1f) "-large-text" else ""
+            shows = 0; picture("$name-plan-call"); screen.onNodeWithContentDescription("End live chat", useUnmergedTree = true).assertIsDisplayed()
+            shows = 1; picture("$name-plan-card"); assertTrue(screen.onAllNodesWithText("Quality first", substring = true).fetchSemanticsNodes().isEmpty()); screen.onAllNodesWithText("Why this company")[0].performScrollTo().performClick(); screen.waitForIdle(); assertEquals(1, screen.onAllNodesWithText("Quality first", substring = true).fetchSemanticsNodes().size)
+            shows = 2; picture("$name-plan-open"); shows = 3; picture("$name-tickertape")
         }
     }
 

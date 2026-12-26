@@ -5,8 +5,12 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import java.net.HttpURLConnection
 import java.net.URL
@@ -18,7 +22,7 @@ import java.util.TimeZone
  */
 object Web {
     /** Null when nothing was found in time. [brief] gives the model less to read, for a live chat. */
-    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(if (l is Lookup.Share) 12_000 else 9000) {
+    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 60_000; is Lookup.Share -> 12_000; else -> 9000 }) {
         try { look(l, if (brief) 450 else 700, zone, clock24) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "web lookup", e); null }
     }
 
@@ -56,7 +60,64 @@ object Web {
             val t = "I have no source that gives ${l.about} as a number, so I won't guess. The newest headlines:\n" + h.joinToString("\n") { "- $it" }
             Found(t, listOf("Google News"), l.words, direct = t)
         }
+        is Lookup.Plan -> plan(l, max < 700, zone, clock24)
         is Lookup.NoSource, Lookup.WhichPlace -> null
+    }
+
+    // ---------------- a plan for an investment ----------------
+
+    /** The owner's Tickertape account, if one is connected. */
+    var tickertape: Tickertape? = null
+    /** Tells how far the search for companies is. */
+    var planStep: (String) -> Unit = {}
+
+    /** [all] at the same time, but only [most] at once: these are other people's servers. */
+    private suspend fun <A, B> each(all: List<A>, most: Int, what: suspend (A) -> B): List<B> = coroutineScope { val room = Semaphore(most); all.map { a -> async { room.withPermit { what(a) } } }.awaitAll() }
+    private suspend fun <T> blocking(what: () -> T): T = suspendCancellableCoroutine { w -> Dispatchers.IO.asExecutor().execute { w.resumeWith(runCatching(what)) } }
+
+    private suspend fun plan(l: Lookup.Plan, brief: Boolean, zone: TimeZone, clock24: Boolean): Found? {
+        val t = tickertape?.takeIf { it.connected }
+        val sectors = Sector.entries.filter { l.sectors.isEmpty() || it in l.sectors }
+        // the business first: a company that fails there needs no price
+        planStep("Reading companies' numbers…")
+        val found = if (t == null) null else each(sectors, 3) { s -> soon(15_000) { blocking { t.search(s, l.amount) } }.orEmpty() }.flatten().distinctBy { it.company.symbol }.takeIf { it.isNotEmpty() }
+        val rows = found.orEmpty().associateBy { it.company.symbol }
+        val first = if (found != null) found.map { Candidate(StockAnswers.Stock(it.company, null, Prices.NONE, it.numbers), it.sector, it.overTrade, it.brokers) }
+            else each(sectors.flatMap { s -> s.known.take(if (l.sectors.isEmpty()) 3 else 4).map { s to it } }, 4) { (s, symbol) -> Companies.of(symbol).firstOrNull { it.symbol == symbol }?.let { c -> Candidate(StockAnswers.Stock(c, null, Prices.NONE, fundamentals(c, 6 * 3600_000L)), s) } }.filterNotNull()
+        if (first.count { it.stock.numbers != null } * 2 < first.size) return null
+        var all = first.filter { it.stock.company.symbol !in l.without }.map(Planner::judge)
+        // what is left of each trade, best first: with Tickertape there are many
+        fun open(n: Int) = all.filter { it.out == null }.groupBy { it.it.sector }.values.flatMap { g -> g.sortedByDescending { it.score }.take(n) }
+        fun put(new: List<Candidate>) { val by = new.associateBy { it.stock.company.symbol }; all = all.map { j -> by[j.it.stock.company.symbol]?.let(Planner::judge) ?: j } }
+        val few = if (l.sectors.size in 1..2) 6 else if (found != null) 2 else 3
+        // in a list of many, the ones that nobody looked at closer aren't told about
+        if (found != null) { val keep = open(few); all = all.filter { it.out != null || it in keep } }
+        if (found != null) {
+            planStep("Looking closer at the best ones…")
+            put(each(open(few), 4) { j ->
+                val r = rows.getValue(j.it.stock.company.symbol)
+                val f = soon(15_000) { blocking { t!!.years(r) } }; val w = soon(15_000) { blocking { t!!.warnings(r) } }
+                j.it.with(stock = StockAnswers.Stock(j.it.stock.company, null, Prices.NONE, f ?: r.numbers), warnings = w.orEmpty())
+            })
+        }
+        planStep("Looking at today's prices…")
+        put(each(open(few), 6) { j ->
+            val c = j.it.stock.company; val f = j.it.stock.numbers
+            coroutineScope {
+                val day = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, false))) } }; val week = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, true))).prices } }
+                // two sources that are far apart don't talk about the same share, as after a split
+                val h = day.await()?.takeIf { h -> f?.price == null || kotlin.math.abs(h.quote.price / f.price - 1) < 0.1 }
+                j.it.with(stock = StockAnswers.Stock(c, h, if (h == null) Prices.NONE else week.await() ?: Prices.NONE, f))
+            }
+        })
+        planStep("Reading the news about them…")
+        val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+        put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> headlines(j.it.stock.company).let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
+        val p = Planner.plan(l, all, found != null, if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Shares." else if (t == null) "With your Tickertape account connected (Settings, under Shares), Thunai searches among 500 companies." else null, first.size, unread)
+        val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
+        val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
+        val text = PlanAnswers.say(p, zone, clock24, brief)
+        return Found(text, from, l.words, direct = text, plan = card, tamil = PlanAnswers.sayTamil(p, zone, clock24))
     }
 
     private suspend fun price(symbol: String) = MarketAnswers.readQuote(get(MarketAnswers.quote(symbol)))
@@ -76,11 +137,21 @@ object Web {
         }
     }
 
-    /** The numbers of the companies that were asked about last. They change once a day, and "and its P/E ratio?" shouldn't fetch the page again. Gone when the app closes. */
-    private val lately = object : LinkedHashMap<String, Pair<Long, Fundamentals>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Fundamentals>>) = size > 8 }
+    /** The news of the last hours about companies, so that the same question gets the same answer when the news service is busy. Gone when the app closes. */
+    private val newsLately = object : LinkedHashMap<String, Pair<Long, Pair<News.Item?, News.Item?>>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Pair<News.Item?, News.Item?>>>) = size > 100 }
 
-    private suspend fun fundamentals(c: Company): Fundamentals? {
-        synchronized(lately) { lately[c.symbol] }?.let { (at, f) -> if (System.currentTimeMillis() - at < 10 * 60_000) return f }
+    /** What the headlines say about [c], see [News.read]. Null when they can't be read, also not at the second try. */
+    private suspend fun headlines(c: Company): Pair<News.Item?, News.Item?>? {
+        synchronized(newsLately) { newsLately[c.symbol] }?.let { (at, n) -> if (System.currentTimeMillis() - at < 3 * 3600_000L) return n }
+        suspend fun ask() = soon(5000) { News.read(get(News.search(c.name)), c) }
+        return (ask() ?: run { delay(1500); ask() })?.also { n -> synchronized(newsLately) { newsLately[c.symbol] = System.currentTimeMillis() to n } }
+    }
+
+    /** The numbers of the companies that were asked about last. They change once a day, and "and its P/E ratio?" shouldn't fetch the page again. Gone when the app closes. */
+    private val lately = object : LinkedHashMap<String, Pair<Long, Fundamentals>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Fundamentals>>) = size > 50 }
+
+    private suspend fun fundamentals(c: Company, age: Long = 10 * 60_000L): Fundamentals? {
+        synchronized(lately) { lately[c.symbol] }?.let { (at, f) -> if (System.currentTimeMillis() - at < age) return f }
         val today = Math.floorDiv(System.currentTimeMillis(), 86_400_000L).toInt()
         // the figures of the whole group; a company without one has only its own, and one that had a group once has only old ones there
         val group = if (c.index) null else soon(4500) { StockReader.fundamentals(get(StockReader.screener(c.symbol, true), 2_000_000)) }
