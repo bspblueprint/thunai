@@ -90,7 +90,7 @@ data class Processor(val chip: Chip, val count: Int, val kinds: List<CoreKind>) 
             val code = (listOfNotNull(model) + told.codes).firstNotNullOfOrNull { number.find(it)?.value?.uppercase() }
             code?.let { SNAPDRAGON[it] }?.let { return Chip("Qualcomm Snapdragon $it", code) }
             // "Tensor G4" is a name already; "MT6785" is not
-            if (model != null && code == null && ' ' in model) return Chip(listOfNotNull(clean(told.maker)?.takeUnless { model.startsWith(it, true) }, model).joinToString(" "), null)
+            if (model != null && code == null && (' ' in model || model.none { it.isDigit() })) return Chip(listOfNotNull(clean(told.maker)?.takeUnless { model.startsWith(it, true) }, model).joinToString(" "), null)
             return Chip(null, code ?: model)
         }
     }

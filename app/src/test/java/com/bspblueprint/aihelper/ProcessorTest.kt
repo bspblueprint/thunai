@@ -73,7 +73,8 @@ class ProcessorTest {
         assertEquals("This phone has 6 efficiency cores up to 1.71 GHz (Kryo 300 Silver). They do the light work, like music and messages, to save battery.", say("Which are the efficient cores?", first))
         assertEquals("This phone has 4 performance cores: 1 up to 3.1 GHz (Cortex-X4) and 3 up to 2.6 GHz (Cortex-A720). They do the heavy work, like apps, games and my answers.", say("What are the performance cores?", first, p = pixel, root = pixelRoot))
         assertEquals("This phone's CPU speed, measured just now: the 2 performance cores at 0.83 GHz of 2.21 GHz and the 6 efficiency cores at 1.21 GHz of 1.71 GHz. It changes many times a second, and goes up when the phone works hard.", say("What is the current speed of that CPU?", first))
-        assertEquals(setOf(Ask.Test), asks("Can we test a speed, a CPU speed?")); assertEquals(setOf(Ask.Test), asks("test the speed", first))
+        assertEquals(setOf(Ask.Test), asks("Can we test a speed, a CPU speed?")); assertEquals(setOf(Ask.Test), asks("test the speed", first)); assertEquals(setOf(Ask.Test), asks("test it again", first, "Test the CPU speed"))
+        assertEquals(cores, say("But I asked what are the cores used, what is the performance, or what are the other efficient cores used in this processor?", first)); assertEquals(setOf(Ask.Chip), asks("Can you read the processor details of this phone and give me the information?"))
         assertTrue("Say \u201ctest the CPU speed\u201d" in ProcessorTalk.answer(setOf(Ask.Clock), silent, List(4) { null }, false))
     }
 
