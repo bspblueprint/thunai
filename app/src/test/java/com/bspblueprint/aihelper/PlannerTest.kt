@@ -122,6 +122,10 @@ class PlannerTest {
         fun read(name: String, vararg titles: String) = News.read(titles.joinToString("") { "<item><title>$it - The Paper</title><pubDate>Thu, 17 Dec 2026 07:00:00 GMT</pubDate></item>" }, Companies.of(name).first())
         read("Lupin", "Lupin shares gain", "Lupin CEO steps down after ten years").let { (a, b) -> assertNull(a); assertEquals("Lupin CEO steps down after ten years", b!!.title); assertEquals("17 Dec", b.day) }
         assertEquals("Tata Steel to buy majority stake in Lupin", read("Lupin", "Tata Steel to buy majority stake in Lupin").first!!.title); assertTrue(read("Infosys", "SEBI probes Infosys deal").first != null)
+        // seen on a phone: a tax fraud with "input tax credit", and another company's leader
+        read("ITC", "MP EOW Uncovers Rs 8.68 Crore GST ITC Fraud By Accountants", "Three held for fake ITC claims in fraud case").let { assertNull(it.first); assertNull(it.second) }
+        assertEquals("ITC hit by fraud at a hotel", read("ITC", "ITC hit by fraud at a hotel").first!!.title); assertNull(read("Ola Electric", "Ola Electric Slides In Q2, NVIDIA CEO Quits & More").second)
+        for (t in listOf("Lupin shares fall, CEO resigns", "Lupin falls 5%, new CEO named: Lupin's CFO steps down", "Vinita quits as Lupin CEO", "Shock at Lupin: its CEO steps down")) assertEquals(t, read("Lupin", t).second?.title)
         // buying another company, a growing profit and news about someone else are no trouble
         read("ICICI Bank", "ICICI Bank to acquire majority stake in a small lender", "ICICI Bank profit rises 12%", "Axis Bank CEO resigns", "ICICI Bank CEO says growth is steady").let { assertNull(it.first); assertNull(it.second) }
     }

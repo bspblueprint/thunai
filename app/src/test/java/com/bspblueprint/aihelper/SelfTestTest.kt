@@ -68,6 +68,12 @@ class SelfTestTest {
         assertTrue(ok("I want to invest 10,000 in shares for 6 months", com.bspblueprint.aihelper.web.PlanAnswers.soon(false), web = "")); assertFalse(ok("I want to invest 10,000 in shares for 6 months", "Buy 5 shares of Infosys.", web = ""))
     }
 
+    @Test fun aReviewIsChecked() {
+        fun ok(text: String, web: String = "Screener.in") = SelfTest.right(q("My stocks: ITC 10 at 400, Infosys 5 at 1,000"), Answer(text, web = web))
+        val t = "Your 2 holdings are worth ₹8,382 now, ₹618 (6.87%) less than you paid.\n\nWatch:\n- **ITC:** 35% of your money is in this one company.\n\n\u201cReview first\u201d doesn't mean \u201csell\u201d: read why, then you decide. I place no orders."
+        assertTrue(ok(t)); assertFalse(ok(t, "")); assertFalse(ok("Your stocks look good. Hold them."))
+    }
+
     @Test fun whatThisPhoneCannotCheckIsNotCountedAsWrong() {
         val all = SelfTest.QUESTIONS.take(2).map { it to Answer("200 boards") } + (SelfTest.QUESTIONS.first { it.hears } to Answer("", skipped = "Tamil for the live chat isn't on this phone"))
         val r = SelfTest.report("head", all, "")
