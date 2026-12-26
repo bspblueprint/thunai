@@ -25,9 +25,10 @@ class AssistantTest {
         listOf(
             "Set an alarm for 6 AM", "Set a timer for 10 minutes", "Remind me to call the bank tomorrow at 5 PM", "When is my next alarm?", "What do my notes say about the I2C address?",
             "Read my messages", "What did I ask you yesterday?", "What is in my calendar today?", "Review my portfolio", "I want to invest 25,000 today", "What is ITC current price?", "What is the weather?", "How much salary did I write in my notes?",
-            "What is my name?", "When is my exam?", "Remember that the blue key is in the drawer", "யூடியூப் திற", "என் குறிப்புகளில் என்ன இருக்கு?",
+            "What is my name?", "When is my exam?", "Remember that the blue key is in the drawer", "Note down that Kumar has the key", "What did I ask you to remember?", "Forget the exam", "Where did I keep the key?", "What is Kumar's number?",
+            "How should I prepare for my exam?", "சாவி மேசையில் இருக்கு ஞாபகம் வச்சுக்கோ", "யூடியூப் திற", "என் குறிப்புகளில் என்ன இருக்கு?",
         ).forEach { assertTrue(it, Locked.needsUnlocking(it)) }
-        listOf("What is the capital of France?", "What is a device tree?", "Who wrote the Thirukkural?", "Which command lists the I2C buses?", "Tell me a short story about a crow.", "How far is the moon?")
+        listOf("What is the capital of France?", "What is a device tree?", "Who wrote the Thirukkural?", "Which command lists the I2C buses?", "Tell me a short story about a crow.", "How far is the moon?", "Which tool can I use to flash U-Boot?", "Where is the Taj Mahal?")
             .forEach { assertFalse(it, Locked.needsUnlocking(it)) }
     }
 
