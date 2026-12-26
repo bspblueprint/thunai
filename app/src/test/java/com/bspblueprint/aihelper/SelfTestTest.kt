@@ -53,6 +53,13 @@ class SelfTestTest {
         assertFalse("a made up price", right("இன்னைக்கு தங்கம் விலை என்ன", "தங்கம் விலை 7000 ரூபாய்."))
     }
 
+    @Test fun theProcessorIsNotMadeUp() {
+        fun ok(ask: String, text: String, model: String = "no model") = SelfTest.right(q(ask), Answer(text, model))
+        val which = "What is the processor used in this mobile?"
+        assertTrue(ok(which, "This phone's processor is a Qualcomm Snapdragon 710 (SDM710). It has 8 cores.")); assertFalse("what a model said on that phone", ok(which, "This phone's processor is a MediaTek Helio G80.", "Gemma 4"))
+        assertTrue(ok("How many cores does the Raspberry Pi 5 have?", "It has four Cortex-A76 cores.", "Gemma 4")); assertFalse(ok("How many cores does the Raspberry Pi 5 have?", "This phone's processor has 8 cores: 4 performance cores."))
+    }
+
     @Test fun aTamilAnswerHasNoOtherScripts() {
         assertEquals("உடலை  வைப்பது நல்லது. Topics-ஐ  study பண்ணுங்க: 5 ₹ `dmesg`", Prompt.onlyTamil("உடலை हाइड्रेटेड வைப்பது நல்லது. Topics-ஐ 미리 study பண்ணுங்க: 5 ₹ `dmesg`"))
         assertTrue("embedded Linux" in Prompt.spokenTamil("driver probe ஆகலனா என்ன பண்ணனும்")); assertFalse("embedded Linux" in Prompt.spokenTamil("இன்னிக்கு என்ன சமைக்கலாம்"))
