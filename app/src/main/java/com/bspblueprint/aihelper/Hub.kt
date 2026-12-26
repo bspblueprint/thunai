@@ -41,6 +41,8 @@ import com.bspblueprint.aihelper.phone.Clock
 import com.bspblueprint.aihelper.phone.ClockTalk
 import com.bspblueprint.aihelper.phone.Phone
 import com.bspblueprint.aihelper.phone.PhoneFacts
+import com.bspblueprint.aihelper.phone.StatusCard
+import com.bspblueprint.aihelper.phone.StatusTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
 import com.bspblueprint.aihelper.route.Route
@@ -131,6 +133,7 @@ class Hub(private val app: Application) {
     val fetcher = Fetcher(app)
     val notes = Notes(app)
     val phone = Phone(app)
+    val batteryWarning = BatteryWarning(app, store) { onScreen }
     val apps = Apps(app)
     private val clock = Clock(app)
     private val calendar = TaskCalendar(app)
@@ -763,6 +766,7 @@ class Hub(private val app: Application) {
         if (setClock(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
+        if (aboutPhone(q, aloud)) return true
         val town = whichTown; whichTown = false
         // a sum whose numbers are all in the question
         Sums.direct(q)?.let { reply(q, it, aloud); return true }
@@ -806,6 +810,17 @@ class Hub(private val app: Application) {
         // the first time, Android asks
         !onScreen || askForCalendar == null -> ClockTalk.Result.Behind
         else -> { val yes = CompletableDeferred<Boolean>(); askForCalendar?.invoke { yes.complete(it) }; if (yes.await()) withContext(Dispatchers.IO) { calendar.add(act) } else ClockTalk.Result.NotAllowed }
+    }
+
+    /** The battery, the storage and the memory of this phone, or all about it: read now, and put into words without a model. */
+    private suspend fun aboutPhone(q: String, aloud: Boolean): Boolean {
+        val asks = StatusTalk.asks(q, phone.names)
+        if (asks.isEmpty()) return false
+        val tamil = WhichTongue.isTamil(q)
+        val now = withContext(Dispatchers.IO) { phone.status() }
+        whichApp = null; whichTown = false
+        reply(q, StatusTalk.text(asks, now, tamil), aloud, status = StatusTalk.card(asks, now, tamil))
+        return true
     }
 
     /** The same for a question that was spoken in Tamil. */
@@ -924,8 +939,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan)
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, status: StatusCard? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, status = status)
         keepChat()
         if (!aloud) return
         speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), answers = true) }
@@ -1681,6 +1696,7 @@ class Hub(private val app: Application) {
     // last, so that every property above is set before it runs
     init {
         // nothing slow happens here: this runs while the screen is being drawn
+        batteryWarning.start()
         Models.all.forEach { m -> store.downloadId(m.id).takeIf { it >= 0 }?.let { downloads[m.id] = Fetching(0, m.bytes, false, null, false); watch(m, it) } }
         // the app ended in the middle of an answer, twice in a row: most likely the way it worked, and not whoever closed it
         store.wayAtWork?.let { id ->

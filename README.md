@@ -33,6 +33,8 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
   - Other phones don't use any of this. The code is `llm/Tensor.kt`, `llm/Way.kt`, `llm/Lite.kt` and `WayTrial.kt`.
 - **Answers from your notes:** add text files, logs, code or PDFs (datasheets). The app splits them into parts and keeps a search index on the phone. For each question, the best matching parts are given to the model, and the answer says which file it used.
 - **Knows what the phone knows:** a question that can need it carries the phone's date and time, so the model doesn't make them up. Questions about the battery, storage, memory, internet connection, phone model, language or next alarm carry those too. All of it stays on the phone.
+- **Tells how the phone is:** "what is my battery health?", "how much RAM is used?", "how much free space?", "phone status", or the same in Tamil, typed or spoken. The answer comes at once, with a card. See "The phone's battery, storage and RAM".
+- **Asks for the charger:** once, when the battery falls below 10% and the phone isn't charging. On the screen while Thunai is open, and as a notification while its models wait in the background. Not while Thunai is closed. No sound from 10 PM to 7 AM. "Don't remind me" on it switches it off.
 - **Opens apps:** say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
 - **Sets alarms and timers:** "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
 - **Adds tasks and reminders:** "remind me to call the bank tomorrow at 5 PM", "add a task to buy milk on Monday", or "நாளை காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு". They go into the phone's Google calendar, and the calendar app reminds you at the time. Android asks for the calendar the first time. If no Google calendar is on the phone, Thunai adds nothing, says so and offers to open Google Calendar: being signed in to Google isn't enough. In the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on, and Calendar sync for the account. A task in a Google calendar goes to your Google account when the phone syncs, like anything else in it.
@@ -105,13 +107,29 @@ Answers are read by the phone's own text-to-speech, in English and Tamil, with v
 
 Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. A small robot floats over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
 
+## The phone's battery, storage and RAM
+
+`phone/Battery.kt` reads the battery, `phone/StatusTalk.kt` understands the question and writes the answer and the card. No model is asked, nothing is sent, and Android asks for no permission. As with the processor, a question is answered this way only if every word of it is known there, so "how does a battery age?" goes to the model.
+
+| | Read from |
+|---|---|
+| Level, charging, condition, temperature, voltage, type | Android's news about the battery (`ACTION_BATTERY_CHANGED`). "Good" there means no fault, and says nothing about age |
+| Charge cycles | the same, from Android 14 on, if the phone fills it in |
+| How much it still holds, in percent | Android keeps this number for its own apps. Thunai asks for it from Android 14 on, in case a phone gives it. Otherwise it makes an estimate |
+| Storage | `StorageStatsManager`, the numbers of the phone's own Settings |
+| RAM | `ActivityManager`; what Thunai itself uses is `Debug.getPss()` |
+
+**The estimate** compares the charge that is in the battery (`BATTERY_PROPERTY_CHARGE_COUNTER`, at a known level) with what the phone's maker wrote down for a new battery. It is only made from 50% on, only from numbers that fit together, and not on phones that make the counter up from the level. It is always marked as an estimate. What the phone doesn't tell is left out, and a button opens the phone's own battery page. On a Pixel 8a or later that has "Battery health".
+
+**The warning** (`BatteryWarning.kt`) listens to the same news while the app runs anyway. It has no service of its own. `LowBattery` decides: once in each drop below 10%, gone when the phone charges.
+
 ## Sums
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
 ## Self-test
 
-Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 70 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 

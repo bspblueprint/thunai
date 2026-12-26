@@ -130,6 +130,8 @@ class SelfTest(private val dir: File) {
             at >= 0 && wrong.all { w -> a.text.indexOf(w).let { it < 0 || it > at } }
         }
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
+        /** Answered without a model. */
+        private fun own(a: Answer) = a.model.isEmpty() || a.model.startsWith("no model")
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
         private fun spokenClean(a: Answer) = a.voice.none { s -> s.any { it in "\${}_" } }
         /** A plan whose shares don't cost more than [amount], or the answer that there is nothing to buy. */
@@ -174,6 +176,11 @@ class SelfTest(private val dir: File) {
             Question("Alarm (not really set)", "In the evening", "Alarm set for 6:00 PM", newChat = false) { a -> says(a, "^Alarm set for (?:6:00 PM|18:00) ") },
             Question("Timer (not really set)", "Set a timer for 10 minutes", "Timer started for 10 minutes", right = has("Timer started for 10 minutes")),
             Question("Task (not really added)", "Remind me to call the bank tomorrow at 5 PM", "Added to your Google calendar: Call the bank, 5:00 PM tomorrow. The self-test doesn't really add it.") { a -> says(a, "Call the bank\\W+(?:5:00 PM|17:00) tomorrow") },
+            Question("Battery health", "What is my battery health?", "A report read from the phone: condition, level, temperature, and charge cycles where the phone tells them (Pixel). How much it has aged is marked as an estimate, or said to be not told.") { a -> own(a) && says(a, "condition") && says(a, "at \\d+%") && says(a, "estimate|isn't told|when it was new") },
+            Question("Storage and RAM", "What is size and how much free space, how much RAM utilizes", "Used and free storage and RAM in GB, and what Thunai itself uses") { a -> own(a) && says(a, "Storage: .* is free") && says(a, "RAM: .* is used") },
+            Question("Phone status", "Phone status", "Model, Android version, battery, storage, RAM and internet") { a -> own(a) && says(a, "with Android \\d+") && says(a, "storage is free") && says(a, "RAM is free") },
+            Question("Battery in Tamil", "பேட்டரி எவ்வளவு இருக்கு", "The battery's level in Tamil", tamil = true) { a -> own(a) && tamil(a) && says(a, "\\d+%") },
+            Question("How batteries work", "Why does a lithium battery get weaker with age? One sentence.", "An explanation by the model, without this phone's battery report") { a -> !own(a) && !says(a, "Android says") },
             Question("Linux", "Which Linux command lists the I2C buses?", "i2cdetect -l", right = command("i2cdetect -l", "/sys/", "i2cdetect -y")),
             Question("Linux", "How do I see the kernel log in Linux?", "dmesg (or journalctl -k)") { a -> "dmesg" in a.text || "journalctl -k" in a.text },
             Question("Linux", "What is the difference between insmod and modprobe?", "modprobe also loads the modules that a module depends on; insmod loads only the one file.") { a -> "insmod" in a.text && "modprobe" in a.text && says(a, "modprobe[^.]{0,120}depend") },

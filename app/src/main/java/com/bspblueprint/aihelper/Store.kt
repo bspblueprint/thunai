@@ -48,6 +48,14 @@ class Store(context: Context) {
     /** What was measured on this phone with the model [id], see [com.bspblueprint.aihelper.llm.Measured]. */
     fun measured(id: String): String? = p.getString("measured.$id", null)
     fun setMeasured(id: String, v: String?) = p.edit().putString("measured.$id", v).apply()
+    /** Ask for the charger when the battery falls below 10%. */
+    var warnBattery: Boolean
+        get() = p.getBoolean("warnBattery", true)
+        set(v) = p.edit().putBoolean("warnBattery", v).apply()
+    /** The lowest level since that warning, see [com.bspblueprint.aihelper.phone.LowBattery]. */
+    var batteryLowest: Int?
+        get() = p.getInt("batteryLowest", -1).takeIf { it >= 0 }
+        set(v) = p.edit().putInt("batteryLowest", v ?: -1).apply()
     var useNotes: Boolean
         get() = p.getBoolean("useNotes", true)
         set(v) = p.edit().putBoolean("useNotes", v).apply()

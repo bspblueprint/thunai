@@ -69,6 +69,8 @@ fun CallScreen(hub: Hub) {
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
         val plan = hub.messages.lastOrNull()?.plan
         if (cards.isNotEmpty() || plan != null) StockCards(cards, plan)
+        hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
+        hub.batteryWarning.level?.let { Text("Battery is at $it%. Please charge your phone.", style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         // a plan takes longer than other answers
         else if (hub.checkingWhat.isNotEmpty()) Text(hub.checkingWhat, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
