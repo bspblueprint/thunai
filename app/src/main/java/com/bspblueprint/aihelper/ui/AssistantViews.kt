@@ -45,8 +45,6 @@ import com.bspblueprint.aihelper.voice.VoiceFiles
 fun LockedScreen(hub: Hub, onUnlock: () -> Unit, onClose: () -> Unit) {
     // what needs an unlocked phone was asked: Android asks for the code
     LaunchedEffect(hub.forUnlocked) { if (hub.forUnlocked != null) onUnlock() }
-    var began by remember { mutableStateOf(false) }
-    LaunchedEffect(hub.callOn) { if (hub.callOn) began = true else if (began) onClose() }
     val hurdle = hub.assistant.hurdle
     if (hurdle != null) return Message(hurdleText(hub, hurdle, locked = true)) { Button(onClick = onUnlock) { Text("Unlock") }; TextButton(onClick = onClose) { Text("Close") } }
     // before it begins, nothing of a live chat that was on earlier may show

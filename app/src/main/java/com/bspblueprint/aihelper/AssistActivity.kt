@@ -52,7 +52,7 @@ class AssistActivity : ComponentActivity() {
             !guard.isDeviceLocked -> next = ::unlock
             else -> {
                 if (!stays) {
-                    stays = true
+                    stays = true; hub.lockedOver = ::finish
                     enableEdgeToEdge()
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     setContent { AppTheme(hub.theme) { LockedScreen(hub, onUnlock = ::unlock, onClose = ::finish) } }
@@ -78,7 +78,7 @@ class AssistActivity : ComponentActivity() {
         if (isFinishing) return
         // a live chat that began over the lock screen goes on. Otherwise MainActivity begins one
         if (hub.callOn && hub.locked) hub.unlocked() else hub.assistant.called = true
-        stays = false
+        stays = false; hub.lockedOver = null
         startActivity(TalkService.back(this))
         finish()
         @Suppress("DEPRECATION") overridePendingTransition(0, 0)
@@ -94,7 +94,7 @@ class AssistActivity : ComponentActivity() {
         if (stays) window.decorView.postDelayed({ if (!started && !asking) finish() }, 800)
     }
 
-    override fun onDestroy() { unregisterReceiver(unlocked); if (stays) { hub.leftLocked(); hub.assistant.hurdle = null }; super.onDestroy() }
+    override fun onDestroy() { unregisterReceiver(unlocked); if (stays) { hub.lockedOver = null; hub.leftLocked(); hub.assistant.hurdle = null }; super.onDestroy() }
 }
 
 /** Thunai is on the screen as long as one of its two screens is: when one hands over to the other, the new one begins before the old one ends. */

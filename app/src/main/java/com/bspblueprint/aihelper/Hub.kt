@@ -1158,7 +1158,7 @@ class Hub(private val app: Application) {
             } finally {
                 callOn = false; callWaits = false; listening = false; micLevel = 0f
                 firstSound?.stop(); firstSound = null; forUnlocked = null
-                if (locked) { locked = false; beforeLock?.let(::openChat) }
+                if (locked) { locked = false; beforeLock?.let(::openChat); lockedOver?.invoke() }
                 TalkService.stop()
                 leaveTamil()
             }
@@ -1172,6 +1172,8 @@ class Hub(private val app: Application) {
     var locked by mutableStateOf(false); private set
     /** What was asked there and has to wait until the phone is unlocked. */
     var forUnlocked by mutableStateOf<String?>(null); private set
+    /** Closes the screen over the lock screen when the live chat there has ended. Set by that screen while it is there. */
+    var lockedOver: (() -> Unit)? = null
     /** The chat that was open before the one over the lock screen. */
     private var beforeLock: String? = null
     /** Sound that has been recorded since the button was held. The first words are read from it. */
@@ -1180,7 +1182,8 @@ class Hub(private val app: Application) {
 
     /** Begins the live chat at once, whatever the app was doing. */
     fun talk(overLock: Boolean, early: Sound?) {
-        if (callOn && !overLock && !locked) { early?.stop(); if (callPhase != CallPhase.Listening) interrupt(); return }
+        // it is on already: whoever holds the button again wants to say something
+        if (callOn && overLock == locked) { early?.stop(); if (callPhase != CallPhase.Listening) interrupt(); return }
         val old = talkJob; old?.cancel()
         // begun at once, so that the recording is always ended
         talkJob = scope.launch(start = CoroutineStart.UNDISPATCHED) {

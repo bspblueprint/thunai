@@ -19,7 +19,11 @@ wait_for() {
   adb logcat -d -s AiHelper AndroidRuntime ActivityTaskManager | tail -40 | cut -c1-300
   exit 1
 }
-hold_power() { adb emu event send EV_KEY:KEY_POWER:1 > /dev/null; sleep "${1:-1.2}"; adb emu event send EV_KEY:KEY_POWER:0 > /dev/null; }
+# the button itself, pressed on the test phone's keyboard device
+adb root > /dev/null; adb wait-for-device; sleep 2
+key=$(adb shell getevent -lp 2>/dev/null | tr -d '\r' | awk '/^add device/ { d = $4 } /KEY_POWER/ { print d; exit }')
+echo "the power button is on ${key:-nothing}"
+hold_power() { adb shell "sendevent $key 1 116 1; sendevent $key 0 0 0; sleep ${1:-1.2}; sendevent $key 1 116 0; sendevent $key 0 0 0"; }
 
 adb shell pm grant $p android.permission.RECORD_AUDIO
 adb shell cmd role add-role-holder --user 0 android.app.role.ASSISTANT $p

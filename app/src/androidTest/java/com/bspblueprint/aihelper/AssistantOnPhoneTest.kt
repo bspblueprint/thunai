@@ -1,6 +1,7 @@
 package com.bspblueprint.aihelper
 
 import android.Manifest
+import android.accessibilityservice.AccessibilityServiceInfo
 import android.app.KeyguardManager
 import android.graphics.Bitmap
 import android.os.ParcelFileDescriptor
@@ -50,7 +51,7 @@ class AssistantOnPhoneTest {
     private fun shell(c: String) = ParcelFileDescriptor.AutoCloseInputStream(auto.executeShellCommand(c)).bufferedReader().readText()
     private fun main(what: () -> Unit) = inst.runOnMainSync(what)
     private fun front() = shell("dumpsys activity activities").lines().firstOrNull { "ResumedActivity" in it }.orEmpty().trim()
-    private fun texts(): List<String> { val l = mutableListOf<String>(); fun AccessibilityNodeInfo.all() { text?.let { l += it.toString() }; for (i in 0 until childCount) getChild(i)?.all() }; auto.rootInActiveWindow?.all(); return l }
+    private fun texts(): List<String> { val l = mutableListOf<String>(); fun AccessibilityNodeInfo.all() { text?.let { l += it.toString() }; for (i in 0 until childCount) getChild(i)?.all() }; auto.windows.forEach { it.root?.all() }; return l }
     private fun picture(name: String) = runCatching { File(app.filesDir, "pictures").apply { mkdirs() }.let { d -> File(d, "$name.png").outputStream().use { auto.takeScreenshot().compress(Bitmap.CompressFormat.PNG, 100, it) } } }
     /** As Android opens it. */
     private fun call() { shell("am start -a android.intent.action.ASSIST -n ${app.packageName}/${AssistActivity::class.java.name}") }
@@ -72,6 +73,7 @@ class AssistantOnPhoneTest {
     private fun say(name: String) { said += Recording.read(file(name)) }
 
     @Before fun ready() {
+        auto.serviceInfo = auto.serviceInfo.apply { flags = flags or AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS }
         assumeTrue("the app began with its models", hub.model != ModelState.Missing)
         auto.grantRuntimePermission(app.packageName, Manifest.permission.RECORD_AUDIO)
         shell("cmd role add-role-holder --user 0 android.app.role.ASSISTANT ${app.packageName}")
@@ -96,11 +98,13 @@ class AssistantOnPhoneTest {
     @Test fun b_hearsBeforeTheModelsAreThere() {
         assumeTrue(file("france").exists())
         say("france")
+        // a fast test phone has them already: then as after "Free the memory", which loads them again when the app opens
+        if (hub.model == ModelState.Ready) { until("nothing else to do", 60) { !hub.busy }; main { hub.rest() } }
         val before = hub.model; val voice = hub.voice; val t = SystemClock.elapsedRealtime()
         call()
         until("the live chat") { hub.callOn }; val on = SystemClock.elapsedRealtime() - t
         log("called with the models $before and speech $voice, on after $on ms, then ${hub.model} and ${hub.voice}")
-        Thread.sleep(700); picture("assistant-getting-ready")
+        until("its picture") { "Go ahead, I'm listening" in texts() || hub.callPhase != Hub.CallPhase.Listening }; Thread.sleep(300); picture("assistant-getting-ready")
         until("the answer", 300) { hub.messages.lastOrNull()?.let { it.role == "assistant" && "Paris" in it.text } == true }
         log("'${hub.callHeard}' -> ${hub.messages.last().text}, ${SystemClock.elapsedRealtime() - t} ms after the call")
         assertEquals("it was asked before they were there", ModelState.Loading, before)
@@ -123,7 +127,7 @@ class AssistantOnPhoneTest {
         shell("locksettings set-pin 1234"); lock()
         call()
         until("the live chat over the lock screen") { hub.callOn && hub.locked }
-        until("its screen") { "AssistActivity" in front() }; Thread.sleep(1000); picture("assistant-locked")
+        until("its screen") { "AssistActivity" in front() }; until("its words") { texts().any { "The phone is locked" in it } }; Thread.sleep(2000); picture("assistant-locked")
         assertTrue(guard.isDeviceLocked); assertTrue("nothing from before", hub.messages.isEmpty() && hub.chatId != chat); assertNull("no notice", TalkService.now)
         texts().let { t -> log("on the lock screen: $t"); assertTrue(t.any { "The phone is locked" in it }); assertFalse(t.any { "mango" in it }) }
         say("france")
@@ -157,7 +161,7 @@ class AssistantOnPhoneTest {
         fun chat() { main { hub.startCall() }; until("a live chat") { hub.callOn }; Thread.sleep(800); main { hub.endCall() }; until("its end") { !hub.callOn } }
         chat(); until("the offer") { "Show me how" in texts() }; Thread.sleep(600); picture("assistant-offer")
         fun AccessibilityNodeInfo.with(t: String): AccessibilityNodeInfo? = if (text?.toString() == t) this else (0 until childCount).firstNotNullOfOrNull { getChild(it)?.with(t) }
-        assertTrue(generateSequence(auto.rootInActiveWindow.with("Show me how")) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        assertTrue(generateSequence(auto.windows.firstNotNullOf { it.root?.with("Show me how") }) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
         until("the page") { "Thunai isn't this phone's assistant" in texts() }; Thread.sleep(600); picture("assistant-settings")
         chat(); Thread.sleep(1000); assertFalse("Show me how" in texts())
         // Android's own page for it
