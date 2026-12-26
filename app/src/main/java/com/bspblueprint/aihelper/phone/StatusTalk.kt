@@ -138,6 +138,8 @@ object StatusTalk {
 
     /** "20.5 GB", and "128 GB" for a round number. */
     fun gb(bytes: Long) = String.format(Locale.ENGLISH, "%.1f", bytes / 1e9).removeSuffix(".0") + " GB"
+    /** Total less free, as they are written: "5.2 GB, 3.4 GB free" has 1.8 GB used. */
+    private fun used(total: Long, free: Long) = gb((Math.round(total / 1e8) - Math.round(free / 1e8)).coerceAtLeast(0) * 100_000_000)
     private fun celsius(c: Double) = String.format(Locale.ENGLISH, "%.1f", c).removeSuffix(".0") + " °C"
     private fun volts(v: Double) = String.format(Locale.ENGLISH, "%.2f V", v)
     private fun mah(n: Int) = String.format(Locale.ENGLISH, "%,d mAh", n)
@@ -178,8 +180,8 @@ object StatusTalk {
                 if (low(b)) "Please charge it now." else null,
                 if (b.health == null && b.holds == null) "How much it has aged isn't told to apps. The phone's own battery page may show it." else null,
             ).joinToString(" ")
-            Ask.Storage -> if (p.storage == null || p.freeStorage == null) "This phone doesn't tell its storage." else "Storage: ${gb(p.storage - p.freeStorage)} of ${gb(p.storage)} is used, and ${gb(p.freeStorage)} is free."
-            Ask.Ram -> if (p.memory == null || p.freeMemory == null) "This phone doesn't tell its memory." else "RAM: ${gb(p.memory - p.freeMemory)} of ${gb(p.memory)} is used, and ${gb(p.freeMemory)} is free." +
+            Ask.Storage -> if (p.storage == null || p.freeStorage == null) "This phone doesn't tell its storage." else "Storage: ${used(p.storage, p.freeStorage)} of ${gb(p.storage)} is used, and ${gb(p.freeStorage)} is free."
+            Ask.Ram -> if (p.memory == null || p.freeMemory == null) "This phone doesn't tell its memory." else "RAM: ${used(p.memory, p.freeMemory)} of ${gb(p.memory)} is used, and ${gb(p.freeMemory)} is free." +
                 (now.ownMemory?.let { " I use ${gb(it)} myself now." } ?: "") + " Android keeps RAM busy on purpose, so that apps open faster."
             Ask.All -> listOfNotNull(
                 "This phone is a ${p.model} with Android ${p.android}.", level(b),
@@ -209,23 +211,23 @@ object StatusTalk {
             Battery.State.Paused -> if (ta) "இணைக்கப்பட்டுள்ளது, ஏறவில்லை" else "Plugged in, but paused"
             Battery.State.Unplugged -> if (ta) "இல்லை" else "No"
         }
-        val held = if (ta) "புதிதாக இருந்தபோது உள்ளதில்" else "Holds, compared with new"
+        val held = if (ta) "ஆரோக்கியம்" else "Health"
         val rows = listOfNotNull(
             b.level?.let { (if (ta) "அளவு" else "Level") to "$it%" }, (if (ta) "சார்ஜ் ஆகிறதா" else "Charging") to state,
             b.condition?.let { (if (ta) "நிலை" else "Condition") to if (ta) conditionTa(it) else condition(it).replaceFirstChar(Char::uppercase) },
-            b.health?.let { held to "$it%" } ?: b.holds?.let { held to if (ta) "சுமார் ${it.percent}% (என் மதிப்பீடு)" else "About ${it.percent}% (my estimate)" },
+            b.health?.let { held to "$it%" } ?: b.holds?.let { held to if (ta) "சுமார் ${it.percent}% (மதிப்பீடு)" else "About ${it.percent}% (estimate)" },
             b.cycles?.let { (if (ta) "சார்ஜ் சுழற்சிகள்" else "Charge cycles") to "$it" }, b.celsius?.let { (if (ta) "வெப்பநிலை" else "Temperature") to celsius(it) },
             b.volts?.let { (if (ta) "மின்னழுத்தம்" else "Voltage") to volts(it) }, b.type?.let { (if (ta) "வகை" else "Type") to it },
         )
         val note = listOfNotNull(
             if (b.condition != Battery.Condition.Good) null else if (ta) "\u201cநல்ல நிலை\u201d என்றால் Android பழுது எதையும் காணவில்லை. பேட்டரி எவ்வளவு பழசாகிவிட்டது என்பதை அது சொல்லாது." else "\u201cGood\u201d means that Android sees no fault. It doesn't say how much the battery has aged.",
-            b.holds?.let { if (ta) "மதிப்பீடு: இப்போது சுமார் ${mah(it.mah)}, புதியதில் ${mah(it.newMah)}. இது அளந்த எண் அல்ல, 5 முதல் 10% வரை தவறலாம்." else "The estimate: about ${mah(it.mah)} now, and ${mah(it.newMah)} when new. It isn't a measurement, and can be off by 5 to 10%." },
+            b.holds?.let { if (ta) "மதிப்பீடு: இப்போது தாங்குவது சுமார் ${mah(it.mah)}, புதியதில் ${mah(it.newMah)}. இது அளந்த எண் அல்ல, தோராயமானது." else "The estimate: it holds about ${mah(it.mah)} now, and held ${mah(it.newMah)} when new. It isn't a measurement, so take it as a rough number." },
             if (b.health != null || b.holds != null) null else if (ta) "பேட்டரி எவ்வளவு பழசாகிவிட்டது என்பதை இந்த போன் ஆப்களுக்குச் சொல்வதில்லை." else "This phone doesn't tell apps how much the battery has aged.",
         ).joinToString(" ")
         return StatusCard.Part(if (ta) "பேட்டரி" else "Battery", rows, b.level?.let { it / 100f }, low(b), note)
     }
 
-    private fun rows(total: Long, free: Long, ta: Boolean) = listOf((if (ta) "மொத்தம்" else "Total") to gb(total), (if (ta) "பயன்பாட்டில்" else "Used") to "${gb(total - free)} (${(total - free) * 100 / total.coerceAtLeast(1)}%)", (if (ta) "காலி" else "Free") to gb(free))
+    private fun rows(total: Long, free: Long, ta: Boolean) = listOf((if (ta) "மொத்தம்" else "Total") to gb(total), (if (ta) "பயன்பாட்டில்" else "Used") to "${used(total, free)} (${Math.round((total - free) * 100.0 / total.coerceAtLeast(1))}%)", (if (ta) "காலி" else "Free") to gb(free))
     private fun storagePart(p: PhoneNow, ta: Boolean): StatusCard.Part? {
         val total = p.storage ?: return null; val free = p.freeStorage ?: return null
         val full = free < total / 20
@@ -260,8 +262,8 @@ object StatusTalk {
                 b.cycles?.let { "இதுவரை சுமார் $it முழு சார்ஜ் சுழற்சிகள்." }, levelTa(b), b.celsius?.let { "வெப்பநிலை ${celsius(it)}." },
                 if (b.health == null && b.holds == null) "எவ்வளவு பழசாகிவிட்டது என்பதை போன் ஆப்களுக்குச் சொல்வதில்லை. போனின் பேட்டரி பக்கத்தில் இருக்கலாம்." else null,
             ).joinToString(" ")
-            Ask.Storage -> if (p.storage == null || p.freeStorage == null) "இந்த போன் அதன் ஸ்டோரேஜ் அளவைச் சொல்லவில்லை." else "ஸ்டோரேஜ்: மொத்தம் ${gb(p.storage)}, பயன்பாட்டில் ${gb(p.storage - p.freeStorage)}, காலி ${gb(p.freeStorage)}."
-            Ask.Ram -> if (p.memory == null || p.freeMemory == null) "இந்த போன் அதன் RAM அளவைச் சொல்லவில்லை." else "RAM: மொத்தம் ${gb(p.memory)}, பயன்பாட்டில் ${gb(p.memory - p.freeMemory)}, காலி ${gb(p.freeMemory)}." +
+            Ask.Storage -> if (p.storage == null || p.freeStorage == null) "இந்த போன் அதன் ஸ்டோரேஜ் அளவைச் சொல்லவில்லை." else "ஸ்டோரேஜ்: மொத்தம் ${gb(p.storage)}, பயன்பாட்டில் ${used(p.storage, p.freeStorage)}, காலி ${gb(p.freeStorage)}."
+            Ask.Ram -> if (p.memory == null || p.freeMemory == null) "இந்த போன் அதன் RAM அளவைச் சொல்லவில்லை." else "RAM: மொத்தம் ${gb(p.memory)}, பயன்பாட்டில் ${used(p.memory, p.freeMemory)}, காலி ${gb(p.freeMemory)}." +
                 (now.ownMemory?.let { " நான் இப்போது ${gb(it)} பயன்படுத்துகிறேன்." } ?: "") + " ஆப்கள் வேகமாகத் திறக்க, Android வேண்டுமென்றே RAM-ஐ நிரப்பி வைக்கும்."
             Ask.All -> listOfNotNull(
                 "இந்த போன் ${p.model}, Android ${p.android}.", levelTa(b),

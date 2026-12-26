@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -44,7 +45,7 @@ internal fun StatusView(card: StatusCard, modifier: Modifier = Modifier) {
                     p.rows.forEach { (what, value) ->
                         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}) {
                             Text(what, Modifier.weight(1f).padding(end = 12.dp), style = type.bodyMedium, color = colors.onSurfaceVariant)
-                            Text(value, Modifier.weight(1f), style = type.bodyMedium, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
+                            Text(value, Modifier.widthIn(max = 190.dp), style = type.bodyMedium, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
                         }
                     }
                     if (p.note.isNotEmpty()) Text(p.note, style = type.bodySmall, color = colors.onSurfaceVariant)

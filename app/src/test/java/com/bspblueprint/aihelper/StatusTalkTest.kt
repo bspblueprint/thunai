@@ -95,7 +95,7 @@ class StatusTalkTest {
         fun card(q: String, b: Battery = battery(62), tamil: Boolean = false) = StatusTalk.card(asks(q), now(b), tamil)
         assertNull("one number needs no card", card("How much battery is left?"))
         val health = card("battery health", battery(80, cycles = 212, counter = 2_720_000))!!
-        assertEquals(listOf("Level" to "80%", "Charging" to "No", "Condition" to "Good", "Holds, compared with new" to "About 90% (my estimate)", "Charge cycles" to "212", "Temperature" to "31.2 °C", "Voltage" to "3.91 V", "Type" to "Li-ion"), health.parts.single().rows)
+        assertEquals(listOf("Level" to "80%", "Charging" to "No", "Condition" to "Good", "Health" to "About 90% (estimate)", "Charge cycles" to "212", "Temperature" to "31.2 °C", "Voltage" to "3.91 V", "Type" to "Li-ion"), health.parts.single().rows)
         assertTrue("It isn't a measurement" in health.parts.single().note); assertTrue(health.batteryPage != null)
         assertEquals("what isn't told isn't there", listOf("Level", "Charging", "Condition", "Temperature", "Voltage", "Type"), card("battery health")!!.parts.single().rows.map { it.first })
         assertTrue(card("battery health", battery(9))!!.parts.single().low); assertFalse(card("battery health", battery(9, 2, 1))!!.parts.single().low)

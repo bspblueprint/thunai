@@ -24,7 +24,12 @@ class BatteryWarning(private val app: Context, private val store: Store, private
     /** The level while the warning shows on the screen. */
     var level by mutableStateOf<Int?>(null); private set
 
-    fun start() { runCatching { app.registerReceiver(object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = look(i) }, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.onFailure { Log.w("AiHelper", "battery", it) } }
+    /** Only the newest one listens: two would each take the other's warning for given. */
+    fun start() {
+        listener?.let { runCatching { app.unregisterReceiver(it) } }
+        val l = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = look(i) }
+        runCatching { app.registerReceiver(l, IntentFilter(Intent.ACTION_BATTERY_CHANGED)); listener = l }.onFailure { Log.w("AiHelper", "battery", it) }
+    }
 
     private fun look(told: Intent?) {
         val b = Battery.levelOf(told); val before = store.batteryLowest
@@ -45,6 +50,7 @@ class BatteryWarning(private val app: Context, private val store: Store, private
     companion object {
         private const val ID = 5
         private const val CHANNEL = "battery"
+        private var listener: BroadcastReceiver? = null
 
         internal fun hide(context: Context) = context.getSystemService(NotificationManager::class.java).cancel(ID)
 
