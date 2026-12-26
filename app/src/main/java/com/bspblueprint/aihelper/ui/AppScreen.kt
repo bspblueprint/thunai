@@ -100,7 +100,7 @@ import com.bspblueprint.aihelper.llm.Tensor
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Page { Chat, Chats, Notes, Settings }
+private enum class Page { Chat, Chats, Lists, Notes, Settings }
 
 @Composable
 fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit = {}, onCamera: () -> Unit = {}) {
@@ -131,11 +131,12 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     if (page == Page.Chat) ChatTopBar(hub, onMenu = { scope.launch { drawer.open() } })
-                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Notes -> "Notes"; else -> part?.title ?: "Settings" }, back)
+                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Lists -> "Lists"; Page.Notes -> "Notes"; else -> part?.title ?: "Settings" }, back)
                     Box(Modifier.weight(1f)) {
                         when (page) {
                             Page.Chat -> ChatPage(hub, onMic, onCall, onGallery, onCamera, openSettings = settings)
                             Page.Chats -> ChatsPage(hub) { page = Page.Chat }
+                            Page.Lists -> ListsPage(hub.daily.lists)
                             Page.Notes -> NotesPage(hub, onPickNotes)
                             Page.Settings -> SettingsScreen(hub, part) { part = it }
                         }
@@ -148,6 +149,7 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
         if (hub.assistant.hurdle != null) HurdleScreen(hub)
         }
         BackHandler(hub.callOn) { hub.endCall() }
+        hub.contactsWhy?.let { ContactsWhy(it, hub::answerContactsWhy) }
     }
 }
 
@@ -158,6 +160,7 @@ private fun Drawer(hub: Hub, go: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Thunai", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         DrawerRow("New chat", R.drawable.ic_new, bold = true) { hub.newChat(); go(Page.Chat) }
+        DrawerRow("Lists", R.drawable.ic_list) { go(Page.Lists) }
         DrawerRow("English practice", R.drawable.ic_practice) { hub.startPractice(); go(Page.Chat) }
         DrawerRow("Notes", R.drawable.ic_note) { go(Page.Notes) }
         DrawerRow("Settings", R.drawable.ic_settings) { go(Page.Settings) }

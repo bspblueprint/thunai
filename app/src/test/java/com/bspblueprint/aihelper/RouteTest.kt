@@ -44,7 +44,7 @@ class RouteTest {
             "what day will it be tomorrow" to "Tomorrow is Friday, 25 December 2026.", "battery level of my phone" to "The battery is at 62%, not charging.",
             "How much free storage do I have?" to "Free storage: 20.5 GB of 128.0 GB.", "at what time is my alarm" to "No alarm is set.", "Do I have internet now?" to "The phone has no internet now.",
         ).forEach { (q, a) -> assertTrue(q, PhoneFacts.asks(q)); assertEquals(q, a, PhoneFacts.answer(q, now)) }
-        listOf(
+        listOf("What is an alarm clock?", "What is a good time to wake up?", 
             "How do I set the system time from the RTC on boot", "what is the command to see the date in linux", "What is the best time to exercise?", "How much time does rice take to cook?", "How to save phone battery", "Why is my phone slow?",
             "How do I check free disk space with a command?", "What is the battery driver in the kernel?", "What is a real time clock?", "What is the difference between date and time in C?", "When is Pongal?", "I have no time today",
         ).forEach { assertFalse(it, PhoneFacts.asks(it)) }

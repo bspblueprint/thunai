@@ -37,9 +37,10 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Remembers what you tell it:** "remember that my exam is on Feb 2", and weeks later "when is my exam?", typed or spoken, in English or Tamil. "What did I ask you to remember?" shows the list, and "forget my exam" deletes a note after a yes. See "What you ask it to remember".
 - **Knows what the phone knows:** a question that can need it carries the phone's date and time, so the model doesn't make them up. Questions about the battery, storage, memory, internet connection, phone model, language or next alarm carry those too. All of it stays on the phone.
 - **Opens apps:** say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
-- **Tells your day:** "what's my day?", "what's on my calendar tomorrow?", "do I have a meeting on Friday?", or "இன்னைக்கு என்ன மீட்டிங் இருக்கு", typed or spoken, offline. And each morning as a notification, if you switch it on. See "The day and the morning brief".
 - **Sets alarms and timers:** "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
 - **Adds tasks and reminders:** "remind me to call the bank tomorrow at 5 PM", "add a task to buy milk on Monday", or "நாளை காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு". They go into the phone's Google calendar, and the calendar app reminds you at the time. Android asks for the calendar the first time. If no Google calendar is on the phone, Thunai adds nothing, says so and offers to open Google Calendar: being signed in to Google isn't enough. In the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on, and Calendar sync for the account. A task in a Google calendar goes to your Google account when the phone syncs, like anything else in it.
+- **Tells your day:** "what's my day?", "what's on my calendar tomorrow?", "do I have a meeting on Friday?", or "இன்னைக்கு என்ன மீட்டிங் இருக்கு", typed or spoken, offline. And each morning as a notification, if you switch it on. See "The day and the morning brief".
+- **Everyday things, without a model:** "what's next?", "what's on this week?", "am I free at 5?", "add milk to my shopping list", "EMI for 5 lakh at 9% for 5 years", "torch on", "call Amma", in English and Tamil. See "Everyday things".
 - **Knows its own processor:** "what is the processor in this mobile?", "how many cores?", "which are the efficient cores?", "what is the CPU speed now?" or "test the CPU speed", typed or spoken, in English or Tamil. See "The phone's processor".
 - **Looks up small things** when the phone is online, so that a small model can answer them too: "who is…", news, the weather in a town, and money rates. See "What is sent". It can be switched off in Settings, and without internet nothing changes.
 - **Voice, offline:** answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See "The voice". To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English.
@@ -49,7 +50,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
 - **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 
-Chats, notes, voice and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
+Chats, notes, voice, your lists, your contacts and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
 ## What is sent
 
@@ -193,6 +194,25 @@ The self-test asks six more questions about these.
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
+## Everyday things
+
+Each of these is understood by plain rules in `daily/`, done in code, and answered at once. No model has a part in it, so no number, name or event can be made up, and it works while the model is still being loaded.
+
+- **Your calendar** (`DayTalk.kt`): what is next, a week, the weekend, and whether you are free at a time, in a part of the day, or from one time to another. It only reads. "At 5" without morning or evening means 5 PM, and the answer always says the time and the day it looked at. All-day events are named, but don't make you busy.
+- **Lists** (`ListTalk.kt`, `Lists.kt`): "add milk and eggs to my shopping list", "what's on my list?", "take milk off". Any name makes a list. The page Lists in the side menu shows them, to tick things off in a shop. A whole list is emptied only after a yes.
+- **Sums** (`DailySums.kt`): the monthly payment of a loan, a bill split among friends, a discount or GST, units (also sovereigns, cents and grounds), and the days between two dates.
+- **The phone** (`PhoneTalk.kt`, `PhoneControl.kt`): the torch and the volume. Android lets only you switch Wi-Fi, Bluetooth, mobile data, the brightness and silent mode: Thunai says so and opens the page for it.
+- **Calls** (`CallTalk.kt`, `Contacts.kt`): "call Amma" finds the contact and opens the phone's dialer with the number. You press the call button: Thunai never calls or sends anything by itself. If several people or numbers fit, or the name only sounds alike, it asks. Android asks for the contacts the first time you say a name, after Thunai has said why.
+- **What it can do** (`Skills.kt`): "can you access my alarms?" gets a true answer and an example. A question to the model about such things carries one line about it, and no other question does.
+
+What is in the calendar, the lists and the contacts isn't shown to the model, sent, logged or spoken by a voice that needs the internet. What was asked about them doesn't go into a later web search either.
+
+**In your own words** (`agent/Agent.kt`): "we ran out of milk", "it's too dark here", "I must be up by 6 AM tomorrow", "the car is on level 2, help me find it later", "tell me my plans every morning at 7". When no rule knows a sentence, but it sounds like something the app can do, Gemma picks one of the app's own actions and writes it as one short line, such as `add: milk`. It does nothing itself. The code checks the line: each name, thing and number must be in your sentence, and the time is read from your own words. What only looks (the calendar, a list) is shown at once. Before anything is changed, Thunai asks: "Should I add milk to your shopping list?" A note is kept in your own words, never in the model's. If a time is missing, it asks for that. Two requests in one sentence are split by a rule (`agent/Jobs.kt`), or by Gemma.
+
+Measured with Gemma 4 E2B on a server, at temperature 0: of 140 such sentences, 126 led to the right question or answer, and the others to an ordinary answer, a further question or a wrong offer, which a "no" ends. None of 105 other sentences ("I bought a new car", "Correct this: remind me call bank", "I run every morning at 6") started anything. 60 of the 140 were new to the model's instructions when these were chosen. A rule lets most questions pass without asking Gemma first, so they are as quick as before; for the rest it takes the model a line of about 20 tokens to read. LFM2.5-350M got only 15 of 65 right, so it isn't used. On phones where llama.cpp runs Gemma, the examples (about 1,060 tokens) are read once per version of the app, while nobody waits, and kept in a file; until then, only the rules work. Notes, files, events, contacts and web pages never go into this step.
+
+After midnight, until 4 AM, "tomorrow at 7" can mean the morning that is about to come. When both are still ahead, Thunai asks which one, with the dates.
+
 ## Maths, step by step
 
 Ask a school problem, typed or spoken, in English or Tamil: Thunai says what is given, what is asked, and up to about five numbered steps, each with its reason, then the answer. "Why step 2?" explains that step alone. It works for any class; the tests hold problems of the 8th to 10th standard.
@@ -207,7 +227,7 @@ Measured with this Gemma on a server, not on a phone. On 113 problems of my own 
 
 ## The day and the morning brief
 
-`phone/CalendarTalk.kt` understands which day is asked for, `phone/DayCalendar.kt` reads that day from the phone's calendars, and `phone/DayBrief.kt` puts it into a few short sentences: whole days, then the events by their time, each with its place. Declined and cancelled events, calendars that are hidden in the calendar app, and the second copy of an event that is in two calendars are left out. Up to six events are named; then it says how many more there are. No model has a part in this, so no event, time or name can be made up. A question about more than one day gets the answer that Thunai reads one day at a time.
+`phone/CalendarTalk.kt` understands which day is asked for, `phone/DayCalendar.kt` reads that day from the phone's calendars, and `phone/DayBrief.kt` puts it into a few short sentences: whole days, then the events by their time, each with its place. Declined and cancelled events, calendars that are hidden in the calendar app, and the second copy of an event that is in two calendars are left out. Up to six events are named; then it says how many more there are. No model has a part in this, so no event, time or name can be made up.
 
 The names of events can come from anyone who sends an invitation. They are only read out: the model gets a note in their place (`CalendarTalk.UNSEEN`), also for later questions in the same chat. They stay in that chat on the phone. Nothing from the calendar is sent or logged, and a Tamil voice that needs the internet isn't used for it.
 
@@ -221,11 +241,11 @@ The names of events can come from anyone who sends an invitation. They are only 
 
 If Android shows no Google calendar, Thunai says so and never calls the day free: in the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on.
 
-The self-test asks three questions about this, with made-up events. It doesn't read your calendar.
+The self-test asks five questions about this, with made-up events. It doesn't read your calendar.
 
 ## Self-test
 
-Settings › Models › Run self-test asks 93 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 115 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
@@ -260,7 +280,7 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 
 ## Which model answers
 
-1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `phone/ProcessorTalk.kt`, `web/WebQuestion.kt`) do apps, time, date, the processor, weather and prices without a model.
+1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `phone/ProcessorTalk.kt`, `web/WebQuestion.kt`) do apps, time, date, the processor, weather and prices without a model, and `daily/` the small things of a day.
 2. `route/Route.kt` looks whether the request can be a rewording of one short sentence. If not, Gemma answers at once.
 3. If it can, LFM2.5 replies with one label, SIMPLE or COMPLEX. Only a clear SIMPLE is answered by LFM2.5.
 
