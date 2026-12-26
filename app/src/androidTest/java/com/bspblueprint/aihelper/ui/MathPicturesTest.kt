@@ -23,7 +23,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.bspblueprint.aihelper.maths.Tutor
@@ -53,8 +52,8 @@ class MathPicturesTest {
         }
         // the line with the fractions is higher than one line of text
         text = texts[0]; size = 1f; screen.waitForIdle()
-        val given = screen.onNodeWithText("Given:", substring = true).getUnclippedBoundsInRoot().height
+        val given = screen.onNodeWithText("Given:", substring = true).getUnclippedBoundsInRoot().run { bottom - top }
         assertTrue("$given", given > 34.dp)
-        assertTrue("on one screen", screen.onNodeWithTag("maths").getUnclippedBoundsInRoot().height < 690.dp)
+        assertTrue("on one screen", screen.onNodeWithTag("maths").getUnclippedBoundsInRoot().run { bottom - top } < 690.dp)
     }
 }

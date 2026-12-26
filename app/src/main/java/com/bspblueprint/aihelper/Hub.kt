@@ -1127,9 +1127,10 @@ class Hub(private val app: Application) {
         val halted = halts
         if (big != Models.GEMMA_LITE) withContext(Dispatchers.Default) { warm(big, MathPrompt.start(tamil)) }
         if (halts != halted) { reply.text = "(stopped)"; return reply.text to false }
-        val chat = MathPrompt.chat(q, inCall, before?.takeIf { Tutor.goesOn(q) }?.let { it[0].text to it[1].text })
-        suspend fun write(turns: List<Pair<String, String>>, max: Int, onText: (String) -> Boolean): ChatResult = withContext(Dispatchers.Default) {
-            bigChat(turns.map { (role, words) -> Turn(role, words) }, max, temp = 0f, onText = onText)
+        val earlier = before?.takeIf { Tutor.goesOn(q) || Tutor.changes(q) }
+        val chat = MathPrompt.chat(q, inCall, earlier?.let { it[0].text to it[1].text })
+        suspend fun write(turns: List<Pair<String, String>>, max: Int, temp: Float = 0f, onText: (String) -> Boolean): ChatResult = withContext(Dispatchers.Default) {
+            bigChat(turns.map { (role, words) -> Turn(role, words) }, max, temp = temp, onText = onText)
         }.also { tokens += it.newTokens; ms += it.writeMs }
         try {
             var turns = chat; var goes = 0; var r: ChatResult
@@ -1147,13 +1148,22 @@ class Hub(private val app: Application) {
             }
             main.removeCallbacksAndMessages(null)
             if (!r.done && lines.text.isEmpty()) { reply.text = if (r.code == ChatResult.TOO_LONG) "That question is too long for the model's memory. Try a shorter one." else "The model couldn't answer. Try again, or reload it in Settings."; return reply.text to false }
-            reply.text = lines.text
             val answer = MathCheck.answer(lines.text)
+            reply.text = lines.text + if (answer != null) "\n" + MathPrompt.checking(tamil) else ""
             val written = StringBuilder()
-            val second = if (answer == null) null else write(MathPrompt.inSigns(q), MAX_SIGNS) { written.append(it); true }.takeIf { it.code != ChatResult.STOPPED }?.let { MathCheck.setup(written.toString()) }
-            val note = MathPrompt.note(tamil, answer, second, lines)
+            val second = if (answer == null) null else write(MathPrompt.inSigns((earlier?.let { it[0].text + "\n" } ?: "") + q), MAX_SIGNS) { written.append(it); true }.takeIf { it.code != ChatResult.STOPPED }?.let { MathCheck.setup(written.toString()) }
+            var shown = lines.text; var note = MathPrompt.note(tamil, answer, second, lines)
+            // two answers: on a fast phone the model tries it once more, and an explanation that agrees with the second way takes the place of the first
+            if (answer != null && second != null && MathCheck.agree(answer, second) == false && SystemClock.uptimeMillis() - asked < TIME_FOR_MORE_MS) {
+                reply.text = shown + "\n" + MathPrompt.onceMore(tamil)
+                val more = MathLines(tamil) {}
+                val done = write(chat, MAX_MATHS, temp = 0.7f) { more.add(it) }; more.end()
+                val now = MathCheck.answer(more.text)
+                if (done.code == ChatResult.DONE && more.slip == null && now != null && MathCheck.agree(now, second) == true) { shown = more.text; note = MathPrompt.corrected(tamil, now) }
+                Log.i("AiHelper", "maths: once more gives '$now'")
+            }
             Log.i("AiHelper", "maths: second way '${written.toString().replace("\n", " / ")}' gives ${second?.answers}, answer '$answer', ${lines.fixed} put right")
-            reply.text = lines.text + "\n" + note
+            reply.text = shown + "\n" + note
             if (!inCall || note != MathPrompt.checked(tamil) && note != MathPrompt.twice(tamil)) onPiece?.invoke(note)
             if (firstAt > 0) reply.stats = "first word %.1f s".format((firstAt - asked) / 1000f) + (if (ms > 0) " · %.1f words/s".format(tokens * 750f / ms) else "") + " · %.0f s in all".format((SystemClock.uptimeMillis() - asked) / 1000f)
             return reply.text to true
@@ -1811,6 +1821,8 @@ class Hub(private val app: Application) {
         /** An explanation of a maths problem has about 160 tokens, the problem in signs 30. */
         const val MAX_MATHS = 500
         const val MAX_SIGNS = 120
+        /** Later than this, nobody wants to wait for another try. */
+        const val TIME_FOR_MORE_MS = 20_000L
         /** How often the model goes on after a wrong sum. */
         const val MAX_GOES = 3
         /** The small model works on one sentence at a time. */

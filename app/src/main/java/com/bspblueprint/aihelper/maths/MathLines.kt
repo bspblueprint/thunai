@@ -104,6 +104,10 @@ object MathPrompt {
 
     fun checked(tamil: Boolean) = if (tamil) "சரிபார்த்தது: செயலி இந்தக் கணக்கை வேறு வழியிலும் செய்தது. அதே விடை வந்தது." else "Checked: the app worked the problem out in a second way and got the same answer."
     fun twice(tamil: Boolean) = if (tamil) "சரிபார்த்தது: இரண்டாவது முறை செய்தபோதும் அதே விடை வந்தது." else "Checked: a second try gave the same answer."
+    fun checking(tamil: Boolean) = if (tamil) "சரிபார்க்கிறேன்…" else "Checking the answer…"
+    fun onceMore(tamil: Boolean) = if (tamil) "வேறு வழியில் வேறு விடை வந்தது. மீண்டும் ஒருமுறை செய்கிறேன்…" else "A second way gave another answer. Working it out once more…"
+    /** The explanation before it was wrong, and may have been read aloud already. */
+    fun corrected(tamil: Boolean, answer: String) = if (tamil) "திருத்தம்: முதலில் வந்த விடை தவறு. சரியான விடை $answer. வேறு வழியிலும் அதே விடை வந்தது." else "Corrected: my first answer was wrong. It is $answer, and a second way gave the same."
     fun unchecked(tamil: Boolean) = if (tamil) "இந்த விடையை என்னால் வேறு வழியில் சரிபார்க்க முடியவில்லை. உங்கள் புத்தகத்துடன் ஒப்பிடுங்கள்." else "Not checked: I couldn't check this answer in a second way, so compare it with your book."
     fun unsure(tamil: Boolean, other: String) = if (tamil) "கவனம்: வேறு வழியில் செய்தபோது வேறு விடை வந்தது ($other). எனவே இந்த விடை தவறாக இருக்கலாம்." else "Careful: a second way gave another answer, $other. So this answer may be wrong."
 

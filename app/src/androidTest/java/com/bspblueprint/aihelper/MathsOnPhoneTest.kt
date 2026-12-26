@@ -45,7 +45,7 @@ object Explained {
         // steps by the model
         val story = "Ten years ago a mother was 5 times as old as her daughter. Now the mother is 35. How old is the daughter now?"
         val model = ask(story)
-        assertTrue(model.text, model.model != "no model" && "Given:" in model.text && Regex("(?m)^2\\. ").containsMatchIn(model.text) && Regex("\\*\\*Answer: .*\\*\\*\n(?:Checked|Not checked|Careful):").containsMatchIn(model.text))
+        assertTrue(model.text, model.model != "no model" && "Given:" in model.text && Regex("(?m)^2\\. ").containsMatchIn(model.text) && Regex("\\*\\*Answer: .*\\*\\*\n(?:Checked|Not checked|Careful|Corrected):").containsMatchIn(model.text))
         assertTrue("never looked up", model.web.isEmpty()); assertFalse(model.text, "$$" in model.text || "\\frac" in model.text); assertTrue("${model.voice}", model.voice.none { s -> s.any { it in "×÷=" } })
 
         // a wrong sum isn't shown, and the model goes on from the right one

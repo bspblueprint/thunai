@@ -12,7 +12,7 @@ object MathParts {
     // 30, 1,200, 2.5, 3x, 2x², x, √3, or something in brackets
     private const val TERM = "(?:\\d+(?:,\\d+)*(?:\\.\\d+)?[a-zπ]?[a-z]?[²³]?|√\\d+|[a-zπ][²³]?|\\d*[a-zπ]?\\([^()/=]{1,22}\\)[²³]?)"
     private val FRACTION = Regex("(?<![\\p{L}\\p{M}\\d/.,)²³√])($TERM) ?/ ?($TERM)(?![\\p{L}\\p{M}\\d/(²³]|[.,]\\d)")
-    private val NOTE = Regex("^(?:Checked|Not checked|Careful|சரிபார்த்தது|கவனம்|இந்த விடையை என்னால்)")
+    private val NOTE = Regex("^(?:Check(?:ed|ing)|Not checked|Careful|Corrected|A second way|சரிபார்|திருத்தம்|வேறு வழியில்|கவனம்|இந்த விடையை என்னால்)")
 
     fun lines(text: String): List<Line> {
         val out = mutableListOf<Line>(); var step = ""
