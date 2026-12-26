@@ -72,6 +72,9 @@ import com.bspblueprint.aihelper.web.Found
 import com.bspblueprint.aihelper.web.Lookup
 import com.bspblueprint.aihelper.web.PlanAnswers
 import com.bspblueprint.aihelper.web.PlanCard
+import com.bspblueprint.aihelper.web.LockedFile
+import com.bspblueprint.aihelper.web.ReviewAnswers
+import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.SignIn
 import com.bspblueprint.aihelper.web.StockCard
 import com.bspblueprint.aihelper.web.Tickertape
@@ -837,6 +840,7 @@ class Hub(private val app: Application) {
         val problem = when {
             // needs no numbers: such money shouldn't go into shares at all
             l is Lookup.Plan && PlanAnswers.tooSoon(l) -> PlanAnswers.soon(tamil)
+            l is Lookup.Mine && l.typed == null && !Web.knowsShares -> if (tamil) ReviewAnswers.NOTHING_TAMIL else ReviewAnswers.NOTHING
             l is Lookup.NoSource -> "I have no free source for ${l.what} prices, so I can't tell you, and I won't guess."
             !store.useWeb -> "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
             now.network == null -> "That is not available offline. Connect to the internet and ask me again."
@@ -844,27 +848,37 @@ class Hub(private val app: Application) {
             else -> null
         }
         if (problem != null) return reply(q, problem, aloud)
+        // a list in the chat is kept for the next time, unless Tickertape tells what there is
+        if (l is Lookup.Mine && l.typed != null && !tickertape.seesMine && !testing) keepShares(l.typed)
         checking = true
-        // some twenty companies are looked at, which takes longer than anyone likes to wait in silence
-        val wait = if (l is Lookup.Plan && aloud) scope.launch { sayAloud(PhoneVoice.sentences(if (tamil) "நிறுவனங்களின் கணக்குகளைப் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at the companies' numbers and today's prices. This takes a moment.")) }.also { speakJob = it } else null
+        val long = l is Lookup.Plan || l is Lookup.Mine
+        // many companies are looked at, which takes longer than anyone likes to wait in silence
+        val wait = if (long && aloud) scope.launch { sayAloud(PhoneVoice.sentences(if (l is Lookup.Mine) (if (tamil) "உங்கள் பங்குகள் ஒவ்வொன்றையும் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at each share you own. This takes a moment.") else if (tamil) "நிறுவனங்களின் கணக்குகளைப் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at the companies' numbers and today's prices. This takes a moment.")) }.also { speakJob = it } else null
         Web.planStep = { main.post { if (checking) checkingWhat = it } }
-        val f = try { Web.find(l, brief = l is Lookup.Plan && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
-        if (l is Lookup.Plan) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
+        val f = try { Web.find(l, brief = long && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
+        if (long) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
-        if (f == null) reply(q, "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (l is Lookup.Plan) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
-        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan)
+        if (f == null) reply(q, "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
+        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan, review = f.review)
     }
 
     // ---------- the owner's Tickertape account ----------
 
     private val tickertape = Tickertape(TokenBox(app)).also { Web.tickertape = it }
     var tape by mutableStateOf(if (tickertape.connected) TapeState.On else TapeState.Off); private set
+    /** Whether Tickertape may tell which shares the user owns. */
+    val tapeSeesMine get() = tape == TapeState.On && tickertape.seesMine
+    private val sharesFile = LockedFile(app, "shares")
+    /** The shares that the user typed, as they typed them. Kept locked, on this phone only. */
+    var typedShares by mutableStateOf(sharesFile.load().orEmpty()); private set
+    init { Web.typedShares = { typedShares } }
+    fun keepShares(text: String) { typedShares = text.trim(); val t = typedShares; scope.launch(Dispatchers.IO) { runCatching { sharesFile.save(t.ifEmpty { null }) } } }
     private var tapeDoor: java.net.ServerSocket? = null
     @Volatile private var tapeStopped = false
 
     /** Opens Tickertape's own sign-in page in the browser, and waits for it to come back. Thunai never sees the password. */
-    fun connectTape() {
+    fun connectTape(mine: Boolean) {
         if (tape == TapeState.Signing) return
         tape = TapeState.Signing; tapeStopped = false
         scope.launch {
@@ -872,7 +886,7 @@ class Hub(private val app: Application) {
                 try {
                     SignIn.door().use { door ->
                         tapeDoor = door; door.soTimeout = 10 * 60_000
-                        tickertape.connect(door) { page -> app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        tickertape.connect(door, mine) { page -> app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }
                     null
                 } catch (e: Exception) {
@@ -886,10 +900,11 @@ class Hub(private val app: Application) {
                     }
                 } finally { tapeDoor = null }
             }
-            tape = if (problem == null) TapeState.On else if (problem.isEmpty()) TapeState.Off else TapeState.Problem(problem)
+            // what was allowed before stays, also when more was asked for and wasn't given
+            tape = if (problem == null || tickertape.connected) TapeState.On else if (problem.isEmpty()) TapeState.Off else TapeState.Problem(problem)
         }
     }
-    fun stopTape() { tapeStopped = true; runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = TapeState.Off }
+    fun stopTape() { tapeStopped = true; runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = if (tickertape.connected) TapeState.On else TapeState.Off }
     fun disconnectTape() { tickertape.disconnect(); tape = TapeState.Off }
 
     private fun from(f: Found) = f.from.joinToString(", ") + ". Sent: \u201c${f.sent}\u201d"
@@ -924,8 +939,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan)
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review)
         keepChat()
         if (!aloud) return
         speakJob = scope.launch { sayAloud(PhoneVoice.sentences(text), answers = true) }

@@ -17,6 +17,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Live numbers with their time:** temperature, NIFTY, SENSEX, shares, mutual funds, gold, silver, oil, Bitcoin and money rates come straight from free sources, never from the model. When a source has no answer, or there is no internet, the app says so. See "Gold, shares and other money questions".
 - **Companies on the stock market:** "What is ITC current price?", "P/E ratio of Infosys", "Tata Motors fundamentals", then just "and its dividend?" or "What about TCS?". The answer is short, so that it can be said aloud, and a card under it shows the price chart (1 month to 5 years), the fundamentals, a few common checks, growth, sales and profit by year, and who owns the shares.
 - **What to buy with an amount:** "I want to invest 25,000 today", then "and for 1,000?", "only IT" or "without Infosys". Thunai analyses companies' numbers, judges today's price ("buy now", "fair price" or "wait"), and splits the money into whole shares. Some days the answer is to buy nothing. See "Investing an amount".
+- **The shares you own:** "review my portfolio" or "which of my stocks should I check?". Thunai adds up what they are worth, shows where the money is, and says for each one "fine", "watch" or "review first", with the reason. See "The shares you own".
 - **Rules before models:** opening an app, the time, the date and other phone facts are done at once, without a model. See "Which model answers".
 - **Arm's routines:** on phones, llama.cpp is built with [KleidiAI](https://github.com/ARM-software/kleidiai), which newer processors use.
 - **On the processor:** on every phone but a Pixel 9 all answers come from the processor. Nothing looks for a graphics chip there.
@@ -62,6 +63,7 @@ With "Look up small things online" on, and only for a question that `web/WebQues
 | A mutual fund's NAV | MFapi.in | the fund's name |
 | Rates and events of the day (repo rate, IPOs, top gainers) | Google News | the search words. The headlines are shown as they are, without a model. |
 | Which shares to buy | Screener.in or, if you connected it, your Tickertape account; Yahoo Finance; Google News | the names of the companies that are looked at. Never the amount, or how long it can stay. |
+| The shares you own | the same services | the names of the companies. Never how many you have or what you paid. |
 | Money rates | Frankfurter | the two currencies, not the amount |
 
 The services also see the phone's internet address, as every website does. Never sent: earlier messages, notes, voice, anything longer than 160 characters or with line breaks, code, links, e-mail addresses or long numbers, and questions with "my", "this" or board work in them, unless they start with "search for". Questions about a text you pasted or about an earlier message are not looked up either. Each answer shows what was sent, and names a source only if the answer came from it.
@@ -93,7 +95,25 @@ Money that is needed within three years gets no shares, but the advice to use a 
 
 **Where the numbers come from.** Without an account: the public pages of about 25 well-known companies at Screener.in, listed by trade in `Sector`. That list is where the search begins, not a list of good shares; change it there.
 
-**With your Tickertape account** (Settings › Internet › Connect Tickertape) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password. It asks for the scope `market_data` only, not for `portfolio` or `trade`, and `Tickertape.READS` in the code is the whole list of tools it can call: three that read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
+**With your Tickertape account** (Settings › Internet) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password. It asks for the scope `market_data`, and for `portfolio` only if you choose "with my stocks"; never for `trade`. `Tickertape.READS` and `Tickertape.MINE` in the code are the whole list of tools it can call: four that read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
+
+## The shares you own
+
+"Review my portfolio", "How are my stocks doing?" or "என் போர்ட்ஃபோலியோ எப்படி இருக்கு". `web/Holdings.kt` does all sums and gives the verdicts; no model has a say, and Thunai places no orders.
+
+**What you own** comes from your Tickertape account, if you connected it "with my stocks". Otherwise write it: "My stocks: ITC 10 at 400, Infosys 5 at 1,500" in the chat, or one on each line in Settings › Internet, where a broker's list can be pasted too. The list stays on the phone, locked by Android's key store. Lines that weren't understood are shown.
+
+**What the review has:** what was paid, today's value and the gain; the parts by industry and by size of the company; for each holding its last quarter against the same quarter a year before, its price against what was usual, its debts, and news of the last 60 days about its leaders, fraud, a change of owner or falling profit.
+
+**The verdicts** (`Review.judge`) use the numbers of the day and this app's own limits:
+
+- **Review first:** a loss in a year or in the last quarter, debts of 1.5 times the owners' money or more (not for banks), 25% less profit in the last quarter or worse, 10% or more of the promoters' shares pledged, a warning list, or serious news. It means "read why", not "sell".
+- **Watch:** 10 to 25% less profit in the last quarter, falling profit over years, a return on equity under 10%, debts of 1 to 1.5 times, a price of more than 1.3 times the usual P/E, news about leaders or the outlook, or 20% or more of all the money in this one company.
+- **Fine:** none of these. **Can't tell:** too few numbers. A fund, as for gold, isn't judged.
+
+Being on no warning list is never told as "no problems": such lists show no losses, debts or bad news.
+
+**Plans know what you own.** An amount to invest doesn't go into a company that already has 10% of your money, or into an industry with 30% (`Planner.spare`), and the answer names what was left out for that. If you ask for one industry yourself, it is used.
 
 ## The voice
 

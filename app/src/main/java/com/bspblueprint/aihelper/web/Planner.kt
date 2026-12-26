@@ -66,6 +66,7 @@ class Judged(
     val price get() = it.stock.price ?: 0.0
     val good get() = checks.count { c -> c.first }
     fun mark(s: Style) = views.firstOrNull { v -> v.style == s }?.mark
+    fun with(out: String? = this.out, score: Double = this.score) = Judged(it, checks, views, out, call, callWhy, again, score)
 }
 
 /**
@@ -177,7 +178,7 @@ object Planner {
      * [picks] are to buy today, best first; without an amount they have no shares. [wait] are good companies whose price isn't right, and [out] those that were set aside,
      * with the reason. [dear] cost too much a share for this amount.
      */
-    class Plan(val asked: Lookup.Plan, val picks: List<Pick>, val wait: List<Judged>, val out: List<Judged>, val dear: List<Judged>, val looked: Int, val tickertape: Boolean, /** What to know about where the numbers are from. */ val hint: String? = null, /** The companies whose news couldn't be read. */ private val unread: Set<String> = emptySet()) {
+    class Plan(val asked: Lookup.Plan, val picks: List<Pick>, val wait: List<Judged>, val out: List<Judged>, val dear: List<Judged>, val looked: Int, val tickertape: Boolean, /** What to know about where the numbers are from. */ val hint: String? = null, /** The companies whose news couldn't be read. */ private val unread: Set<String> = emptySet(), /** What the owner has already, when that is known. */ val own: Shares? = null, /** Good companies of which the owner has a lot already. */ val plenty: List<Judged> = emptyList()) {
         val withoutNews get() = picks.map { it.what.name }.filter { it in unread }
         val spent get() = picks.sumOf { it.cost }
         val left get() = asked.amount?.let { it - spent }
@@ -188,8 +189,9 @@ object Planner {
     /** The most of the money that goes into one of [n] companies. */
     private fun most(n: Int) = when (n) { 1 -> 1.0; 2 -> 0.7; 3 -> 0.5; 4 -> 0.4; else -> 0.3 }
 
-    fun plan(asked: Lookup.Plan, all: List<Judged>, tickertape: Boolean, hint: String? = null, looked: Int? = null, unread: Set<String> = emptySet()): Plan {
-        val seen = all.filter { it.it.stock.company.symbol !in asked.without }
+    fun plan(asked: Lookup.Plan, all: List<Judged>, tickertape: Boolean, hint: String? = null, looked: Int? = null, unread: Set<String> = emptySet(), own: Shares? = null): Plan {
+        val plenty = mutableListOf<Judged>()
+        val seen = all.filter { it.it.stock.company.symbol !in asked.without }.map { j -> if (own == null || j.out != null) j else spare(j, own, asked).also { if (it.out != null && j.call != Call.Wait) plenty += j } }
         val (bad, sound) = seen.partition { it.out != null }
         val (wait, now) = sound.sortedByDescending { it.score }.partition { it.call == Call.Wait }
         // charges and taxes for buying
@@ -205,7 +207,20 @@ object Planner {
         }
         val chosen = if (want <= 2) (want downTo 1).firstNotNullOfOrNull { n -> choose(n).takeIf { it.size == n } }.orEmpty() else choose(want)
         val dear = if (money == null) emptyList() else now.filter { it.price > money * most(if (want <= 2) 1 else want) }
-        return Plan(asked, if (money == null) chosen.map { Pick(it, 0) } else share(chosen, money, most(if (want <= 2) maxOf(1, chosen.size) else want)), wait, bad, dear, looked ?: seen.size, tickertape, hint, unread)
+        return Plan(asked, if (money == null) chosen.map { Pick(it, 0) } else share(chosen, money, most(if (want <= 2) maxOf(1, chosen.size) else want)), wait, bad, dear, looked ?: seen.size, tickertape, hint, unread, own, plenty)
+    }
+
+    /** From this part of the money on, no more is put into a company that is owned already, in percent. */
+    internal const val ENOUGH = 10.0
+
+    /** Leaves [j] out when a lot of the owner's money is in it or in its trade, and prefers trades that they have little of. A trade that was asked for is only told about. */
+    private fun spare(j: Judged, own: Shares, asked: Lookup.Plan): Judged {
+        val one = own.of(j.it.stock.company.symbol); val trade = j.it.sector?.let(own::of) ?: 0.0
+        return when {
+            one >= ENOUGH -> j.with(out = "you already have ${one.roundToInt()}% of your money in it")
+            trade >= Shares.TRADE && asked.sectors.isEmpty() -> j.with(out = "you already have ${trade.roundToInt()}% of your money in ${j.it.sector!!.title}")
+            else -> j.with(score = j.score - trade / 100 * 0.3)
+        }
     }
 
     /** Whole shares: one of each, then always one of the company that is furthest behind its part. A price that is only fair gets less. */
@@ -277,13 +292,15 @@ object PlanAnswers {
     private fun none(p: Planner.Plan): String {
         val money = p.asked.amount
         if (p.dear.isNotEmpty() && money != null) return "With ${rupees(money)} I found nothing to buy today: one share of each company that passed costs more. The cheapest is ${p.dear.minBy { it.price }.let { "${it.name} at ${rupees(it.price)}" }}. An index fund of the Nifty 50 takes small amounts."
-        return "I wouldn't buy anything today. I looked at the numbers of ${p.looked} companies, and " + (if (p.wait.isEmpty()) "none was good enough." else "the good ones cost too much now.") + " Keeping the money and asking again in a few weeks is also a plan."
+        return "I wouldn't buy anything today. I looked at the numbers of ${p.looked} companies, and " + (if (p.wait.isEmpty()) (if (p.plenty.isEmpty()) "none was good enough." else "no other one was good enough.") else "the good ones cost too much now.") + " Keeping the money and asking again in a few weeks is also a plan."
     }
+    /** What would have been good, but not for someone who has so much of it. */
+    private fun plenty(p: Planner.Plan) = "I left out ${list(p.plenty.sortedByDescending { it.score }.take(3).map { it.name })}, because you own a lot of ${if (p.plenty.size == 1) "it or its industry" else "them or their industries"} already."
     private fun waits(p: Planner.Plan) = p.wait.filter { it.again != null }.take(2).map { "${it.name} (below about ${rupees(it.again!!)})" }
 
     fun say(p: Planner.Plan, zone: TimeZone, clock24: Boolean, brief: Boolean, now: Long = System.currentTimeMillis()): String {
         val money = p.asked.amount; val out = mutableListOf<String>()
-        if (p.picks.isEmpty()) { out += none(p); waits(p).takeIf { it.isNotEmpty() }?.let { out += "I would look again at ${list(it)}." }; return out.joinToString("\n\n") }
+        if (p.picks.isEmpty()) { out += none(p); if (p.plenty.isNotEmpty()) out += plenty(p); waits(p).takeIf { it.isNotEmpty() }?.let { out += "I would look again at ${list(it)}." }; return out.joinToString("\n\n") }
         out += if (money == null) "Today I would choose ${list(p.picks.map { it.what.name })}. Tell me an amount, and I will work out how many shares of each."
         else "For ${rupees(money)} today I would buy ${list(p.picks.map { "${shares(it.shares)} of ${it.what.name}" })}. That costs ${rupees(p.spent)}, and ${rupees(p.left!!)} stays."
         out += p.picks.joinToString("\n") { x ->
@@ -293,6 +310,7 @@ object PlanAnswers {
         if (p.picks.size == 1 && money != null && money < 3000) out += "All of it then hangs on one company. An index fund of the Nifty 50 spreads even a small amount over 50."
         else if (money != null && p.left!! > money * 0.25) out += "The rest waits: not enough other companies are good and fairly priced today."
         if (!brief) waits(p).takeIf { it.isNotEmpty() }?.let { out += "Good, but too dear today: ${list(it)}." }
+        if (p.plenty.isNotEmpty()) out += plenty(p)
         val t = taken(p.picks.map { it.what })
         if (p.withoutNews.isNotEmpty()) out += "I couldn't read the news about ${list(p.withoutNews)} just now, so look at it before you buy."
         out += (if (t == null) p.picks.firstNotNullOfOrNull { it.what.it.stock.numbers?.time }?.let { "These are Screener.in's prices of ${it.replace(" - ", ", ")}. " }.orEmpty() else "These are the prices of ${MarketAnswers.taken(t, zone, clock24)}${if (day(t, zone) != day(now, zone)) ", the last ones before today" else ""}. ") +
@@ -329,7 +347,7 @@ object PlanAnswers {
             if (money == null || p.picks.isEmpty()) emptyList() else listOf("Shares cost" to rupees(p.spent), "Stays for charges and later" to rupees(p.left!!)),
             p.wait.take(4).map { it.name to it.callWhy.replaceFirstChar { c -> c.uppercase() } + (it.again?.let { v -> ". Look again below about ${rupees(v)}" } ?: "") + "." },
             (p.dear.map { it.name to "One share costs ${rupees(it.price)}, too much of this amount." } + p.out.map { it.name to it.out!!.replaceFirstChar { c -> c.uppercase() }.trimEnd('.') + "." }).take(12),
-            listOfNotNull(p.hint, "Looked at ${p.looked} companies${if (p.tickertape) " that Tickertape found" else ", all big and well known"}.", "The three ways of thinking follow what these investors are known for. The limits are Thunai's; it is not their advice.", "A CEO's character can't be measured. Thunai only looks for news about the leaders, fraud and a change of owner."), from,
+            listOfNotNull(p.hint, p.own?.let { "It takes into account the ${it.all.size} holdings you have: nothing more of a company with ${Planner.ENOUGH.toInt()}% of your money, or of an industry with ${Shares.TRADE.toInt()}%." }, "Looked at ${p.looked} companies${if (p.tickertape) " that Tickertape found" else ", all big and well known"}.", "The three ways of thinking follow what these investors are known for. The limits are Thunai's; it is not their advice.", "A CEO's character can't be measured. Thunai only looks for news about the leaders, fraud and a change of owner."), from,
         )
     }
 }

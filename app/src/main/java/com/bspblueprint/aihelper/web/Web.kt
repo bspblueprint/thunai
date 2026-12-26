@@ -2,6 +2,7 @@ package com.bspblueprint.aihelper.web
 
 import android.util.Log
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asExecutor
 import kotlinx.coroutines.async
@@ -21,7 +22,7 @@ import java.util.TimeZone
  */
 object Web {
     /** Null when nothing was found in time. [brief] gives the model less to read, for a live chat. */
-    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 60_000; is Lookup.Share -> 12_000; else -> 9000 }) {
+    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 75_000; is Lookup.Mine -> 120_000; is Lookup.Share -> 12_000; else -> 9000 }) {
         try { look(l, if (brief) 450 else 700, zone, clock24) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "web lookup", e); null }
     }
 
@@ -60,6 +61,7 @@ object Web {
             Found(t, listOf("Google News"), l.words, direct = t)
         }
         is Lookup.Plan -> plan(l, max < 700, zone, clock24)
+        is Lookup.Mine -> review(l, max < 700, zone, clock24)
         is Lookup.NoSource, Lookup.WhichPlace -> null
     }
 
@@ -74,7 +76,60 @@ object Web {
     private suspend fun <A, B> each(all: List<A>, most: Int, what: suspend (A) -> B): List<B> = coroutineScope { val room = Semaphore(most); all.map { a -> async { room.withPermit { what(a) } } }.awaitAll() }
     private suspend fun <T> blocking(what: () -> T): T = suspendCancellableCoroutine { w -> Dispatchers.IO.asExecutor().execute { w.resumeWith(runCatching(what)) } }
 
-    private suspend fun plan(l: Lookup.Plan, brief: Boolean, zone: TimeZone, clock24: Boolean): Found? {
+    // ---------------- what is owned already ----------------
+
+    /** The list of shares that the owner typed and that is kept on the phone, or nothing. */
+    var typedShares: () -> String = { "" }
+    /** Whether there is anything to go through. */
+    val knowsShares get() = tickertape?.seesMine == true || typedShares().isNotBlank()
+    private const val MOST_HELD = 60
+
+    /** Day and week prices of [c], each null when it can't be read. A price that is far from [known] belongs to something else, as after a split. */
+    private suspend fun prices(c: Company, known: Double?): Pair<StockReader.History?, Prices> = coroutineScope {
+        val day = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, false))) } }; val week = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, true))).prices } }
+        val h = day.await()?.takeIf { h -> known == null || kotlin.math.abs(h.quote.price / known - 1) < 0.1 }
+        h to if (h == null) Prices.NONE else week.await() ?: Prices.NONE
+    }
+
+    private suspend fun review(l: Lookup.Mine, brief: Boolean, zone: TimeZone, clock24: Boolean): Found? {
+        val t = tickertape?.takeIf { it.seesMine && l.typed == null }
+        planStep("Reading what you own…")
+        val mine = if (t == null) null else soon(20_000) { blocking { t.mine() } }?.takeIf { it.isNotEmpty() }
+        val typed = if (mine != null) null else TypedShares.read(l.typed ?: typedShares())
+        val all = (mine ?: typed!!.all).take(MOST_HELD); if (all.isEmpty()) return null
+        val rows = if (mine == null) emptyMap() else soon(30_000) { blocking { t!!.numbers(all) } }.orEmpty()
+        var done = 0; planStep("Looking at your ${all.size} holdings…")
+        val held = each(all, 5) { o ->
+            val c = o.company; val r = o.id?.let(rows::get)
+            coroutineScope {
+                val f = async { if (o.fund) null else if (r != null) soon(15_000) { blocking { t!!.years(r) } } ?: r.numbers else fundamentals(c, 6 * 3600_000L) }
+                val warned = async { if (r == null || o.fund) null else soon(15_000) { blocking { t!!.warnings(r) } } }
+                val news = async { if (o.fund) null else soon(6000) { News.read(get(News.search(c.name)), c) } }
+                val numbers = f.await(); val (day, week) = prices(c, r?.price ?: numbers?.price)
+                // a fund has no numbers, but Tickertape knows its price
+                val s = StockAnswers.Stock(c, day, week, numbers ?: r?.numbers.takeIf { day == null })
+                val n = news.await(); val w = warned.await()
+                Held(o, Candidate(s, null, r?.overTrade, r?.brokers, w.orEmpty(), n?.first, n?.second), newsRead = n != null, listsRead = w != null)
+            }.also { synchronized(this) { done++ }; planStep("Looked at $done of your ${all.size} holdings…") }
+        }
+        if (held.none { it.price != null }) return null
+        val r = Review.of(held, mine != null, typed?.unread.orEmpty(), if (t != null && mine == null) "Tickertape didn't tell what you own just now, so this is the list that you typed." else if ((mine ?: typed!!.all).size > MOST_HELD) "Only the first $MOST_HELD holdings were looked at." else if (l.typed != null && tickertape?.seesMine != true) "This list is kept on this phone, for the next review and for plans. You can change or delete it in Settings, under Internet." else null)
+        val from = listOfNotNull(if (mine != null) "Tickertape" else "Screener.in".takeIf { held.any { it.what.stock.numbers != null } }, "Yahoo Finance".takeIf { held.any { it.what.stock.quote != null } }, "Google News".takeIf { held.any { it.newsRead } })
+        val text = ReviewAnswers.say(r, zone, clock24, brief)
+        return Found(text, from, l.words, direct = text, review = ReviewAnswers.card(r, zone, clock24, "From " + from.joinToString(", ")), tamil = ReviewAnswers.sayTamil(r, zone, clock24))
+    }
+
+    /** What is owned, with only what a plan has to know: the price and the trade. Null when nothing is known, or when it couldn't be read. */
+    private suspend fun shares(): Shares? {
+        val t = tickertape?.takeIf { it.seesMine }
+        val held = if (t != null) soon(20_000) { blocking { val all = t.mine(); val rows = t.numbers(all); all.map { o -> Held(o, Candidate(StockAnswers.Stock(o.company, null, Prices.NONE, o.id?.let(rows::get)?.numbers), null)) } } }
+            else each(TypedShares.read(typedShares()).all.take(MOST_HELD), 4) { o -> Held(o, Candidate(StockAnswers.Stock(o.company, if (o.fund) soon(5000) { StockReader.readHistory(get(StockReader.history(o.company.yahoo, false))) } else null, Prices.NONE, if (o.fund) null else fundamentals(o.company, 6 * 3600_000L)), null)) }
+        return held?.takeIf { l -> l.count { it.value != null } * 2 > l.size }?.let(::Shares)
+    }
+
+    private suspend fun plan(l: Lookup.Plan, brief: Boolean, zone: TimeZone, clock24: Boolean): Found? = coroutineScope { plan(l, brief, zone, clock24, if (knowsShares) async { shares() } else null) }
+
+    private suspend fun plan(l: Lookup.Plan, brief: Boolean, zone: TimeZone, clock24: Boolean, mine: Deferred<Shares?>?): Found? {
         val t = tickertape?.takeIf { it.connected }
         val sectors = Sector.entries.filter { l.sectors.isEmpty() || it in l.sectors }
         // the business first: a company that fails there needs no price
@@ -101,18 +156,14 @@ object Web {
         }
         planStep("Looking at today's prices…")
         put(each(open(few), 6) { j ->
-            val c = j.it.stock.company; val f = j.it.stock.numbers
-            coroutineScope {
-                val day = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, false))) } }; val week = async { soon(6000) { StockReader.readHistory(get(StockReader.history(c.yahoo, true))).prices } }
-                // two sources that are far apart don't talk about the same share, as after a split
-                val h = day.await()?.takeIf { h -> f?.price == null || kotlin.math.abs(h.quote.price / f.price - 1) < 0.1 }
-                j.it.with(stock = StockAnswers.Stock(c, h, if (h == null) Prices.NONE else week.await() ?: Prices.NONE, f))
-            }
+            val c = j.it.stock.company; val f = j.it.stock.numbers; val (day, week) = prices(c, f?.price)
+            j.it.with(stock = StockAnswers.Stock(c, day, week, f))
         })
         planStep("Reading the news about them…")
         val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
         put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> soon(5000) { News.read(get(News.search(j.name)), j.it.stock.company) }.let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
-        val p = Planner.plan(l, all, found != null, if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, first.size, unread)
+        val own = mine?.await()
+        val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Internet." else if (t == null) "With your Tickertape account connected (Settings, under Internet), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.size, unread, own)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
         val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
         val text = PlanAnswers.say(p, zone, clock24, brief)
