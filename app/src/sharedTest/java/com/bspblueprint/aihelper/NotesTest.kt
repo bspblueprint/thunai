@@ -130,6 +130,7 @@ class NotesTest {
         assertEquals("You haven't asked me to remember anything yet. Say “remember that…” and I'll keep it.", c.new().say("What did I ask you to remember?"))
         c.say("Remember that my exam is on Feb 2")
         assertEquals(none, c.new().say("When is my dentist appointment?"))
+        assertEquals("a key isn't an exam", none, c.new().say("Where did I put the exam key?"))
         // the closest is called that
         assertTrue(c.new().say("When is my physics exam?")!!.startsWith("I have no note that says exactly that. The closest:\n- “My exam is on Feb 2”"))
         c.say("Remember that Ravi's birthday is on 3 January"); assertTrue("not Ravi's", c.new().say("When is my birthday?")!!.startsWith("I have no note that says exactly that. The closest:\n- “Ravi's birthday"))

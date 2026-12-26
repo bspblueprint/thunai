@@ -161,7 +161,8 @@ class NoteKeeper(val notes: Remembered) {
         if (l.isEmpty()) {
             // "my physics exam", and a note about an exam: not the same perhaps, so it is said
             if (!a.own || !a.sure && !NoteTalk.onlyFromUser(q)) return null
-            return nearest(notes.all.filter { cover(a.terms, it) >= 0.5 && (!a.whenIs || it.days.isNotEmpty()) }.ifEmpty { return null }, today, now, ta)
+            val thing = listOf(NoteTalk.ownThings(q).firstOrNull()?.last() ?: a.terms.last())
+            return nearest(notes.all.filter { cover(a.terms, it) >= 0.5 && cover(thing, it) == 1.0 && (!a.whenIs || it.days.isNotEmpty()) }.ifEmpty { return null }, today, now, ta)
         }
         if (l.size == 1) {
             val k = l[0]
