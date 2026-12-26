@@ -39,14 +39,29 @@ class Phone(private val context: Context) {
         )
     }
 
-    /** True in Android's battery saver, which slows the processor. */
-    fun savesPower(): Boolean = context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
-
+    /** The chip and its cores. They don't change, so they are read once. */
+    val processor by lazy {
+        val told = if (Build.VERSION.SDK_INT >= 31) Processor.Companion.Told(Build.SOC_MANUFACTURER, Build.SOC_MODEL) else Processor.Companion.Told()
+        // the chip's number stands here on phones with an older Android: "sdm710" on a Realme X
+        Processor.read(told.copy(codes = listOf(Build.BOARD, Build.HARDWARE) + listOf("ro.board.platform", "ro.hardware.chipname", "ro.mediatek.platform").map(::property)))
+    }
     /** What this phone is called, as it can stand in a question. */
     val names = listOf(Build.BRAND, Build.MANUFACTURER, Build.MODEL) + if (Build.MODEL in listOf("RMX1901", "RMX1903")) listOf("Realme X") else emptyList()
 
+    /** One of Android's properties. Empty for one that isn't there, or that apps may not see. */
+    private fun property(name: String) = runCatching { ProcessBuilder("getprop", name).start().inputStream.bufferedReader().use { it.readText().trim() } }.getOrDefault("")
+
+    /** The clock of each core now, in kHz. It jumps up and down all the time, so this is the middle one of a few looks within a third of a second. */
+    fun clocks(): List<Long?> {
+        val looks = (0 until 5).map { i -> if (i > 0) Thread.sleep(70); Processor.clocks(processor.count) }
+        return (0 until processor.count).map { c -> looks.mapNotNull { it[c] }.sorted().let { it.getOrNull(it.size / 2) } }
+    }
+
+    /** True in Android's battery saver, which slows the processor. */
+    fun savesPower(): Boolean = context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
+
     /** All that [StatusTalk] puts into words. */
-    fun status(): StatusNow = StatusNow(now(), Battery.read(context), Debug.getPss() * 1024)
+    fun status(): StatusNow = StatusNow(now(), Battery.read(context), Debug.getPss() * 1024, processor.chip.name ?: processor.chip.code)
 
     /** True during a phone call, and while another app plays a video, music or a game that the microphone hears too. With headphones it doesn't. */
     fun othersAreHeard(): Boolean {

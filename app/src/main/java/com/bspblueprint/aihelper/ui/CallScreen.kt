@@ -45,6 +45,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.bspblueprint.aihelper.Hub
+import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.TamilFiles
@@ -63,6 +64,8 @@ fun CallScreen(hub: Hub) {
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
     CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway) {
+        // called with the assistant button before they were there
+        if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
         hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
@@ -86,7 +89,7 @@ fun CallScreen(hub: Hub) {
 
 /** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */
 @Composable
-internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: () -> Unit = {}, note: @Composable () -> Unit = {}) {
+internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, note: @Composable () -> Unit = {}) {
     val type = MaterialTheme.typography
     // the words of the last question stay on the screen until new ones come
     val before = remember(phase) { heard }
@@ -135,7 +138,7 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
                 Surface(onClick = onSpeaks, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterStart).heightIn(min = 48.dp).semantics { contentDescription = "I speak: ${speaks.label}. Tap to change" }) {
                     Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) { Text(speaks.label, style = type.labelLarge) }
                 }
-                Surface(onClick = onAway, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)) {
+                if (onAway != null) Surface(onClick = onAway, shape = CircleShape, color = MaterialTheme.colorScheme.secondaryContainer, modifier = Modifier.align(Alignment.CenterEnd).size(48.dp)) {
                     Box(contentAlignment = Alignment.Center) { Icon(painterResource(R.drawable.ic_minimize), contentDescription = "Talk in other apps", modifier = Modifier.size(22.dp)) }
                 }
             }

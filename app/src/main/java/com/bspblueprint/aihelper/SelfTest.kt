@@ -134,6 +134,8 @@ class SelfTest(private val dir: File) {
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
         /** Answered without a model. */
         private fun own(a: Answer) = a.model.isEmpty() || a.model.startsWith("no model")
+        /** Read from the phone, not made up by a model. */
+        private fun fromPhone(a: Answer) = a.model.startsWith("no model") && says(a, "^(?:This phone|இந்த போன)")
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
         private fun spokenClean(a: Answer) = a.voice.none { s -> s.any { it in "\${}_" } }
         /** A plan whose shares don't cost more than [amount], or the answer that there is nothing to buy. */
@@ -183,6 +185,12 @@ class SelfTest(private val dir: File) {
             Question("Phone status", "Phone status", "Model, Android version, battery, storage, RAM and internet") { a -> own(a) && says(a, "with Android \\d+") && says(a, "storage is free") && says(a, "RAM is free") },
             Question("Battery in Tamil", "பேட்டரி எவ்வளவு இருக்கு", "The battery's level in Tamil", tamil = true) { a -> own(a) && tamil(a) && says(a, "\\d+%") },
             Question("How batteries work", "Why does a lithium battery get weaker with age? One sentence.", "An explanation by the model, without this phone's battery report") { a -> !own(a) && !says(a, "Android says") },
+            Question("This phone's processor", "What is the processor used in this mobile?", "The name of the chip as the phone tells it, or that it doesn't tell. Realme X: Snapdragon 710. Pixel 9a: Tensor G4.") { a -> fromPhone(a) && says(a, "processor|chip") },
+            Question("This phone's processor", "How many cores?", "Realme X: 2 performance and 6 efficiency cores. Pixel 9a: 1 and 3 performance cores and 4 efficiency cores.", newChat = false) { a -> fromPhone(a) && says(a, "\\d+ cores?\\b") },
+            Question("This phone's processor", "What is the current speed of the CPU?", "The speed of each kind of core just now, in GHz, or that the phone doesn't tell", newChat = false) { a -> fromPhone(a) && says(a, "measured just now: .*GHz|doesn't tell the speed") },
+            Question("This phone's processor", "Test the CPU speed", "A test of a few seconds: one core of each kind, all cores, and the speed they really ran at", newChat = false) { a -> fromPhone(a) && says(a, "all \\d+ together [0-9.]+ billion") && says(a, "GHz") },
+            Question("Another processor", "How many cores does the Raspberry Pi 5 have?", "4. Nothing about this phone.", newChat = false) { a -> says(a, "\\b4\\b|\\bfour\\b|quad") && !says(a, "this phone") },
+            Question("This phone's processor in Tamil", "இந்த போனில் என்ன processor இருக்கு", "The same in Tamil", tamil = true) { a -> fromPhone(a) && tamil(a) && says(a, "\\d+ core") },
             Question("Linux", "Which Linux command lists the I2C buses?", "i2cdetect -l", right = command("i2cdetect -l", "/sys/", "i2cdetect -y")),
             Question("Linux", "How do I see the kernel log in Linux?", "dmesg (or journalctl -k)") { a -> "dmesg" in a.text || "journalctl -k" in a.text },
             Question("Linux", "What is the difference between insmod and modprobe?", "modprobe also loads the modules that a module depends on; insmod loads only the one file.") { a -> "insmod" in a.text && "modprobe" in a.text && says(a, "modprobe[^.]{0,120}depend") },
