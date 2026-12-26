@@ -131,7 +131,7 @@ object Tutor {
     fun wantsSteps(q: String) = explain.containsMatchIn(q) || Regex("(?<![0-9/])[0-9]+/[0-9]+(?![0-9/])").containsMatchIn(MathText.signs(q))
 
     private val school = r("\\b(?:solve|simplify|factori[sz]e|expand|evaluate|prove that|find (?:the|its|their|his|her) (?:value|area|perimeter|volume|mean|median|mode|range|probability|angle|sum|product|number|ratio|percentage|interest|principal|rate|cost price|selling price|length|breadth|width|height|radius|diameter|side|hcf|lcm|roots?|distance|speed|time|amount|measure|compound|simple|total|curved|surface|average|nth|\\d+(?:st|nd|rd|th))|" +
-        "equation|hypotenuse|triangle|rectangle|circle|cylinder|cuboid|trapezium|rhombus|parallelogram|quadrilateral|polygon|perimeter|circumference|radius|diameter|square root|cube root|perfect square|perfect cube|simple interest|compound interest|per annum|profit|loss|cost price|selling price|marked price|discount|ratio|proportion|probability|arithmetic progression|\\bAP\\b|sin|cos|tan|consecutive|digits?|numerator|denominator|" +
+        "equation|angles|complementary|supplementary|hypotenuse|triangle|rectangle|circle|cylinder|cuboid|trapezium|rhombus|parallelogram|quadrilateral|polygon|perimeter|circumference|radius|diameter|square root|cube root|perfect square|perfect cube|simple interest|compound interest|per annum|profit|loss|cost price|selling price|marked price|discount|ratio|proportion|probability|arithmetic progression|\\bAP\\b|sin|cos|tan|consecutive|digits?|numerator|denominator|" +
         "km/h|kmph|identity|polynomial|hcf|lcm|integers?|rational)\\b|வட்டி|பரப்பளவு|சுற்றளவு|கன ?அளவு|சதவீத|முக்கோண|செவ்வக|வட்டத்தின்|வர்க்கமூல|கனமூல|விகித|லாப|நட்ட|சராசரி|சமன்பாடு|தீர்க்க|காரணிப்படுத்து|சுருக்குக|நிகழ்தகவு|கோணங்கள்")
     private val asks = r("\\b(?:how (?:many|much|long|far|old|fast)|what (?:is|are|was|were|will|percent|fraction|number)|at what|find|calculate|in how many|by how much)\\b|எத்தனை|எவ்வளவு|என்ன|காண்க|கண்டுபிடி")
     /** Numbers in these are no school maths. */
@@ -157,7 +157,7 @@ object Tutor {
         if (word && (n >= 1 && asks.containsMatchIn(t) || n >= 2)) return true
         if (Regex("^(?:please |can you )?(?:solve|simplify|factori[sz]e|expand|prove)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && Regex("[0-9x-z]").containsMatchIn(t)) return true
         if (chance.containsMatchIn(t)) return true
-        if (n >= 1 && asks.containsMatchIn(t) && Regex("\\b(?:two|2|three|3|positive|whole|natural|even|odd|a) numbers?\\b|எண்கள்|எண்களின்|எண்ணின்|remainder", RegexOption.IGNORE_CASE).containsMatchIn(t)) return true
+        if (n >= 1 && asks.containsMatchIn(t) && Regex("\\b(?:two|2|three|3|positive|whole|natural|even|odd|a) numbers?\\b|எண்கள்|எண்களின்|எண்ணின்|எண்ணை|எண் என்ன|remainder", RegexOption.IGNORE_CASE).containsMatchIn(t)) return true
         if (n >= 2 && asks.containsMatchIn(t) && story.containsMatchIn(t)) return true
         // a story with numbers and "how many"
         return n >= 2 && Regex("\\b(?:how (?:many|much|long|far|old)|in how many|by how much)\\b|எத்தனை|எவ்வளவு", RegexOption.IGNORE_CASE).containsMatchIn(t)
