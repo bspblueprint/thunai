@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [gemma nat, gemma natshort, gemma s3, gemma s3long]
+        run: [gemma s3long]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/cache@v4
@@ -25,4 +25,4 @@ jobs:
           [ $m = gemma ] || { f=$PWD/lfm.gguf; curl -fsSL --retry 3 -o $f https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf; }
           ~/lab/llama-server -m $f -c 8192 -np 4 --port 8080 --jinja --reasoning-budget 0 > server.log 2>&1 &
           for i in $(seq 90); do curl -sf localhost:8080/health > /dev/null && break; sleep 1; done
-          cd lab; for l in dev.tsv; do echo "@@ $l"; python3 run.py $l $m "$@" || tail -30 ../server.log; done
+          cd lab; for l in dev.tsv test.tsv; do echo "@@ $l"; python3 run.py $l $m "$@" || tail -30 ../server.log; done
