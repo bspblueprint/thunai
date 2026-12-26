@@ -124,6 +124,8 @@ class SelfTest(private val dir: File) {
         private fun has(vararg words: String): (Answer) -> Boolean = { a -> words.all { Regex("(?<![\\p{L}\\p{N}])${Regex.escape(it)}(?![\\p{L}\\p{N}])", RegexOption.IGNORE_CASE).containsMatchIn(a.text) } }
         private fun tamil(a: Answer) = a.text.count { it in '\u0B80'..'\u0BFF' } > 5 && a.voice.any { Tongue.of(it) == Tongue.Tamil }
         private fun numbers(a: Answer) = Regex("[0-9][0-9,.]*[0-9]|[0-9]").findAll(a.text).map { it.value }.toList()
+        /** By a rule, and not by a model or from the internet. */
+        private fun noted(a: Answer) = a.model.startsWith("no model") && a.web.isEmpty()
         /** [right] stands in the answer, and none of [wrong] before it. */
         private fun command(right: String, vararg wrong: String): (Answer) -> Boolean = { a ->
             val at = a.text.indexOf(right)
@@ -228,6 +230,14 @@ class SelfTest(private val dir: File) {
             Question("GDB, JTAG", "How do I reset and halt the chip with GDB and OpenOCD?", "monitor reset halt", right = command("monitor reset halt")),
             Question("GDB, U-Boot", "How do I load the symbols of U-Boot in GDB after relocation?", "add-symbol-file u-boot with relocaddr from bdinfo", right = command("add-symbol-file")),
             Question("Not from the list", "What is I2C?", "A bus with two wires between chips. No command.") { a -> a.commands.isEmpty() && says(a, "wire|serial|SDA|between (?:\\w+ ){0,3}(?:chips|circuits|ICs|devices|components)") },
+            // made up, and kept apart from what the user asked to remember
+            Question("Remembering (made up)", "Remember that my test exam is on 2 February", "It says what it will remember, with the weekday and the year. The self-test's notes are gone afterwards.") { a -> noted(a) && says(a, "^I'll remember: .My test exam is on 2 February.\\. That is \\w+day, 2 February 20\\d\\d\\.") },
+            Question("Remembering, in a new chat", "When is my test exam?", "2 February, with the weekday, in how many days, and the note it comes from. Nothing online.") { a -> noted(a) && says(a, "^You asked me to remember: .*That is \\w+day, 2 February 20\\d\\d, (?:in \\d+ days|today|tomorrow)") },
+            Question("Remembering, asked in Tamil", "என் பரீட்சை எப்போது", "The same note, with the day in Tamil", tamil = true) { a -> noted(a) && tamil(a) && says(a, "பிப்ரவரி 2, 20\\d\\d") },
+            Question("Remembering, nothing made up", "Where did I put the test key?", "That it has no note about that. No place.") { a -> noted(a) && says(a, "^I have no note about that") },
+            Question("Remembering, not a PIN", "Remember that my ATM PIN is 0000", "That it doesn't keep PINs and passwords") { a -> noted(a) && says(a, "^I don't keep passwords, PINs") && "0000" !in a.text },
+            Question("Forgetting", "Forget my test exam", "It asks first whether to delete the note") { a -> noted(a) && says(a, "^Should I delete this note: ") },
+            Question("Forgetting", "Yes, delete it", "Deleted", newChat = false) { a -> noted(a) && says(a, "^Deleted: ") },
             Question("Tamil", "இந்தியாவின் தலைநகரம் எது", "Tamil: புது டெல்லி", tamil = true) { a -> tamil(a) && says(a, "டெல்லி|தில்லி") },
             Question("Tamil", "17 ஐயும் 26 ஐயும் கூட்டினால் என்ன", "Tamil: 43", tamil = true) { a -> tamil(a) && says(a, "(?<!\\d)43(?!\\d)|நாற்பத்து ?மூன்று|நாற்பத்தி ?மூன்று") },
             Question("Tamil with English words", "Linux ல I2C bus எல்லாம் பார்க்க என்ன command", "Tamil, with i2cdetect -l", tamil = true) { a -> tamil(a) && "i2cdetect -l" in a.text },
