@@ -48,6 +48,8 @@ object MathCheck {
                 val l = sides.subList(0, i).lastOrNull { it.value != null } ?: continue
                 // "6 m = 600 cm" and "2 km + 500 m = 2500 m" change the unit
                 if (units.any { u -> (u.findAll(l.text) + u.findAll(r.text)).map { it.value.trim().lowercase().removeSuffix("s") }.toSet().size > 1 }) continue
+                // "4 parts = 32 boys" says what a number stands for
+                if (!l.works && !r.works && (l.text + r.text).any { it.isLetter() }) continue
                 if (!l.works && !r.works) { if (sides[i - 1] !== l || same(l.value!!, r, line[marks[i - 1]] == '≈')) continue else if (l.decimals == null || r.decimals == null) continue }
                 if (same(l.value!!, r, line[marks[i - 1]] == '≈') || same(l.value * 100, r, true) && ('%' in r.text || '%' in l.text) || same(l.value / 100, r, true) && ('%' in r.text || '%' in l.text)) continue
                 // only a plain number is put right; two sums that differ are a slip without a cure

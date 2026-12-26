@@ -69,7 +69,7 @@ class TutorTest {
 
     @Test fun wrongSumsAreFound() {
         for ((line, right) in listOf("1. Multiply: 15 × 12 = 170" to "180", "Add them: 3/4 + 1/2 = 4/6" to "5/4", "= 2000 - 160 = 1860" to "1,840", "12% of 500 = 65" to "60", "7² + 24² = 635" to "625")) assertEquals(line, right, MathCheck.slip(line)?.right)
-        for (line in listOf("6 m = 600 cm and 4.5 m = 450 cm", "2 km + 500 m = 2500 m", "3 hours = 180 minutes", "Distance 1 = 100 km, Time 1 = 2 hours", "tan(30) = 1/√3", "5² = 25 மற்றும் 12² = 144 என்பதால்: 25 + 144 = 169", "", "=", "= 5", "a = ", "x == 5", "= 2,000 =", "90 ÷ 6 = 15", "x + (x + 8) = 50", "58% - 42% = 16%", "100 ÷ 3 = 33.33", "22/7 × 7 × 7 = 154", "2(L + B) = 54", "Given: a = 9", "speed = 150 m / 12 s = 12.5 m/s", "2x = 42, so x = 21", "(7 - 1)² + (10 - 2)² = 36 + 64 = 100")) assertNull(line, MathCheck.slip(line))
+        for (line in listOf("4 parts = 32 boys", "6 m = 600 cm and 4.5 m = 450 cm", "2 km + 500 m = 2500 m", "3 hours = 180 minutes", "Distance 1 = 100 km, Time 1 = 2 hours", "tan(30) = 1/√3", "5² = 25 மற்றும் 12² = 144 என்பதால்: 25 + 144 = 169", "", "=", "= 5", "a = ", "x == 5", "= 2,000 =", "90 ÷ 6 = 15", "x + (x + 8) = 50", "58% - 42% = 16%", "100 ÷ 3 = 33.33", "22/7 × 7 × 7 = 154", "2(L + B) = 54", "Given: a = 9", "speed = 150 m / 12 s = 12.5 m/s", "2x = 42, so x = 21", "(7 - 1)² + (10 - 2)² = 36 + 64 = 100")) assertNull(line, MathCheck.slip(line))
     }
 
     @Test fun aWrongLineIsPutRightAndTheModelGoesOnFromThere() {
