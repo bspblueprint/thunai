@@ -8,7 +8,7 @@ internal object Rewording {
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
     private const val ASK = "(?:remind me|set (?:an? |the |my )?(?:alarm|reminder|timer|task)|wake me(?: up)?|add (?:an? |the )?(?:reminder|task)|create (?:an? |the )?(?:reminder|task))"
     /** Speech to text writes "remainder", and so do people. The one of a division stays. */
-    private val remainder = r("$E?(?<![\\p{L}\\p{N}])remainder(s?)(?=$E)(?! (?:of|is|when|after|by|theorem)$E)")
+    private val remainder = r("(?<![\\p{L}\\p{N}])remainder(s?)(?=$E)(?! (?:of|is|when|after|by|theorem)$E)")
     private val division = r("divi(?:de|ded|sion)|modul[oe]|quotient|%")
     private val forget = r("^$POLITE(?:do not|don'?t) (?:let me forget|forget to remind me|forget reminding me)(?: again)?$E")
     private val sure = r("^${POLITE}make sure (?:that )?(?:you |to )*remind me$E")
