@@ -35,6 +35,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Remembers what you tell it:** "remember that my exam is on Feb 2", and weeks later "when is my exam?", typed or spoken, in English or Tamil. "What did I ask you to remember?" shows the list, and "forget my exam" deletes a note after a yes. See "What you ask it to remember".
 - **Knows what the phone knows:** a question that can need it carries the phone's date and time, so the model doesn't make them up. Questions about the battery, storage, memory, internet connection, phone model, language or next alarm carry those too. All of it stays on the phone.
 - **Opens apps:** say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
+- **Tells your day:** "what's my day?", "what's on my calendar tomorrow?", "do I have a meeting on Friday?", or "இன்னைக்கு என்ன மீட்டிங் இருக்கு", typed or spoken, offline. And each morning as a notification, if you switch it on. See "The day and the morning brief".
 - **Sets alarms and timers:** "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
 - **Adds tasks and reminders:** "remind me to call the bank tomorrow at 5 PM", "add a task to buy milk on Monday", or "நாளை காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு". They go into the phone's Google calendar, and the calendar app reminds you at the time. Android asks for the calendar the first time. If no Google calendar is on the phone, Thunai adds nothing, says so and offers to open Google Calendar: being signed in to Google isn't enough. In the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on, and Calendar sync for the account. A task in a Google calendar goes to your Google account when the phone syncs, like anything else in it.
 - **Knows its own processor:** "what is the processor in this mobile?", "how many cores?", "which are the efficient cores?", "what is the CPU speed now?" or "test the CPU speed", typed or spoken, in English or Tamil. See "The phone's processor".
@@ -46,7 +47,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
 - **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 
-Chats, notes and voice never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
+Chats, notes, voice and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
 ## What is sent
 
@@ -140,9 +141,27 @@ The self-test asks six more questions about these.
 
 Percentages, totals, differences and averages are worked out in code (`maths/Sums.kt`), never by a model. When the numbers are in a text, the model only copies them into a calculation. It counts only if all its numbers are in the text, and the answer shows it: "6%. That is 12 ÷ 200 × 100."
 
+## The day and the morning brief
+
+`phone/CalendarTalk.kt` understands which day is asked for, `phone/DayCalendar.kt` reads that day from the phone's calendars, and `phone/DayBrief.kt` puts it into a few short sentences: whole days, then the events by their time, each with its place. Declined and cancelled events, calendars that are hidden in the calendar app, and the second copy of an event that is in two calendars are left out. Up to six events are named; then it says how many more there are. No model has a part in this, so no event, time or name can be made up. A question about more than one day gets the answer that Thunai reads one day at a time.
+
+The names of events can come from anyone who sends an invitation. They are only read out: the model gets a note in their place (`CalendarTalk.UNSEEN`), also for later questions in the same chat. They stay in that chat on the phone. Nothing from the calendar is sent or logged, and a Tamil voice that needs the internet isn't used for it.
+
+**Each morning** (`Morning.kt`, Settings › Morning brief, off at first, 7:30 AM until you change it): Android wakes the app at that time, without the models, and it reads the calendar then and shows a notification. A tap opens Thunai, which reads the calendar once more and the brief aloud. It never speaks by itself. A locked phone that hides private notifications only shows that the brief is ready. It is planned again after a restart (once the phone is unlocked), an update of the app, and a changed clock. If its time was missed, it comes up to four hours later, at the latest when Thunai is opened.
+
+| | How punctual |
+|---|---|
+| Android 11 and older | at the minute |
+| Android 12 and newer | within a minute or two, by a detour (`MorningTime.wake`): to the minute would need a permission meant for alarm clocks, which Thunai doesn't ask for. If Android's battery saving gets in the way, later, or when the phone is picked up. |
+| Realme, Oppo and OnePlus | only if the phone's own battery settings let Thunai start by itself and work in the background. Settings › Morning brief says where. |
+
+If Android shows no Google calendar, Thunai says so and never calls the day free: in the Google Calendar app, "Share Google Calendar data with other apps" (Settings, General) must be on.
+
+The self-test asks three questions about this, with made-up events. It doesn't read your calendar.
+
 ## Self-test
 
-Settings › Models › Run self-test asks 65 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Models › Run self-test asks 81 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 
