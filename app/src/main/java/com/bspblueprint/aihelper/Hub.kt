@@ -1,6 +1,7 @@
 package com.bspblueprint.aihelper
 
 import android.app.Application
+import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -75,7 +76,12 @@ import com.bspblueprint.aihelper.voice.VoicePack
 import com.bspblueprint.aihelper.voice.WhichTongue
 import com.bspblueprint.aihelper.web.Found
 import com.bspblueprint.aihelper.web.Lookup
+import com.bspblueprint.aihelper.web.PlanAnswers
+import com.bspblueprint.aihelper.web.PlanCard
+import com.bspblueprint.aihelper.web.SignIn
 import com.bspblueprint.aihelper.web.StockCard
+import com.bspblueprint.aihelper.web.Tickertape
+import com.bspblueprint.aihelper.web.TokenBox
 import com.bspblueprint.aihelper.web.Web
 import com.bspblueprint.aihelper.web.WebAnswers
 import com.bspblueprint.aihelper.web.WebQuestion
@@ -115,6 +121,14 @@ sealed interface VoiceState {
     data object Loading : VoiceState
     data object Ready : VoiceState
     data class Problem(val message: String) : VoiceState
+}
+
+sealed interface TapeState {
+    data object Off : TapeState
+    /** Tickertape's page is open in the browser. */
+    data object Signing : TapeState
+    data object On : TapeState
+    data class Problem(val message: String) : TapeState
 }
 
 /** Everything the screens show, kept for as long as the app runs. */
@@ -333,7 +347,7 @@ class Hub(private val app: Application) {
                 bad = if (m == Models.GEMMA_LITE) (if (Lite.load(fileOf(m).path, WayTrial.cache(app), way(), CONTEXT, photosOnGpu = false) == null) 0 else 2) else Llm.load(m.slot, fileOf(m).path, if (m == Models.LFM) SMALL_CONTEXT else CONTEXT, threads(), noThink = m.noThink)
                 showShare.cancel()
                 if (bad != 0) break
-                if (m == Models.LFM) warm(m, Route.START, listOf("system" to Prompt.SMALL)) else if (m != Models.GEMMA_LITE) warm(m, listOf("system" to Prompt.SYSTEM), MathPrompt.start(tamil = false), MathPrompt.signsStart)
+                if (m == Models.LFM) warm(m, Route.START, listOf("system" to Prompt.SMALL)) else if (m != Models.GEMMA_LITE) warm(m, listOf("system" to Prompt.SYSTEM))
             }
             bad
         }
@@ -603,12 +617,26 @@ class Hub(private val app: Application) {
         if (idleJob?.isActive == true) return
         idleJob = scope.launch {
             var quiet = 0
-            while (onScreen && (store.threads > 0 || unmeasured())) {
+            while (onScreen && (store.threads > 0 || unmeasured() || unread())) {
                 delay(1000)
                 quiet = if (idle() && !phone.savesPower()) quiet + 1 else 0
+                if (quiet >= 6 && unread()) { readMaths(); quiet = 0; continue }
                 if (quiet >= 6 && store.threads == 0 && measureJob?.isActive != true) { if (unmeasured()) measureSpeed(); quiet = 0 }
             }
         }
+    }
+
+    /** What a maths problem begins with is long for a slow phone, so it is read once ahead of the first one, while nobody waits. It then lies in a small file. */
+    private var mathsReadFor by mutableStateOf<Long?>(null)
+    private fun unread() = big != Models.GEMMA_LITE && !(model == ModelState.Ready && mathsReadFor == loadedInMs)
+    private suspend fun readMaths() {
+        val m = big; val load = loadedInMs
+        val job = scope.launch(Dispatchers.Default) { warm(m, MathPrompt.start(tamil = false), MathPrompt.signsStart, MathPrompt.start(tamil = true)) }
+        measureJob = job
+        job.join()
+        if (job.isCancelled || model != ModelState.Ready) return
+        mathsReadFor = load
+        if (messages.isNotEmpty() && !busy) readAhead()
     }
 
     /** The thread counts are for llama.cpp. How Gemma works on a Pixel is fixed. */
@@ -697,8 +725,9 @@ class Hub(private val app: Application) {
         }
     }
 
+    @Volatile private var halts = 0
     /** Ends what the models are writing. */
-    private fun halt() { Llm.stop(); if (Tensor.here) Lite.stop() }
+    private fun halt() { halts++; Llm.stop(); if (Tensor.here) Lite.stop() }
 
     fun send(text: String, spoken: Boolean = false) {
         val with = photo
@@ -821,25 +850,71 @@ class Hub(private val app: Application) {
     private var whichTown = false
     /** True while a live number is being fetched. */
     var checking by mutableStateOf(false); private set
+    /** What is being done for that, when it takes longer. */
+    var checkingWhat by mutableStateOf(""); private set
 
     /** Weather and prices come straight from their source, with the time they were taken. When there is no source to ask, the app says so and gives no number. */
     private suspend fun live(q: String, asked: Lookup, aloud: Boolean) {
         val l = if (asked == Lookup.WhichPlace) store.town?.let { Lookup.Weather(it) } ?: asked else asked
         val now = withContext(Dispatchers.IO) { phone.now() }
+        val tamil = WhichTongue.isTamil(q)
         val problem = when {
+            // needs no numbers: such money shouldn't go into shares at all
+            l is Lookup.Plan && PlanAnswers.tooSoon(l) -> PlanAnswers.soon(tamil)
             l is Lookup.NoSource -> "I have no free source for ${l.what} prices, so I can't tell you, and I won't guess."
-            !store.useWeb -> "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
-            now.network == null -> "That is not available offline. Connect to the internet and ask me again."
+            !store.useWeb -> if (tamil) "இதற்கு இணையம் தேவை. அமைப்புகளில், Internet பக்கத்தில், இணையத்தில் தேடுவது அணைக்கப்பட்டுள்ளது." else "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
+            now.network == null -> if (tamil) "இப்போது இணையம் இல்லை. இணைத்த பிறகு மீண்டும் கேளுங்கள்." else "That is not available offline. Connect to the internet and ask me again."
             l == Lookup.WhichPlace -> { whichTown = true; "Which town? I will remember it for next time." }
             else -> null
         }
         if (problem != null) return reply(q, problem, aloud)
         checking = true
-        val f = try { Web.find(l, zone = now.zone, clock24 = now.clock24) } finally { checking = false }
+        // some twenty companies are looked at, which takes longer than anyone likes to wait in silence
+        val wait = if (l is Lookup.Plan && aloud) scope.launch { sayAloud(PhoneVoice.sentences(if (tamil) "நிறுவனங்களின் கணக்குகளைப் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at the companies' numbers and today's prices. This takes a moment.")) }.also { speakJob = it } else null
+        Web.planStep = { main.post { if (checking) checkingWhat = it } }
+        val f = try { Web.find(l, brief = l is Lookup.Plan && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
+        if (l is Lookup.Plan) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
+        wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
-        if (f == null) reply(q, "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
-        else reply(q, f.text, aloud, web = from(f), cards = f.cards)
+        if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (l is Lookup.Plan) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
+        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan)
     }
+
+    // ---------- the owner's Tickertape account ----------
+
+    private val tickertape = Tickertape(TokenBox(app)).also { Web.tickertape = it }
+    var tape by mutableStateOf(if (tickertape.connected) TapeState.On else TapeState.Off); private set
+    private var tapeDoor: java.net.ServerSocket? = null
+    @Volatile private var tapeStopped = false
+
+    /** Opens Tickertape's own sign-in page in the browser, and waits for it to come back. Thunai never sees the password. */
+    fun connectTape() {
+        if (tape == TapeState.Signing) return
+        tape = TapeState.Signing; tapeStopped = false
+        scope.launch {
+            val problem = withContext(Dispatchers.IO) {
+                try {
+                    SignIn.door().use { door ->
+                        tapeDoor = door; door.soTimeout = 10 * 60_000
+                        tickertape.connect(door) { page -> app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    }
+                    null
+                } catch (e: Exception) {
+                    // the message can be shown and holds no key; the error itself isn't written down
+                    when (e) {
+                        is java.net.SocketTimeoutException -> "Nobody signed in, or Tickertape didn't answer in time."
+                        is java.net.SocketException, is java.net.UnknownHostException -> if (tapeStopped) "" else "Tickertape can't be reached. Is the phone online?"
+                        is android.content.ActivityNotFoundException -> "This phone has no browser to sign in with."
+                        is IOException -> "Tickertape wasn't connected: ${e.message ?: "something went wrong"}."
+                        else -> "Tickertape wasn't connected: its answer couldn't be read."
+                    }
+                } finally { tapeDoor = null }
+            }
+            tape = if (problem == null) TapeState.On else if (problem.isEmpty()) TapeState.Off else TapeState.Problem(problem)
+        }
+    }
+    fun stopTape() { tapeStopped = true; runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = TapeState.Off }
+    fun disconnectTape() { tickertape.disconnect(); tape = TapeState.Off }
 
     private fun from(f: Found) = f.from.joinToString(", ") + ". Sent: \u201c${f.sent}\u201d"
 
@@ -873,8 +948,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), maths: Boolean = false, says: String? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, maths = maths)
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, maths: Boolean = false, says: String? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, maths = maths)
         keepChat()
         if (!aloud) return
         val spoken = says ?: text
@@ -1049,6 +1124,9 @@ class Hub(private val app: Application) {
             onPiece?.invoke(SpokenMaths.words(line, tamil) + "\n")
         }
         // "and if the rate is 10%?" speaks of the problem before
+        val halted = halts
+        if (big != Models.GEMMA_LITE) withContext(Dispatchers.Default) { warm(big, MathPrompt.start(tamil)) }
+        if (halts != halted) { reply.text = "(stopped)"; return reply.text to false }
         val chat = MathPrompt.chat(q, inCall, before?.takeIf { Tutor.goesOn(q) }?.let { it[0].text to it[1].text })
         suspend fun write(turns: List<Pair<String, String>>, max: Int, onText: (String) -> Boolean): ChatResult = withContext(Dispatchers.Default) {
             bigChat(turns.map { (role, words) -> Turn(role, words) }, max, temp = 0f, onText = onText)
