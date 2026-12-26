@@ -39,7 +39,7 @@ object CalendarTalk {
     private val tamilLonger = words("வாரம் வாரத்தில் வாரத்துல வாரத்துக்கு மாதம் மாதத்தில் மாசம் வருடம் நேற்று நேத்து அடுத்த கடந்த இந்த வரும்")
 
     private fun r(p: String) = Regex(p, RegexOption.IGNORE_CASE)
-    private val any = r("\\b(?:calend[ae]rs?|schedules?|agenda|scheduled|events?|meetings?|appointments?|plans?|tasks?|reminders?|program(?:me)?s?|brief(?:ing)?|my day|busy|free|have)\\b|\\bon\\b.*\\?|\\b(?:day|tomorrow) (?:look|like)|enna|" + (tamilNouns + tamilLoose + tamilFree.filter { it[0] > 'z' } + "நாள்" + "என்ன" + "ஏதாவது" + "ஏதும்").joinToString("|"))
+    private val any = r("\\b(?:calend[ae]rs?|schedules?|agenda|scheduled|events?|meetings?|appointments?|plans?|tasks?|reminders?|program(?:me)?s?|brief(?:ing)?|my day|busy|free|have)\\b|\\bon\\b.*\\?|\\bon (?:for |my )?(?:today|tonight|tomorrow|this|the|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b|\\b(?:day|tomorrow) (?:look|like)|enna|" + (tamilNouns + tamilLoose + tamilFree.filter { it[0] > 'z' } + "நாள்" + "என்ன" + "ஏதாவது" + "ஏதும்").joinToString("|"))
     /** Cheap, for every question. [after] an answer from the calendar, "and tomorrow?" is enough. */
     fun mayBe(q: String, after: Boolean = false) = q.length <= 110 && '\n' !in q && (after && q.length <= 40 || any.containsMatchIn(q))
 
@@ -51,7 +51,7 @@ object CalendarTalk {
     fun asks(question: String, now: PhoneNow, after: Boolean = false): Ask? {
         if (!mayBe(question, after)) return null
         val tamil = question.any { it in '\u0B80'..'\u0BFF' }
-        val q = question.trim().lowercase().replace('\u2019', '\'')
+        val q = question.trim().lowercase().replace('\u2019', '\'').replace(Regex("^((?:hey |hi |ok |okay |please |thunai |and |also )*)(?:can you |could you )?(?:tell|show) (?:me|us) (?=(?:what|how|if|whether|do|am)\\b)"), "$1").replace(Regex("^((?:[a-z]+ )?)(?:if|whether) i am "), "$1am i ").replace(Regex("^((?:[a-z]+ )?)(?:if|whether) i have "), "$1do i have ")
             .replace(Regex("\\b(what|how|when|where|there|it)'?s\\b"), "$1 is").replace(Regex("\\b(today|tomorrow|day)'s\\b"), "$1").replace(Regex("\\btodays\\b"), "today").replace(Regex("\\btomorrows\\b"), "tomorrow").replace(Regex("\\bi'm\\b"), "i am").replace(Regex("\\bi've\\b"), "i have").replace(Regex("\\bto-?dos?\\b"), "tasks")
             .replace(Regex("இன்றைய|இன்னைய|இன்னிக்கான|இன்றைக்கான"), "இன்று").replace(Regex("நாளைய|நாளைக்கான"), "நாளை")
             .replace(Regex("[^\\p{L}\\p{M}\\p{N}:]+"), " ").trim()

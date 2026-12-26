@@ -46,7 +46,7 @@ class DayTalkTest {
     }
 
     @Test fun free() {
-        same("You are not free at 5:00 PM today.\nTeam meeting, 4:30 PM to 5:30 PM.", "Am I free at 5?", "am I free at 5 PM today", "Am I busy at 5?", "Do I have anything at 5?", "Are we available at 5 pm?", "Do I have a meeting at 5 o'clock?")
+        same("You are not free at 5:00 PM today.\nTeam meeting, 4:30 PM to 5:30 PM.", "Am I free at 5?", "am I free at 5 PM today", "Am I busy at 5?", "Do I have anything at 5?", "Are we available at 5 pm?", "Do I have a meeting at 5 o'clock?", "tell me if I am free at 5")
         same("You are free at 3:00 PM today.\nAfter that comes Team meeting, at 4:30 PM.", "Am I free at 3?", "am i free today at 3 pm")
         same("You are not free at 9:00 AM tomorrow, Tuesday 29 December.\nEye test, 9:00 AM to 10:00 AM.", "Am I free tomorrow at 9?", "am I free at 9 tomorrow morning?")
         same("You are free from 12:00 PM to 5:00 PM tomorrow, Tuesday 29 December.", "Am I free tomorrow afternoon?")
