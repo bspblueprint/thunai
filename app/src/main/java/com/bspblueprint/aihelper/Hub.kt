@@ -944,6 +944,12 @@ class Hub(private val app: Application) {
         is Agent.Job.Listed -> daily.run(j.d, here())
         is Agent.Job.Call -> daily.run(j.who, here())
         is Agent.Job.Phone -> daily.run(j.d, here())
+        is Agent.Job.Note -> withContext(Dispatchers.IO) { try { keeps.keep(j.text, day(), j.tamil).text } catch (e: IOException) { "The phone didn't let me save that. Is its storage full?" } }.let { Daily.Said(it) }
+        is Agent.Job.Brief -> {
+            val sees = testing || !j.on || mayReadCalendar(); val at = j.at ?: store.briefAt
+            if (!testing) withContext(Dispatchers.IO) { Morning.choose(app, j.on, at) }
+            Daily.Said(Agent.brief(j.on, at, testing || Morning.canShow(app), sees, withContext(Dispatchers.IO) { phone.now() }, j.tamil))
+        }
         is Agent.Job.Open -> when (val found = withContext(Dispatchers.IO) { AppNames.find(j.app, apps.all()) }) {
             is AppNames.Found.One -> Daily.Said(if (!testing && callOn && !onScreen && !Bubble.allowed(app)) "I can open ${found.app.label} only while Thunai is on the screen." else if (testing || apps.open(found.app)) "Opening ${found.app.label}." else "Android didn't let me open ${found.app.label}.")
             is AppNames.Found.Ask -> { whichApp = found.apps; val names = found.apps.map { it.label }; Daily.Said(if (names.size == 1) "Do you mean ${names[0]}? Say yes to open it." else "Which one: ${names.dropLast(1).joinToString(", ")} or ${names.last()}?") }

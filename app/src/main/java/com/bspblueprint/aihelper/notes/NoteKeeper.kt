@@ -54,6 +54,9 @@ class NoteKeeper(val notes: Remembered) {
         instead = if (ta) "(நீக்கப்பட்டது: இதில் ஒரு கடவுச்சொல் அல்லது ரகசிய எண் இருந்தது)" else "(Left out here: it looked like a password, a PIN, a card number or a code)",
     )
 
+    /** Keeps [text], after a yes to that. */
+    fun keep(text: String, now: PhoneNow, ta: Boolean): Said { open = null; lastSaved = null; return if (NoteTalk.isSecret(text)) secret(ta) else save(NoteTalk.Wish.Save(text), now, ta) }
+
     private fun save(w: NoteTalk.Wish.Save, now: PhoneNow, ta: Boolean): Said {
         if (w.text.length > NoteTalk.LONGEST) return Said(if (ta) "இது ஒரு குறிப்புக்கு மிக நீளம். ${NoteTalk.LONGEST} எழுத்துகளுக்குள் சொல்லுங்கள்." else "That is too long for a note, so I haven't kept it. Say it in up to ${NoteTalk.LONGEST} characters, or add it as a file under Notes.")
         val today = today(now)

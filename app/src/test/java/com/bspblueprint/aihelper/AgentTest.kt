@@ -68,4 +68,14 @@ class AgentTest {
         assertEquals(listOf("Torch on", "What's on my shopping list?"), parts("Torch on and what's on my shopping list?")); assertEquals(listOf("Add milk to my shopping list", "Remind me to call Ravi at 5 PM"), parts("Add milk to my shopping list and remind me to call Ravi at 5 PM"))
         for (q in listOf("Add milk and eggs to my shopping list", "Remind me to buy milk and call Ravi at 5 PM", "Set an alarm for 6 AM", "Set an alarm for 6 and 7 AM", "What is the time and frequency domain?", "Am I free between 3 and 5?", "Wake me at 6 AM and be happy")) assertNull(q, parts(q))
     }
+
+    @Test fun keepsNotesAndSwitchesTheBrief() {
+        check("Our meter reading this month was 4521, keep hold of that", "note: our meter reading this month was 4521", "Should I remember “Our meter reading this month was 4521”?")
+        // the model left a word out: then the whole sentence is kept
+        check("The blue key isn't the one for the gate, I'll need that", "note: the blue key is the one for the gate", "Should I remember “The blue key isn't the one for the gate, I'll need that”?"); check("Anu does not eat eggs, I might ask later", "note: Anu eat eggs", "Should I remember “Anu does not eat eggs, I might ask later”?")
+        check("My door code is 4521, I'll need it some day", "note: my door code is 4521", null); check("குடை ஆபீஸ்ல இருக்கு, அப்புறம் தேடுவேன்", "note: குடை ஆபீஸ்ல இருக்கு", "“குடை ஆபீஸ்ல இருக்கு”: இதை நினைவில் வைக்கட்டுமா?")
+        check("Tell me my plans every morning at 7", "brief: on ; 7 AM", "Should I show your day in a notification each day at 7:00 AM?"); check("I want my day read out each morning", "brief: on", "Should I show your day in a notification each day?")
+        check("No more morning updates please", "brief: off", "Should I switch the morning brief off?"); check("I like your voice", "brief: on ; 7 AM", null); check("காலை அறிவிப்பை நிறுத்து", "brief: off", "காலைச் சுருக்கத்தை நிறுத்தட்டுமா?")
+        assertEquals("I'll show your day in a notification each day at 7:15 AM. Before that, allow notifications under Settings, Morning brief.", Agent.brief(true, 435, false, true, now, false))
+    }
 }
