@@ -45,7 +45,7 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     @Volatile private var voices: Map<Tongue, Pick> = emptyMap()
     /** A voice, or only its language with an engine that doesn't list its voices. */
     private class Pick(val voice: Voice?, val locale: Locale)
-    /** Every Tamil voice the engine has. [chosen] is the name of the one that was picked in the app; without one, a woman's voice speaks. */
+    /** The Tamil voices the engine has, each speaker once. [chosen] is the name of the one that was picked in the app; without one, a woman's voice speaks. */
     @Volatile var tamil: List<TamilVoice> = emptyList(); private set
     @Volatile var chosen: String? = null
         set(v) { field = v; picks[TamilVoices.offline(tamil, v)?.name]?.let { voices = voices + (Tongue.Tamil to it) } }
@@ -113,7 +113,7 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
             if (record("வணக்கம். இன்று எப்படி இருக்கிறீர்கள்?", picks.getValue(n), f) == null) TamilVoices.sexByTone(runCatching { Tone.of(Recording.read(f)) }.getOrNull())?.let { heard[n] = it }
             f.delete()
         }
-        tamil = names.map { n -> all.getValue(n).let { TamilVoice(n, TamilVoices.sexByName(n) ?: heard[n], it.quality, it.isNetworkConnectionRequired, here(it)) } }
+        tamil = TamilVoices.onePerSpeaker(names.map { n -> all.getValue(n).let { TamilVoice(n, TamilVoices.sexByName(n) ?: heard[n], it.quality, it.isNetworkConnectionRequired, here(it)) } })
     }
 
     private fun find(t: Tongue): Pick? {
@@ -134,17 +134,18 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     /** The voice for [t]. The Tamil one also reads English, when there is no English one. */
     private fun pick(t: Tongue) = voices[t] ?: if (t == Tongue.English) voices[Tongue.Tamil] else null
 
-    /** The same, for speaking aloud: [with] is a Tamil voice to try, and a chosen online voice speaks while there is internet. */
-    private fun aloud(t: Tongue, with: String?): Pick? = if (t != Tongue.Tamil) pick(t) else
+    /** The same, for speaking aloud: [with] is a Tamil voice to try, and a chosen online voice speaks while there is internet, but not with [onPhone]. */
+    private fun aloud(t: Tongue, with: String?, onPhone: Boolean): Pick? = if (t != Tongue.Tamil || onPhone) pick(t) else
         picks[with] ?: TamilVoices.online(tamil, chosen)?.takeIf { online() }?.let { picks[it.name] } ?: pick(t)
 
     fun stop() { stopped = true; runCatching { tts.stop() }; finished.value = Int.MAX_VALUE / 2 }
 
     /**
      * Says sentences as they arrive, until the channel closes or [stop] is called. [onFirst] runs when the voice starts, [noTamil] when there is
-     * Tamil to read and no voice for it; the app says so aloud in its place. [with] is the name of a Tamil voice to try instead of the usual one.
+     * Tamil to read and no voice for it; the app says so aloud in its place. [with] is the name of a Tamil voice to try instead of the usual one. With
+     * [onPhone], nothing is sent to an online voice.
      */
-    suspend fun sayStream(sentences: ReceiveChannel<String>, onFirst: () -> Unit = {}, with: String? = null, noTamil: () -> Unit = {}) {
+    suspend fun sayStream(sentences: ReceiveChannel<String>, onFirst: () -> Unit = {}, with: String? = null, onPhone: Boolean = false, noTamil: () -> Unit = {}) {
         if (voices.isEmpty() && !look()) throw VoiceFailed("This phone has no English voice that works offline.")
         stopped = false; problem = null; answer++; finished.value = 0; this.onFirst = onFirst; said.clear(); lost.clear()
         var asked = 0; var tongue = Tongue.English; var told = false
@@ -158,7 +159,7 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
             for (s in sentences) {
                 if (stopped) break
                 tongue = Tongue.of(s) ?: tongue
-                val p = aloud(tongue, with)
+                val p = aloud(tongue, with, onPhone)
                 if (p != null) say(s, p)
                 else if (!told) { told = true; noTamil(); pick(Tongue.English)?.let { say(NO_TAMIL, it) } }
             }

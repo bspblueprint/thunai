@@ -118,7 +118,7 @@ class TamilOnPhoneTest {
         inst.runOnMainSync { h.nextSpeaks() }; assertEquals(Speaks.Tamil, h.speaks); assertEquals(Speaks.Tamil, Speaks.of(Store(app).speaks))
         for (t in SelfTest.QUESTIONS.filter { it.tamil }) {
             val a = runBlocking { h.testOneNow(t) }
-            log("tamil: '${t.ask}' -> ${if (SelfTest.right(t, a) || a.error.startsWith("The Tamil voice")) "" else "LOOK "}${a.model}, first word ${"%.1f".format(a.firstWord)} s, ${a.wordsPerSecond} words/s: ${a.text.replace("\n", " / ")}")
+            log("tamil: '${t.ask}' -> ${if (SelfTest.right(t, a) || a.error.startsWith("The Tamil voice")) "" else "LOOK "}${a.model}, first word ${a.firstWord} s, ${a.wordsPerSecond} words/s: ${a.text.replace("\n", " / ")}")
             assertTrue("${t.ask}: ${a.text}", a.text.any { it in '\u0B80'..'\u0BFF' })
         }
         inst.runOnMainSync { h.deleteTamil() }

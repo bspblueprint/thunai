@@ -22,11 +22,16 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- "Set an alarm for 6 AM": hands it to the phone's Clock app. Android doesn't ask about this one. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
-    <!-- "Remind me to call the bank tomorrow at 5 PM": Android asks the first time you want one. Nothing in the calendar is read but the names of its calendars and the task that was just added. -->
+    <!-- "Remind me to call the bank tomorrow at 5 PM": Android asks the first time you want one.
+         "What's my day?" and the morning brief: the events of that one day are read, and nothing of them leaves the phone, is logged or is given to a model. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
     <!-- To say so when the Google calendar isn't synced on this phone. Android doesn't ask about this one. -->
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <!-- The morning brief has to be planned again after the phone was restarted. Android doesn't ask about this one. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "Call Amma": Android asks the first time you say a name. Only to find the number: the dialer opens, and you press the call button. Names and numbers never leave the phone. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
     <!-- Lets the app see the phone's own text-to-speech, its voice, and the apps it can open when asked. -->
@@ -87,6 +92,17 @@
         </provider>
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
         <receiver android:name=".BatteryWarningOff" android:exported="false" />
+        <!-- The morning brief: its time, and what may have lost that time. Android itself can call it, other apps can't. -->
+        <receiver android:name=".MorningReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+        <!-- A tap on its notification. -->
+        <activity android:name=".BriefActivity" android:excludeFromRecents="true" android:exported="false" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TalkService" android:exported="false" android:foregroundServiceType="microphone" />
         <service android:name=".GpuTrial" android:exported="false" android:process=":trial" />

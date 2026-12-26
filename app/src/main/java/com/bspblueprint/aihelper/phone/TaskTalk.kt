@@ -12,7 +12,7 @@ object TaskTalk {
     private const val W = "[\\p{L}\\p{M}]*"
     private const val NOUN = "(?:tasks?|to-?dos?|to do|reminders?|டாஸ்க்|டாஸ்க|டாஸ்கை|ரிமைண்டர்|ரிமைன்டர்|நினைவூட்டல்)"
     private const val LIST = "(?:(?:to-?dos?|to do|tasks?|reminders?)(?: (?:list|app))?|calendar|to-?do list|டூடூ லிஸ்ட்)"
-    private val any = r("$B(?:$NOUN$E|remind me|remind பண்|calendar$E|note down|நினைவூட்|நினைவுபடுத்|நினைவு படுத்|ஞாபகப்படுத்|ஞாபகம் ?படுத்|ஞாபகப் ?படுத்|ரிமைண்ட்|டூடூ)")
+    private val any = r("$B(?:$NOUN$E|remainders?$E|let me forget|remind|calendar$E|note down|நினைவூட்|நினைவுபடுத்|நினைவு படுத்|ஞாபகப்படுத்|ஞாபகம் ?படுத்|ஞாபகப் ?படுத்|ரிமைண்ட்|டூடூ)")
 
     /** "Add a task: ..." What follows the noun must lead to the task, or it is a task of FreeRTOS or Yocto. */
     private val noun = r("^$POLITE(?:set(?: up)?|add|create|make|put|new|note(?: down)?|write down|schedule|keep|save|give|i need|i want|need)(?: me| up)?(?: an?| the| one| another| my| this| new| quick)* $NOUN(?: item| on (?:my|the|this) phone| in (?:my|the|this) phone| for me)*(?=\\s*(?:$|[:,-]|(?:to|for|called|named|saying|that|about|of|on|at|by|tomorrow|today|tonight|this|next|every|in \\w+ (?:minute|hour|day|week)s?)$E))(.*)$")
@@ -59,7 +59,7 @@ object TaskTalk {
         return Wish(Kind.Task, heard.copy(rest = ""), title, tamil, reminds)
     }
 
-    private val lead = r("^(?:(?:to|for|about|of|that|called|named|saying|titled|which says|i (?:have|need) to|i should|me|and|please|also|a|an|the|my|on|at|by|in|with)$E[ ,:]*|[:,. -]+)+")
+    private val lead = r("^(?:(?:to|for|about|regarding|as|of|that|called|named|saying|titled|which says|i (?:have|need) to|i should|me|and|please|also|a|an|the|my|on|at|by|in|with)$E[ ,:]*|[:,. -]+)+")
     private val tail = r("(?:[ ,]+(?:please|to|for|on|at|by|in|and|da|pa|the|for me|thanks|thank you|with|on my phone|on the phone|in my phone|as well|also|என்று|னு|எனக்கு|என்னை|ஒரு|க்கு)|[ ,:.-]+)+$")
 
     /** The task in as few words as it was said. */

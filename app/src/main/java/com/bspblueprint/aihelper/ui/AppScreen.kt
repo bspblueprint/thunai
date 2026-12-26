@@ -100,7 +100,7 @@ import com.bspblueprint.aihelper.llm.Tensor
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Page { Chat, Chats, Notes, Settings }
+private enum class Page { Chat, Chats, Lists, Notes, Settings }
 
 @Composable
 fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit = {}, onCamera: () -> Unit = {}) {
@@ -131,12 +131,13 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                     if (page == Page.Chat) ChatTopBar(hub, onMenu = { scope.launch { drawer.open() } })
-                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Notes -> "Notes"; else -> part?.title ?: "Settings" }, back)
+                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Lists -> "Lists"; Page.Notes -> "Notes"; else -> part?.title ?: "Settings" }, back)
                     hub.batteryWarning.level?.let { LowBatteryBar(it, hub.batteryWarning::ok) { hub.batteryWarning.choose(false) } }
                     Box(Modifier.weight(1f)) {
                         when (page) {
                             Page.Chat -> ChatPage(hub, onMic, onCall, onGallery, onCamera, openSettings = settings)
                             Page.Chats -> ChatsPage(hub) { page = Page.Chat }
+                            Page.Lists -> ListsPage(hub.daily.lists)
                             Page.Notes -> NotesPage(hub, onPickNotes)
                             Page.Settings -> SettingsScreen(hub, part) { part = it }
                         }
@@ -149,6 +150,7 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
         if (hub.assistant.hurdle != null) HurdleScreen(hub)
         }
         BackHandler(hub.callOn) { hub.endCall() }
+        hub.contactsWhy?.let { ContactsWhy(it, hub::answerContactsWhy) }
     }
 }
 
@@ -159,6 +161,8 @@ private fun Drawer(hub: Hub, go: (Page) -> Unit) {
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Thunai", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         DrawerRow("New chat", R.drawable.ic_new, bold = true) { hub.newChat(); go(Page.Chat) }
+        DrawerRow("Lists", R.drawable.ic_list) { go(Page.Lists) }
+        DrawerRow("English practice", R.drawable.ic_practice) { hub.startPractice(); go(Page.Chat) }
         DrawerRow("Notes", R.drawable.ic_note) { go(Page.Notes) }
         DrawerRow("Settings", R.drawable.ic_settings) { go(Page.Settings) }
         Spacer(Modifier.height(12.dp))
@@ -216,7 +220,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
     val last = hub.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(hub.messages.size, last) { 
         // a card can be longer than the screen: then the question and the answer above it show, and not its end
-        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null || it.status != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
+        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null || it.review != null || it.status != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
         else if (hub.messages.isNotEmpty()) list.scrollToItem(hub.messages.size - 1, Int.MAX_VALUE / 2)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -234,13 +238,14 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             itemsIndexed(hub.messages, key = { i, _ -> "${hub.chatId}-$i" }) { i, m ->
                 Box(Modifier.animateItem()) {
                     if (m.role == "user") UserMessage(m, hub::photoFile)
-                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text) }) else null,
+                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text, m.maths) }) else null,
                         onAskBig = if (i == hub.messages.lastIndex && m.model == Models.LFM.short) (hub.big.short to { hub.askBig() }) else null)
                 }
             }
         }
         if (hub.askForTamil) TamilVoiceOffer(hub)
         AssistantOffer(hub) { openSettings(SettingsPart.Assistant) }
+        hub.practice?.let { PracticeBar(it, enabled = !hub.busy && hub.waiting == null, onTopic = { t -> hub.send(t) }) { hub.send("Stop practice") } }
         VoiceLine(hub)
         InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
     }
@@ -258,6 +263,7 @@ private fun Welcome(hub: Hub) {
         Text(if (hub.store.useWeb) "The AI runs on this phone. When it looks up a small thing online, the answer shows what was sent." else "Runs on this phone. Nothing you type or say leaves it.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         Spacer(Modifier.height(22.dp))
         listOf(
+            "Let's practise English",
             "Correct my English: I am having two brothers.",
             "Make this professional: send me the file fast.",
             "ITC share price and fundamentals",
@@ -294,9 +300,11 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
             Text("  " + (m.model.ifEmpty { "Thunai" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (m.text.isEmpty() && writing) TypingDots()
+        else if (m.maths) MathView(m.text)
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }
+        m.review?.let { ReviewView(it) }
         m.status?.let { StatusView(it) }
         if (m.sources.isNotEmpty()) Text("From your notes: " + m.sources.joinToString("; "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         // the right command stands here also when the model garbled it
@@ -376,6 +384,19 @@ private fun TypingDots() {
 private fun copy(context: Context, text: String) {
     context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("text", text))
     Toast.makeText(context, "Copied", Toast.LENGTH_SHORT).show()
+}
+
+/** While an English practice talk is on: what it is about, and how to end it. [topic] is empty until one is picked; the topics are buttons then. */
+@Composable
+@OptIn(ExperimentalLayoutApi::class)
+internal fun PracticeBar(topic: String, enabled: Boolean, onTopic: (String) -> Unit, onStop: () -> Unit) {
+    if (topic.isEmpty()) FlowRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.bspblueprint.aihelper.english.Practice.Topic.entries.forEach { t -> OutlinedButton(onClick = { onTopic(t.title) }, enabled = enabled) { Text(t.title) } }
+    }
+    else Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text("English practice: $topic", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        TextButton(onClick = onStop, enabled = enabled) { Text("Stop practice") }
+    }
 }
 
 /** An answer was in Tamil, and the phone has no voice for it. */

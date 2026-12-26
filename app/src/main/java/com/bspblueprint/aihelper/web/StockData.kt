@@ -50,6 +50,8 @@ class Fundamentals(
     val owners: Map<String, Double>, /** In points, over a year. */ val promoterChange: Double?, val pledged: Double?,
     /** A bank or lender: its debts are its business. */ val lender: Boolean,
     /** The newest quarter, "Sep 2026", and by how many percent its profit is over that of the same quarter a year before. */ val quarter: String? = null, val quarterProfit: Double? = null,
+    /** The same for its sales, and the profit itself in crore rupees: a loss has no growth. */ val quarterSales: Double? = null, val quarterNow: Double? = null,
+    /** What its trade is called there: "Healthcare / Pharmaceuticals". */ val kind: String? = null,
 ) {
     /**
      * A one-time gain or loss is in the year's profit, as when a company splits in two. The P/E ratio leaves it out and the profit per share doesn't, so the two no longer
@@ -100,7 +102,8 @@ object StockReader {
         val lender = pl.any { label(it[0]).startsWith("Financing", true) }
         // quarterly numbers come first, and one year is four quarters
         val firstOwners = sh.drop(1).indexOfFirst { it.isNotEmpty() && it[0].isEmpty() }.let { if (it < 0) sh else sh.take(it + 1) }
-        val quarter = sameQuarter(row(Page.part(html, "quarters", "</section>")?.let(Page::rows).orEmpty(), "Net Profit"))
+        val quarters = Page.part(html, "quarters", "</section>")?.let(Page::rows).orEmpty(); val lately = row(quarters, "Net Profit"); val quarter = sameQuarter(lately)
+        val kinds = listOf("Broad Sector", "Sector", "Broad Industry", "Industry").mapNotNull { k -> Regex("title=\"$k\"[^>]*>([^<]{2,60})</a>").find(html)?.groupValues?.get(1)?.let(Page::text)?.trim() }.distinct()
         val owners = listOf("Promoters", "FIIs", "DIIs", "Government", "Public").mapNotNull { n -> last(row(firstOwners, n))?.let { n to it } }.toMap(LinkedHashMap())
         val promoters = row(firstOwners, "Promoters").values.toList()
         val book = one("Book Value")
@@ -115,7 +118,7 @@ object StockReader {
             cover = year?.let { y -> interest.getValue(y).takeIf { it > 0 }?.let { i -> (before.getValue(y) + i) / i } },
             owners = owners, promoterChange = if (promoters.size >= 5) promoters.last() - promoters[promoters.size - 5] else null,
             pledged = Regex("pledged[^%<]{0,40}?([0-9]+(?:\\.[0-9]+)?)\\s*%", RegexOption.IGNORE_CASE).find(html)?.groupValues?.get(1)?.toDoubleOrNull(), lender = lender,
-            quarter = quarter?.first, quarterProfit = quarter?.second,
+            quarter = quarter?.first ?: lately.keys.lastOrNull(), quarterProfit = quarter?.second, quarterSales = sameQuarter(row(quarters, "Sales", "Revenue"))?.second, quarterNow = lately.values.lastOrNull(), kind = kinds.joinToString(" / ").ifEmpty { null },
         )
     }
 

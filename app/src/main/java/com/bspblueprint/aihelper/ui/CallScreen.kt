@@ -50,6 +50,7 @@ import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.web.PlanCard
+import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.StockCard
 import kotlinx.coroutines.delay
 
@@ -63,7 +64,7 @@ fun CallScreen(hub: Hub) {
     val screen = LocalContext.current as? Activity
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
-    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway) {
+    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + if (it.isEmpty()) "" else ": $it" } ?: "Live chat · offline") {
         // called with the assistant button before they were there
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         val d = hub.tamilDownload
@@ -72,8 +73,8 @@ fun CallScreen(hub: Hub) {
         hub.batteryWarning.level?.let { Text("Battery is at $it%. Please charge your phone.", style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         // what was just said about a company, to look at
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
-        val plan = hub.messages.lastOrNull()?.plan
-        if (cards.isNotEmpty() || plan != null) StockCards(cards, plan)
+        val plan = hub.messages.lastOrNull()?.plan; val review = hub.messages.lastOrNull()?.review
+        if (cards.isNotEmpty() || plan != null || review != null) StockCards(cards, plan, review)
         // a plan takes longer than other answers
         else if (hub.checkingWhat.isNotEmpty()) Text(hub.checkingWhat, style = small, color = MaterialTheme.colorScheme.onSurfaceVariant)
         when {
@@ -83,13 +84,13 @@ fun CallScreen(hub: Hub) {
         }
         if (d == null && !hub.tamilReady && (asked || hub.tamilProblem != null)) TextButton(onClick = { hub.downloadTamil() }) { Text("Download Tamil (${mb(TamilFiles.bytes)})") }
         // there isn't room for both
-        if (cards.isEmpty() && plan == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
+        if (cards.isEmpty() && plan == null && review == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
     }
 }
 
 /** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */
 @Composable
-internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, note: @Composable () -> Unit = {}) {
+internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, title: String = "Live chat · offline", note: @Composable () -> Unit = {}) {
     val type = MaterialTheme.typography
     // the words of the last question stay on the screen until new ones come
     val before = remember(phase) { heard }
@@ -104,7 +105,7 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
     // colour of its own the theme's colour. Without one that text is black, which can't be read on the dark theme.
     Surface(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) {}, color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text("Live chat · offline", style = type.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(title, style = type.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             // the robot takes the room that is left, up to a size that suits a large phone
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 val canStop = phase == Hub.CallPhase.Speaking || phase == Hub.CallPhase.Thinking
@@ -150,8 +151,8 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
 
 /** Companies' numbers in the live chat. They scroll in a part of the screen, so that the robot and the End button stay. */
 @Composable
-internal fun StockCards(cards: List<StockCard>, plan: PlanCard? = null) {
-    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards, plan) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) }; plan?.let { PlanView(it) } }
+internal fun StockCards(cards: List<StockCard>, plan: PlanCard? = null, review: ReviewCard? = null) {
+    Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(cards, plan, review) { ScrollState(0) }), Arrangement.spacedBy(10.dp)) { cards.forEach { StockView(it) }; plan?.let { PlanView(it) }; review?.let { ReviewView(it) } }
 }
 
 /** True from the first sound of a voice, which is before its first words have been made out. */

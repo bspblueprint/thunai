@@ -161,6 +161,8 @@ jobs:
           adb shell chmod -R a+rX /data/local/tmp/models
           adb shell run-as com.bspblueprint.aihelper sh -c "'mkdir -p files && rm -rf files/models && cp -r /data/local/tmp/models files/models && ls -lR files/models'"
           adb shell rm -rf /data/local/tmp/models
+          # for the test of the app's own updates. Android ends the app when this changes, so not within a test
+          adb shell appops set com.bspblueprint.aihelper REQUEST_INSTALL_PACKAGES allow
           adb logcat -c
           adb shell am instrument -w com.bspblueprint.aihelper.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -120
@@ -193,6 +195,9 @@ jobs:
             echo "KEEP=$keep adj=$adj process $pid, after the kill: ${after:-gone}; loading again: $(adb logcat -d -s AiHelper | grep -c 'models loaded' || true)"
             if [ $keep = true ]; then [ "$after" = "$pid" ] || exit 1; else [ -z "$after" ] || echo "::warning::not ended even without the notification"; fi
           done
+      - name: Ended while the models were being loaded
+        if: success() || failure()
+        run: tools/test-load-cut-short.sh
       # needs an app that begins with its models in place, so it runs by itself
       - name: Live chat behind another app
         if: success() || failure()
@@ -270,7 +275,7 @@ jobs:
           done
           adb shell run-as $p ls -l files/models
           adb logcat -G 8M; adb logcat -c
-          adb shell am instrument -w -e class $p.ClockOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          adb shell am instrument -w -e class $p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.EverydayOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -160 | cut -c1-900
           grep -q "^OK (" result.txt
       - name: Pictures of the screens
