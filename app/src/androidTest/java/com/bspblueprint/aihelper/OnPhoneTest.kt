@@ -267,6 +267,22 @@ class OnPhoneTest {
         }
     }
 
+    /** A review of made-up holdings, with numbers of the day. */
+    @Test fun aReviewOfWhatIsOwned() = kotlinx.coroutines.runBlocking {
+        val web = com.bspblueprint.aihelper.web.Web; assertFalse(web.knowsShares)
+        val began = SystemClock.elapsedRealtime()
+        val f = web.find(WebQuestion.of("My stocks: ITC 10 at 400, Infosys 5 at 1,000, HDFC Bank 8 at 900, GOLDBEES 20 at 60, Tata Steel 10 at 150, Ola Electric 30 at 90")!!)
+        Log.i("AiHelperTest", "review in ${(SystemClock.elapsedRealtime() - began) / 1000} s")
+        listOfNotNull(f?.text, f?.tamil).flatMap { it.lines() }.filter { it.isNotEmpty() }.forEach { Log.i("AiHelperTest", "review| $it") }
+        f?.review?.let { r -> r.lines.forEach { Log.i("AiHelperTest", "review line: ${it.name} ${it.held} ${it.value} ${it.gain} ${it.verdict} ${it.why} ${it.facts}") }; Log.i("AiHelperTest", "review rest: ${r.splits} ${r.points} ${r.notes}") }
+        if (f != null) { assertTrue(f.text, f.review != null && f.text.startsWith("Your 6 holdings")); assertTrue("I place no orders" in f.text) }
+        try {
+            web.typedShares = { "Infosys 100 at 1000\nHDFC Bank 1 at 900" }; assertTrue(web.knowsShares)
+            val p = web.find(WebQuestion.of("I want to invest 25,000 today")!!); Log.i("AiHelperTest", "review plan: ${p?.text}"); Log.i("AiHelperTest", "review plan out: ${p?.plan?.out} ${p?.plan?.notes}")
+            if (p != null) assertTrue("what is owned already isn't bought again", p.plan!!.picks.none { it.name == "Infosys" })
+        } finally { web.typedShares = { "" } }
+    }
+
     /** The key store of a real Android locks the key for Tickertape. */
     @Test fun theTickertapeKeyIsKeptLocked() {
         val box = com.bspblueprint.aihelper.web.TokenBox(ctx); val file = File(ctx.noBackupFilesDir, "tickertape")

@@ -9,6 +9,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.bspblueprint.aihelper.llm.ChatResult
 import com.bspblueprint.aihelper.llm.Llm
 import com.bspblueprint.aihelper.llm.Models
+import com.bspblueprint.aihelper.llm.Team
+import com.bspblueprint.aihelper.llm.Threads
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +50,7 @@ class GemmaOnPhoneTest {
         Llm.init(app.applicationInfo.nativeLibraryDir)
         val slot = Models.GEMMA.slot
         val t = SystemClock.elapsedRealtime()
-        assertEquals(0, Llm.load(slot, given.path, 2048, 4, noThink = false))
+        assertEquals(0, Llm.load(slot, given.path, 2048, Threads(Team(4), Team(4)), noThink = false, lean = true))
         assertEquals(0, Llm.warm(slot, Prompt.SYSTEM))
         log("gemma: loaded in ${SystemClock.elapsedRealtime() - t} ms, the app uses ${Debug.getPss() / 1000} MB")
         fun ask(chat: List<Pair<String, String>>, max: Int = 60): Pair<String, ChatResult> {
@@ -88,6 +90,7 @@ class GemmaOnPhoneTest {
         val then = hub()
         assertEquals(ModelState.Ready, then.model); assertNull(then.pickProblem)
         log("gemma: both loaded in ${then.loadedInMs} ms, the app uses ${then.memoryUsed!! / 1_000_000} MB")
+        assertTrue("Gemma isn't in memory twice, nor the parts that stay in its file: ${then.memoryUsed}", then.memoryUsed!! < 2_600_000_000)
         val m = ask(then, "What is the difference between a mutex and a spinlock?")
         log("gemma: ${m.stats}: ${m.text.replace("\n", " / ")}"); assertEquals(Models.GEMMA.short, m.model); assertTrue(m.text, "spin" in m.text.lowercase())
         assertEquals("short rewordings stay with the small one", Models.LFM.short, ask(then, "Reword this: I am hungry now").model)

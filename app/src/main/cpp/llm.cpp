@@ -329,6 +329,30 @@ bool stay_on(int core) {
     return sched_setaffinity(0, sizeof(one), &one) == 0;
 }
 
+// Everyday sums for the test of the processor: whole numbers and decimals, each two chains side by side, so that a core that can do more in one beat shows it.
+// Returns how many it did in a second, after `warm` ms in which the clock can rise.
+double sums(int64_t warm, int64_t ms) {
+    uint64_t a = 1, b = 2, c = 3, d = 4;
+    double w = 1.1, x = 1.2, y = 1.3, z = 1.4;
+    auto t0 = std::chrono::steady_clock::now();
+    const int64_t begin = now_ms() + warm, end = begin + ms;
+    int64_t done = 0;
+    bool counts = false;
+    for (int64_t t = now_ms(); t < end; t = now_ms()) {
+        if (!counts && t >= begin) { counts = true; done = 0; t0 = std::chrono::steady_clock::now(); }
+        for (int i = 0; i < 20000; i++) {
+            a = a * 6364136223846793005ull + b; b ^= a >> 29; c = c * 6364136223846793005ull + d; d ^= c >> 31;
+            w = w * 0.999 + x; x = x * 0.5 + 0.25; y = y * 0.998 + z; z = z * 0.5 + 0.125;
+        }
+        done += 20000 * 16;
+    }
+    const double s = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count();
+    // used, or the compiler would leave the work out
+    volatile double keep = w + x + y + z + (double) (a ^ b ^ c ^ d);
+    (void) keep;
+    return s > 0 ? (double) done / s : 0;
+}
+
 }  // namespace
 
 extern "C" {
@@ -346,7 +370,7 @@ JNIEXPORT void JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeInit(JNIEnv 
 }
 
 // 0 when loaded, 1 when the file can't be read as a model, 2 when there isn't memory for the chat.
-JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv *env, jobject, jint slot, jstring path, jint n_ctx, jint n_write, jint n_read, jlong write_cores, jlong read_cores, jboolean no_think, jint gpu_layers) {
+JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv *env, jobject, jint slot, jstring path, jint n_ctx, jint n_write, jint n_read, jlong write_cores, jlong read_cores, jboolean no_think, jint gpu_layers, jboolean lean) {
     std::lock_guard<std::mutex> hold(g_lock);
     FreeAgain free_again;
     g = &g_loaded[slot];
@@ -357,6 +381,14 @@ JNIEXPORT jint JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeLoad(JNIEnv 
     // without layers for it the graphics chip gets nothing at all to do, also not single steps
     ggml_backend_dev_t none[] = {nullptr};
     if (gpu_layers == 0) mp.devices = none;
+    if (lean) {
+        // llama.cpp lays the weights out anew for the processor. By default it first brings the whole file into memory for that, so the phone
+        // holds two copies. Here each piece goes straight from the storage into its new place, past Android's file memory where
+        // that is possible.
+        mp.load_mode = LLAMA_LOAD_MODE_DIRECT_IO;
+        // the lists that a word needs only a row of (1.5 of Gemma's 2.6 GB) stay in the file and are read when needed
+        mp.lazy_mode = LLAMA_LAZY_MODE_ON;
+    }
     g_progress = 0;
     mp.progress_callback = [](float part, void *) { g_progress = part; return true; };
     try {
@@ -575,6 +607,19 @@ JNIEXPORT jdoubleArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeCloc
     for (auto &t : work) t.join();
     jdoubleArray a = env->NewDoubleArray((jsize) mhz.size());
     env->SetDoubleArrayRegion(a, 0, (jsize) mhz.size(), mhz.data());
+    return a;
+}
+
+// The sums a second of the given cores, all of them at work at the same time. 0 for a core Android doesn't give.
+JNIEXPORT jdoubleArray JNICALL Java_com_bspblueprint_aihelper_llm_Llm_nativeSums(JNIEnv *env, jobject, jintArray jcores, jint warm, jint ms) {
+    std::vector<jint> cores(env->GetArrayLength(jcores));
+    env->GetIntArrayRegion(jcores, 0, (jsize) cores.size(), cores.data());
+    std::vector<jdouble> each(cores.size(), 0);
+    std::vector<std::thread> work;
+    for (size_t i = 0; i < cores.size(); i++) work.emplace_back([&, i] { if (stay_on(cores[i])) each[i] = sums(warm, ms); });
+    for (auto &t : work) t.join();
+    jdoubleArray a = env->NewDoubleArray((jsize) each.size());
+    env->SetDoubleArrayRegion(a, 0, (jsize) each.size(), each.data());
     return a;
 }
 

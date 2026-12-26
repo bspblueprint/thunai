@@ -18,6 +18,15 @@ enum class Sector(val title: String, internal val known: List<String>, internal 
     Energy("energy", listOf("POWERGRID", "NTPC", "ONGC"), listOf("OEP", "ORM", "P_G", "PTD", "G_D"), "energy|power|oil|gas|electricity");
 
     internal val said = Regex("\\b(?:$words)\\b", RegexOption.IGNORE_CASE)
+
+    companion object {
+        /** By what Tickertape and Screener.in call a trade, as "Consumer Discretionary / Four Wheelers". The narrow names come first: a maker of planes is also in "capital goods". */
+        private val names = listOf(
+            Defence to "aerospace|defen[cs]e|shipbuilding", Telecom to "telecom\\w*", Auto to "automobiles?|auto|(?:two|three|four) wheelers|2/3 wheelers|trucks|tractors|passenger cars?", Metals to "metals?|steel|iron|mining|alumini?um|copper|zinc",
+            Finance to "financials?|banks?|insurance|finance|asset management", It to "information technology|it|software", Pharma to "health ?care|pharmaceuticals?|hospitals?|biotech\\w*", Fmcg to "consumer staples|fmcg|fast moving consumer goods", Energy to "energy|power|oil|gas|utilities",
+        ).map { (s, w) -> s to Regex("\\b(?:$w)\\b", RegexOption.IGNORE_CASE) }
+        fun named(kind: String): Sector? = names.firstOrNull { it.second.containsMatchIn(kind) }?.first
+    }
 }
 
 /** Understands "I want to invest 25k", "I have 1,000 rupees today, which stocks should I buy?", and what is asked after that. */
@@ -45,6 +54,9 @@ object InvestQuestion {
         val sure = before.isNotEmpty() || after.isNotEmpty() || unit.isNotEmpty()
         if (!sure && (v < 100 || notMoney.containsMatchIn(q.substring(m.range.last + 1)) || v in 1990.0..2060.0 && ',' !in n)) null else m.range to v
     }.toList()
+
+    /** The amount of money in [q], if there is one. */
+    internal fun amount(q: String) = moneyIn(digits(q)).lastOrNull()?.second
 
     private val time = r("(\\d+(?:\\.\\d+)?)\\s*(?:(?:-|to|or)\\s*\\d+\\s*)?(years?|yrs?|months?|weeks?|days?|வருட[\\p{L}\\p{M}]*|ஆண்டு[\\p{L}\\p{M}]*|மாத[\\p{L}\\p{M}]*)")
     private val soon = r("\\bshort[- ]?term\\b|\\bintra ?day\\b|\\bday trad\\w+|\\bswing\\b|\\bquick (?:profit|money|gain)s?\\b|\\bsell (?:it |them )?(?:tomorrow|next (?:week|month))\\b|குறுகிய கால")

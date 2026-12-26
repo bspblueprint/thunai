@@ -42,6 +42,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -66,6 +67,7 @@ import com.bspblueprint.aihelper.ModelState
 import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.SelfTest
 import com.bspblueprint.aihelper.TapeState
+import com.bspblueprint.aihelper.web.TypedShares
 import com.bspblueprint.aihelper.VoiceState
 import com.bspblueprint.aihelper.llm.ModelChoice
 import com.bspblueprint.aihelper.llm.Models
@@ -78,8 +80,10 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Models("Models", R.drawable.ic_chip),
     Voice("Voice", R.drawable.ic_voice),
     Speech("Speech to text", R.drawable.ic_mic),
+    Assistant("Assistant button", R.drawable.ic_assistant),
     Internet("Internet", R.drawable.ic_globe),
     Look("Look", R.drawable.ic_look),
+    Brief("Morning brief", R.drawable.ic_day),
     Updates("App updates", R.drawable.ic_update),
     About("About", R.drawable.ic_info),
 }
@@ -95,8 +99,10 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Models -> ModelsPage(hub)
                 SettingsPart.Voice -> VoicePage(hub)
                 SettingsPart.Speech -> SpeechPage(hub)
+                SettingsPart.Assistant -> AssistantPage(hub)
                 SettingsPart.Internet -> InternetPage(hub)
                 SettingsPart.Look -> LookPage(hub)
+                SettingsPart.Brief -> BriefPage(hub)
                 SettingsPart.Updates -> Card { UpdatesPage(hub, LocalContext.current) }
                 SettingsPart.About -> AboutPage(hub)
             }
@@ -106,7 +112,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
 }
 
 /** What each page is set to now, so that most questions are answered without opening it. */
-private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
+private fun summary(hub: Hub, part: SettingsPart, context: Context): String = when (part) {
     SettingsPart.Models -> hub.downloads.filterKeys { it != TamilFiles.KEY }.values.takeIf { it.isNotEmpty() }?.let { d -> "Downloading ${d.sumOf { it.done } * 100 / d.sumOf { it.total }.coerceAtLeast(1)}%" } ?: when (hub.model) {
         ModelState.Missing -> "Not downloaded"
         ModelState.Loading -> "Loading…"
@@ -121,8 +127,10 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
         is VoiceState.Problem -> "Needs attention"
         else -> "Starting…"
     }
+    SettingsPart.Assistant -> if (hub.assistant.chosen) "Opens Thunai, listening" else "Doesn't open Thunai"
     SettingsPart.Internet -> if (hub.store.useWeb) "Looks up small things online" else "Off, nothing is looked up"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
+    SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Updates -> if (hub.updater.state is UpdateState.Found) "A new version is ready" else "Version ${BuildConfig.VERSION_NAME}"
     SettingsPart.About -> "Licences and privacy"
 }
@@ -130,14 +138,14 @@ private fun summary(hub: Hub, part: SettingsPart): String = when (part) {
 @Composable
 private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
     listOf(
-        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Internet),
-        listOf(SettingsPart.Look, SettingsPart.Updates, SettingsPart.About),
+        listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Assistant, SettingsPart.Internet),
+        listOf(SettingsPart.Brief, SettingsPart.Look, SettingsPart.Updates, SettingsPart.About),
     ).forEach { group ->
         Surface(color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth()) {
             Column {
                 group.forEachIndexed { i, p ->
                     if (i > 0) HorizontalDivider(Modifier.padding(start = 64.dp))
-                    PartRow(p, summary(hub, p)) { open(p) }
+                    PartRow(p, summary(hub, p, LocalContext.current)) { open(p) }
                 }
             }
         }
@@ -335,11 +343,13 @@ private fun InternetPage(hub: Hub) {
         Note("Temperature, market prices, money rates, news and questions like \"who is…\", when the phone has internet. Weather and prices come straight from their source, with the time they were taken; no model ever makes them up.")
     }
     Heading("Tickertape")
-    Card { TapeCard(hub.tape, { hub.connectTape() }, { hub.stopTape() }, { hub.disconnectTape() }) }
+    Card { TapeCard(hub.tape, hub.tapeSeesMine, { hub.connectTape(it) }, { hub.stopTape() }, { hub.disconnectTape() }) }
+    Heading("Shares you own")
+    Card { SharesCard(hub.typedShares, hub.tapeSeesMine) { hub.keepShares(it) } }
     Heading("What is sent")
     Card {
         Note("Only the search words of that question, and every answer shows them:")
-        listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Money rates" to "Frankfurter, the two currencies only").forEach { (what, where) ->
+        listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Money rates" to "Frankfurter, the two currencies only").forEach { (what, where) ->
             Column { Text(what, style = MaterialTheme.typography.bodyMedium); Note(where) }
         }
     }
@@ -349,18 +359,37 @@ private fun InternetPage(hub: Hub) {
 
 /** The owner's account at Tickertape, for questions about which shares to buy. */
 @Composable
-internal fun TapeCard(state: TapeState, connect: () -> Unit, stop: () -> Unit, disconnect: () -> Unit) {
+internal fun TapeCard(state: TapeState, mine: Boolean, connect: (mine: Boolean) -> Unit, stop: () -> Unit, disconnect: () -> Unit) {
     when (state) {
-        TapeState.On -> { Text("Connected", fontWeight = FontWeight.Medium); Note("When you ask which shares to buy, Thunai searches the 500 biggest companies with your account."); TextButton(onClick = disconnect) { Text("Disconnect") } }
+        TapeState.On -> {
+            Text(if (mine) "Connected, with your stocks" else "Connected, without your stocks", fontWeight = FontWeight.Medium)
+            Note("When you ask which shares to buy, Thunai searches the 500 biggest companies with your account." + if (mine) " Ask \u201creview my portfolio\u201d to go through what you own. Plans leave out what you have a lot of." else "")
+            if (!mine) TextButton(onClick = { connect(true) }) { Text("Let it read my stocks too") }
+            TextButton(onClick = disconnect) { Text("Disconnect") }
+        }
         TapeState.Signing -> { Text("Waiting for you to sign in…", fontWeight = FontWeight.Medium); Note("Tickertape's page is open in your browser. Sign in there, allow Thunai, then come back."); TextButton(onClick = stop) { Text("Cancel") } }
         else -> {
             Text("Not connected", fontWeight = FontWeight.Medium)
             (state as? TapeState.Problem)?.let { Text(it.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             Note("With your Tickertape account, Thunai chooses among 500 companies. Without it, it looks at about 25 well-known ones on Screener.in.")
-            Button(onClick = connect) { Text("Connect Tickertape") }
+            Button(onClick = { connect(true) }) { Text("Connect, with my stocks") }
+            TextButton(onClick = { connect(false) }) { Text("Connect, without my stocks") }
         }
     }
-    Note("You sign in on Tickertape's own page, so Thunai never sees your password. It asks only for market data. It can't see your portfolio and can't place orders. The key stays locked on this phone; you can also end the access in Tickertape.")
+    Note("You sign in on Tickertape's own page, so Thunai never sees your password. It asks for market data, and for the stocks you own only if you choose that. It can't place orders. The key stays locked on this phone; you can also end the access in Tickertape.")
+}
+
+/** For those who don't want to connect an account, or whose broker isn't linked there. */
+@Composable
+internal fun SharesCard(kept: String, fromTape: Boolean, save: (String) -> Unit) {
+    var text by remember(kept) { mutableStateOf(kept) }; val read = remember(text) { TypedShares.read(text) }
+    Note(if (fromTape) "Tickertape tells Thunai what you own, so this list isn't needed. It is used when Tickertape doesn't answer." else "Write what you own, one on each line: name, how many, and the price you paid. A broker's list can be pasted too. It stays on this phone, locked.")
+    OutlinedTextField(text, { text = it }, Modifier.fillMaxWidth(), placeholder = { Text("ITC 10 at 400\nInfosys 5 at 1,500") }, minLines = 3, maxLines = 10)
+    if (text.isNotBlank()) Note("${read.all.size} understood" + if (read.unread.isEmpty()) "" else ". Not understood: ${read.unread.take(3).joinToString("; ") { it.take(40) }}")
+    Row {
+        TextButton(onClick = { save(text) }, enabled = text.trim() != kept && read.all.isNotEmpty()) { Text("Save") }
+        if (kept.isNotEmpty()) TextButton(onClick = { save("") }) { Text("Delete the list") }
+    }
 }
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")

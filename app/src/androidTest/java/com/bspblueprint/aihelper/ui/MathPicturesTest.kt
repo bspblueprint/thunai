@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.Density
@@ -50,6 +51,10 @@ class MathPicturesTest {
             look = l; size = z; text = texts[t]; screen.waitForIdle()
             File(dir, "$l-maths-$t-${(z * 100).toInt()}.png").outputStream().use { screen.onNodeWithTag("phone").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+        // with larger letters a fraction grows as they do, and no more
+        fun wide(): Float { screen.waitForIdle(); return screen.onAllNodesWithTag("fraction", useUnmergedTree = true)[1].getUnclippedBoundsInRoot().run { (right - left).value } }
+        text = texts[0]; size = 1f; val usual = wide(); size = 1.3f; val large = wide()
+        assertTrue("$usual to $large", large / usual in 1.1f..1.4f)
         // the line with the fractions is higher than one line of text
         text = texts[0]; size = 1f; screen.waitForIdle()
         val given = screen.onNodeWithText("Given:", substring = true).getUnclippedBoundsInRoot().run { bottom - top }

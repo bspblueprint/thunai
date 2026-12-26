@@ -155,7 +155,7 @@ object Tutor {
         if (equation && !hard) return true
         if (hard) return word && Regex("\\b(?:solve|simplify|factori[sz]e|triangle|rectangle|simple interest|compound interest|cost price)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && n >= 2
         if (word && (n >= 1 && asks.containsMatchIn(t) || n >= 2)) return true
-        if (Regex("^(?:please |can you )?(?:solve|simplify|factori[sz]e|expand|prove)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && Regex("[0-9x-z]").containsMatchIn(t)) return true
+        if (Regex("^(?:please |can you )?(?:solve|simplify|factori[sz]e|expand|prove)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && Regex("[0-9]|(?<![a-z])[x-z](?![a-z])").containsMatchIn(t)) return true
         if (chance.containsMatchIn(t)) return true
         if (n >= 1 && asks.containsMatchIn(t) && Regex("\\b(?:two|2|three|3|positive|whole|natural|even|odd|a) numbers?\\b|எண்கள்|எண்களின்|எண்ணின்|எண்ணை|எண் என்ன|remainder", RegexOption.IGNORE_CASE).containsMatchIn(t)) return true
         if (n >= 2 && asks.containsMatchIn(t) && story.containsMatchIn(t)) return true

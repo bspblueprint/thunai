@@ -55,7 +55,7 @@ class TutorTest {
         listOf("A train 150 m long passes a pole in 12 seconds. Find its speed.", "Ravi is 6 years older than Sita. In 3 years the sum of their ages will be 24. How old is Ravi now?", "How many cubes of side 3 cm can be cut from a cube of side 6 cm?",
             "ஒரு வகுப்பில் உள்ள 45 மாணவர்கள் ஒவ்வொருவரும் ரூ.8 கொடுத்தால் மொத்தம் எவ்வளவு ரூபாய் சேரும்?", "Find the 10th term of the arithmetic progression 4, 7, 10, 13, ...", "Prove that √2 is irrational").forEach { assertTrue(it, Tutor.isProblem(it)) }
         listOf("What is I2C?", "How do I load a kernel at 0x80000000 with 2 GB of RAM?", "How many days since 12 September 1989?", "What is the P/E ratio?", "Who won the 2011 world cup?", "ITC current price", "How much RAM do 2 boards need?", "Set a timer for 10 minutes", "Correct this: He go to school",
-            "What is the capital of France?", "Write a function that adds 2 numbers", "How many bytes are in 4 KB?").forEach { assertFalse(it, Tutor.isProblem(it)) }
+            "What is the capital of France?", "Write a function that adds 2 numbers", "How many bytes are in 4 KB?", "Solve this problem step by step.").forEach { assertFalse(it, Tutor.isProblem(it)) }
     }
 
     @Test fun aQuestionAboutOneStep() {
@@ -111,6 +111,7 @@ class TutorTest {
         fun f(s: String) = MathParts.parts(s).filterIsInstance<MathParts.Fraction>().map { it.top to it.bottom }
         assertEquals(listOf("x" to "3", "x + 2" to "4"), f("x/3 + (x + 2)/4 = 5")); assertEquals(listOf("1,500" to "12"), f("₹1,500/12 = 125")); assertEquals(listOf("3" to "4"), f("3/4, and so on"))
         listOf("60 km/h", "10 m/s", "on 26/12/2026", "and/or").forEach { assertTrue(it, f(it).isEmpty()) }
+        assertEquals(listOf("5,000 × 8 × 2" to "100"), f("I = (5,000 × 8 × 2)/100 = 800"))
         assertEquals("nothing is lost", "2(x + 3)/4 = 7", MathParts.parts("2(x + 3)/4 = 7").joinToString("") { it.text })
         val kinds = MathParts.lines(Tutor.solve("Solve 3x + 8 = 29")!!.text()).map { it.kind.name }.distinct()
         assertEquals(listOf("Fact", "Gap", "Step", "Sum", "Answer", "Note"), kinds)
