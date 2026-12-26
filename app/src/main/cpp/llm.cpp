@@ -210,20 +210,23 @@ bool read_tokens(const std::vector<llama_token> &tokens, size_t from) {
     return ok;
 }
 
-// Forgets what the model has read beyond what `tokens` begins with. Returns how many of them it still knows.
+// Forgets what the model has read beyond what `tokens` begins with, or takes up a kept text when that holds more of it. Returns how many of them it knows then.
 size_t go_back(const std::vector<llama_token> &tokens) {
     size_t keep = 0;
     while (keep < g->seen.size() && keep < tokens.size() && g->seen[keep] == tokens[keep]) keep++;
-    if (keep == tokens.size() && keep > 0) keep--;  // it must read at least one token to answer
-    if (keep == g->seen.size()) return keep;
-    if (keep > 0 && llama_memory_seq_rm(llama_get_memory(g->ctx), 0, (llama_pos) keep, -1)) {
-        g->seen.resize(keep);
-        return keep;
-    }
-    forget_chat();
     const Kept *best = nullptr;
     for (const auto &k : g->kept)
         if (k.tokens.size() < tokens.size() && std::equal(k.tokens.begin(), k.tokens.end(), tokens.begin()) && (!best || k.tokens.size() > best->tokens.size())) best = &k;
+    // every chat begins with the same few words, so what is open now nearly always fits a little
+    if (!best || best->tokens.size() <= keep) {
+        if (keep == tokens.size() && keep > 0) keep--;  // it must read at least one token to answer
+        if (keep == g->seen.size()) return keep;
+        if (keep > 0 && llama_memory_seq_rm(llama_get_memory(g->ctx), 0, (llama_pos) keep, -1)) {
+            g->seen.resize(keep);
+            return keep;
+        }
+    }
+    forget_chat();
     if (!best) return 0;
     if (llama_state_seq_set_data(g->ctx, best->state.data(), best->state.size(), 0) == 0) { forget_chat(); return 0; }
     g->seen = best->tokens;

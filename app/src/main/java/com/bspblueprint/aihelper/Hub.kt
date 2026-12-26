@@ -815,7 +815,7 @@ class Hub(private val app: Application) {
         agreed(q, aloud)?.let { return it }
         if (remember(q, aloud)) return true
         // two requests in one: both must be ones that the app knows
-        if (Jobs.mayBe(q) && clockAsked?.asked != messages.lastOrNull()?.text && !WebQuestion.isWriting(q)) {
+        if (Jobs.mayBe(q) && clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text } == null && !WebQuestion.isWriting(q)) {
             val now = withContext(Dispatchers.IO) { phone.now() }
             // what still has to be asked comes last, so that the next words can answer it
             Jobs.split(q, now, daily.lists.names())?.sortedBy { ClockTalk.step(it, now) is ClockTalk.Step.Ask }?.let { (first, second) -> if (act(first, aloud)) { speakJob?.join(); act(second, aloud); return true } }
@@ -971,11 +971,11 @@ class Hub(private val app: Application) {
         val jobs = try {
             stopMeasuring(); rightModelFor(withPhoto = messages.any { it.photo != null })
             val out = StringBuilder()
-            withContext(Dispatchers.Default) { bigChat(Agent.turns(q).map { (role, words) -> Turn(role, words) }, Agent.MAX_TOKENS, temp = 0f, aside = true) { out.append(it); !Agent.enough(out) } }
+            val how = withContext(Dispatchers.Default) { bigChat(Agent.turns(q).map { (role, words) -> Turn(role, words) }, Agent.MAX_TOKENS, temp = 0f, aside = true) { out.append(it); !Agent.enough(out) } }
+            // what it was about stays out of the log
+            Log.i("AiHelper", "free wording: read ${how.promptTokens - how.reused} of ${how.promptTokens} tokens in ${SystemClock.elapsedRealtime() - began} ms")
             Agent.read(out.toString(), q, now)
         } finally { checking = false; checkingWhat = "" }
-        // what it was about stays out of the log
-        Log.i("AiHelper", "free wording: ${jobs.size} jobs in ${SystemClock.elapsedRealtime() - began} ms")
         if (jobs.isEmpty()) return false
         val said = jobs.filter { it.reads }.map { run(it) }.toMutableList()
         val changes = jobs.filter { !it.reads }
@@ -999,6 +999,12 @@ class Hub(private val app: Application) {
         is Agent.Job.Listed -> daily.run(j.d, here())
         is Agent.Job.Call -> daily.run(j.who, here())
         is Agent.Job.Phone -> daily.run(j.d, here())
+        is Agent.Job.Note -> withContext(Dispatchers.IO) { try { keeps.keep(j.text, day(), j.tamil).text } catch (e: IOException) { "The phone didn't let me save that. Is its storage full?" } }.let { Daily.Said(it) }
+        is Agent.Job.Brief -> {
+            val sees = testing || !j.on || mayReadCalendar(); val at = j.at ?: store.briefAt
+            if (!testing) withContext(Dispatchers.IO) { Morning.choose(app, j.on, at) }
+            Daily.Said(Agent.brief(j.on, at, testing || Morning.canShow(app), sees, withContext(Dispatchers.IO) { phone.now() }, j.tamil))
+        }
         is Agent.Job.Open -> when (val found = withContext(Dispatchers.IO) { AppNames.find(j.app, apps.all()) }) {
             is AppNames.Found.One -> Daily.Said(if (!testing && callOn && !onScreen && !Bubble.allowed(app)) "I can open ${found.app.label} only while Thunai is on the screen." else if (testing || apps.open(found.app)) "Opening ${found.app.label}." else "Android didn't let me open ${found.app.label}.")
             is AppNames.Found.Ask -> { whichApp = found.apps; val names = found.apps.map { it.label }; Daily.Said(if (names.size == 1) "Do you mean ${names[0]}? Say yes to open it." else "Which one: ${names.dropLast(1).joinToString(", ")} or ${names.last()}?") }

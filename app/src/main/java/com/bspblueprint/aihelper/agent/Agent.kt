@@ -5,8 +5,11 @@ import com.bspblueprint.aihelper.daily.DayTalk
 import com.bspblueprint.aihelper.daily.Digits
 import com.bspblueprint.aihelper.daily.ListTalk
 import com.bspblueprint.aihelper.daily.PhoneTalk
+import com.bspblueprint.aihelper.notes.NoteTalk
 import com.bspblueprint.aihelper.phone.CalendarTalk
 import com.bspblueprint.aihelper.phone.ClockTalk
+import com.bspblueprint.aihelper.phone.DayBrief
+import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.PhoneNow
 import com.bspblueprint.aihelper.phone.Times
 import com.bspblueprint.aihelper.phone.Times.B
@@ -28,6 +31,10 @@ object Agent {
         data class Call(val who: CallTalk.Wish) : Job
         data class Open(val app: String) : Job
         data class Phone(val d: PhoneTalk.Do) : Job
+        /** Something to keep, in the user's own words. */
+        data class Note(val text: String, val tamil: Boolean) : Job
+        /** The morning brief: [at] is in minutes after midnight, null for the time that is set. */
+        data class Brief(val on: Boolean, val at: Int?, val tamil: Boolean) : Job
         /** It only looks, so it needs no yes. */
         val reads: Boolean get() = this is OnDay || this is More || this is Listed && d is ListTalk.Do.Read
     }
@@ -40,9 +47,10 @@ object Agent {
         "$B(?:(?:ran|run|running|runs) (?:out|low)|(?:is|are|'s|am|'m) (?:almost |nearly |all )?(?:out of|over|finished|gone|empty)|finished|no more|out of|buy|bought|shop(?:ping)?|grocer(?:y|ies)|supermarket|the list|(?:we|i) need (?!to |you |your |help|it |a (?:job|break|friend|plan))|need (?:some|more|a few|to (?:buy|get|be|wake|call|talk|speak|go|pay|leave))|get up|got (?:the|it|them)|" +
             "wake|be up|up (?:by|at)|out of bed|oversle(?:ep|pt)|alarm|ring|buzz|beep|ping|nudge|count ?down|remind$W|reminders?|remainders?|remember|forget|miss|in mind|minutes?|" +
             "packed|planned|on my plate|supposed to|appointments?|meetings?|busy|free|fit in|tied up|booked|be somewhere|schedule|calendar|plans? (?:for|on)|" +
+            "(?:every|each) (?:morning|day)|daily|morning (?:brief(?:ing)?|summary|updates?|notifications?)|keep hold|hold on to (?:this|that)|for later|(?:need|ask|find|know|want|look for) .{0,20}(?:later|again|some day|one day)|lose track|" +
             "talk to|speak (?:to|with)|chat with|on the (?:phone|line)|put me through|connect me|call|dial|take me to|bring up|launch|open|go to|watch(?:ing)?|see my|" +
             "dark|light|torch|hear|loud(?:er)?|quiet(?:er)?|volume|sound|noisy)$E|\\d ?(?:[ap]\\.?m\\b|o'?clock)" +
-            "|தீர்ந்|முடிஞ்சு|காலி|வாங்க|மறக்க|மறந்|எந்திரி|எழுந்|எழுப்|அலார|டைமர்|நிமிஷ|நிமிட|ஞாபக|நினைவு|நினைவூட்|பிஸி|ஃப்ரீ|பிளான்|மீட்டிங்|சந்திப்பு|பேசணும்|பேச வேண்டும்|கூப்பிடு|போன் |இருட்டா|இருட்டு|லைட்|டார்ச்|கேக்க|கேட்க|சத்தம்|லிஸ்ட்|மணிக்கு|கட்டணும்|திற",
+            "|தீர்ந்|முடிஞ்சு|காலி|வாங்க|மறக்க|மறந்|எந்திரி|எழுந்|எழுப்|அலார|டைமர்|நிமிஷ|நிமிட|ஞாபக|நினைவு|நினைவூட்|பிஸி|ஃப்ரீ|பிளான்|மீட்டிங்|சந்திப்பு|பேசணும்|பேச வேண்டும்|கூப்பிடு|போன் |இருட்டா|இருட்டு|லைட்|டார்ச்|கேக்க|கேட்க|சத்தம்|லிஸ்ட்|மணிக்கு|கட்டணும்|திற|தினமும்|அப்புறம்|காலை (?:அறிவிப்|சுருக்க)",
     )
     /** Someone speaks of themselves, or tells the phone to do something. */
     private val own = r("$B(?:i|i'm|i'll|i've|me|my|we|we're|our|us|you|your|it's|its|here|now|that's|need|today|tonight|tomorrow|please|let|make|put|get|keep|note|add|ring|wake|open|take|bring|start|stop|count|ping|nudge|anything|something|(?:sun|mon|tues|wednes|thurs|fri|satur)day|[a-z]+ (?:is|are) (?:almost |nearly |all )?(?:over|finished|gone|out|empty))$E|[\\u0B80-\\u0BFF]")
@@ -60,11 +68,14 @@ object Agent {
     /** Talk that needs no hands. */
     private val talk = r("^(?:(?:hey|hi|hello|thanks|thank you|good (?:morning|afternoon|evening|night)|ok|okay|yes|no|sure|bye|nice|great|super|wow)$E[ ,.!]*)+$|^(?:i am|i'm|i feel|i think|i like|i love|i hate|my name|you are (?:a|an|very|so)|remember that|tell me|show me|search|convert|calculate|(?:the|a|an|my) [a-z]+ (?:is|was) (?:a|an|the))$E|[\\d₹]\\s*(?:ms|kg|km|gram|rupees|ரூபாய்)|$B(?:price|rate|p/?e|fundamentals|gold|bank|invest$W|fund|nav)$E")
 
+    /** "Give me a short summary of my day at 8 AM daily" */
+    private val eachDay = r("^(?=.*$B(?:every|each|daily)$E).*$B(?:my (?:day|plans?|meetings?|calendar|schedule|agenda))$E")
+
     /** A plain rule for every question, so that an ordinary one costs nothing. */
     fun mayBe(question: String): Boolean {
         val q = question.trim().replace('\u2019', '\'')
         if (q.length !in 6..140 || '\n' in q || q.split(' ').size > 25) return false
-        if (other.containsMatchIn(q) || never.containsMatchIn(q) && !remind.containsMatchIn(q) || past.containsMatchIn(q) && !r("supposed to|already|have to").containsMatchIn(q)) return false
+        if (other.containsMatchIn(q) && !eachDay.containsMatchIn(q) || never.containsMatchIn(q) && !remind.containsMatchIn(q) || past.containsMatchIn(q) && !r("supposed to|already|have to|keep hold|later|again").containsMatchIn(q)) return false
         return about.containsMatchIn(q) && own.containsMatchIn(q) || !asks.containsMatchIn(q) && !talk.containsMatchIn(q) && q.split(' ').size in 4..14
     }
 
@@ -87,6 +98,8 @@ object Agent {
         "open: <app>\n" +
         "torch: on or off\n" +
         "volume: up or down\n" +
+        "note: <a fact to keep for later, as it was said>\n" +
+        "brief: <on and a time each morning, or off>\n" +
         "none\n" +
         "Use only what the sentence says, never add a time, a day or a name. Reply none for questions about the world, advice, chat, feelings, texts to write, correct or translate, and for anything that isn't in the list, like sending, paying or deleting. Write times and days in English. Keep things and names as they were said."
     private val EXAMPLES = listOf(
@@ -114,6 +127,12 @@ object Agent {
         "கொஞ்சம் சத்தமா பேசு" to "volume: up",
         "Your voice is too much for me" to "volume: down",
         "எனக்கு தூக்கம் வருது" to "none",
+        "The plumber takes 400 a visit, that's good to have for later" to "note: the plumber takes 400 a visit",
+        "Every morning at 6:30 I'd like to hear what my day looks like" to "brief: on ; 6:30 AM",
+        "My cousin's shop opens at 10" to "none",
+        "I don't want that message each morning any more" to "brief: off",
+        "ஸ்கூட்டர் கோவில் பின்னாடி நிக்குது, அப்புறம் கேப்பேன்" to "note: ஸ்கூட்டர் கோவில் பின்னாடி நிக்குது",
+        "Good morning, how are you?" to "none",
         "The sugar is almost over" to "add: sugar",
         "I have to take my vitamins at 7 PM today" to "remind: take my vitamins ; 7 PM today",
         "What do I have to buy?" to "list",
@@ -123,7 +142,7 @@ object Agent {
     /** The examples do most of the work: with the rules alone Gemma began to reason aloud. */
     val START: List<Pair<String, String>> = listOf("system" to RULES) + EXAMPLES.flatMap { (said, line) -> listOf("user" to said, "assistant" to line) }
 
-    private val line = Regex("^\\W*(alarm|timer|remind|calendar|add|off|list|call|open|torch|volume|none)\\b *:? *(.*)$", RegexOption.IGNORE_CASE)
+    private val line = Regex("^\\W*(alarm|timer|remind|calendar|add|off|list|call|open|torch|volume|note|brief|none)\\b *:? *(.*)$", RegexOption.IGNORE_CASE)
 
     /** The jobs in [out] that hold against the sentence [question]. Empty when there is none, or when one of them doesn't hold: half of what was meant would be worse than a question. */
     fun read(out: String, question: String, now: PhoneNow): List<Job> {
@@ -151,7 +170,21 @@ object Agent {
         "open" -> of.trim('"', ' ').takeIf { it.isNotEmpty() && it.split(' ').size <= 3 && said(it, q) }?.let { Job.Open(it) }
         "torch" -> Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
         "volume" -> when (of.lowercase().substringBefore(' ')) { "up" -> Job.Phone(PhoneTalk.Do.Volume(true, null, tamil)); "down" -> Job.Phone(PhoneTalk.Do.Volume(false, null, tamil)); else -> null }
+        "note" -> note(of, q)?.let { Job.Note(it, tamil) }
+        "brief" -> if (!routine.containsMatchIn(q)) null else if (of.startsWith("off", true)) Job.Brief(false, null, tamil) else time(of.substringAfter(';', ""), q, true, now).clock.let { c ->
+            Job.Brief(true, c?.let { (it.hour % 12 + if (it.half == Times.Half.PM) 12 else 0) * 60 + it.minute }, tamil) }
         else -> null
+    }
+
+    /** "Our cat is called Mimi" is only told; "I'll need that later" asks for more. */
+    private val keep = r("$B(?:later|again|afterwards|some ?day|one day|some ?where|(?:need|have|keep|store|save|lose|hold on to|hold of|find|remember|note|forget|track of) (?:it|this|that|them)|keep|track of|lose it|good to (?:know|have)|in mind|handy|for (?:me|the record))$E|அப்புறம்|பிறகு|தேவை|மறந்|மறக்க|ஞாபக|நினைவ")
+    /** "I run every morning" isn't about the brief, and "a joke every morning" isn't either. */
+    private val routine = r("^(?=.*(?:$B(?:mornings?|daily|every ?day|each day|brief(?:ing)?)$E|காலை|தினம|தினசரி)).*(?:$B(?:(?:my|the|our) (?:day|plans?|schedule|agenda|calendar|meetings?|appointments?|diary)|what(?:'s| is| do i have) on|(?:morning|daily) (?:[a-z]+ )?(?:brief(?:ing)?|summary|updates?|messages?|notifications?|notice|reminder|thing)|brief(?:ing)?|(?:message|notification|update|summary)s? (?:each|every|in the) (?:morning|day))$E|அறிவிப்|சுருக்க|என் நாள|என் காலண்டர|என்ன (?:வேலை|பிளான்|மீட்டிங்|இருக்கு))")
+    /** What is kept has to be the user's own words: the piece that the model picked if it stands in the sentence like that, and else all of it. A left out "not" would turn it around. */
+    private fun note(of: String, q: String): String? {
+        if (words(of).size < 2 || !said(of, q) || !keep.containsMatchIn(q) || NoteTalk.isSecret(q)) return null
+        val at = q.lowercase().indexOf(of.lowercase().trim('"', ' ', '.', ','))
+        return (if (at >= 0) q.substring(at, at + of.trim('"', ' ', '.', ',').length) else q).trim(' ', ',', '.', '!').replaceFirstChar(Char::uppercase)
     }
 
     private fun numbersOf(s: String) = Regex("\\d+").findAll(Digits.of(s)).map { it.value.trimStart('0') }.toSet()
@@ -208,6 +241,8 @@ object Agent {
             is Job.Call -> "${j.who.name}: டயலரைத் திறக்கட்டுமா?"
             is Job.Open -> "${j.app} ஐத் திறக்கட்டுமா?"
             is Job.Phone -> when (val d = j.d) { is PhoneTalk.Do.Torch -> if (d.on) "டார்ச்சை எரியவிடட்டுமா?" else "டார்ச்சை அணைக்கட்டுமா?"; is PhoneTalk.Do.Volume -> if (d.up == true) "ஒலியைக் கூட்டட்டுமா?" else "ஒலியைக் குறைக்கட்டுமா?"; else -> "" }
+            is Job.Note -> "\u201c${j.text}\u201d: இதை நினைவில் வைக்கட்டுமா?"
+            is Job.Brief -> if (!j.on) "காலைச் சுருக்கத்தை நிறுத்தட்டுமா?" else "தினமும் ${j.at?.let { clock(it, now, true) } ?: "காலையில்"} உங்கள் நாளைக் காட்டட்டுமா?"
             else -> ""
         } }
         return "Should I " + ListTalk.joined(jobs.map { j -> when (j) {
@@ -216,8 +251,17 @@ object Agent {
             is Job.Call -> "open the dialer for ${j.who.name}"
             is Job.Open -> "open ${j.app}"
             is Job.Phone -> when (val d = j.d) { is PhoneTalk.Do.Torch -> "turn ${if (d.on) "on" else "off"} the torch"; is PhoneTalk.Do.Volume -> "turn the volume ${if (d.up == true) "up" else "down"}"; else -> "" }
+            is Job.Note -> "remember \u201c${j.text}\u201d"
+            is Job.Brief -> if (!j.on) "switch the morning brief off" else "show your day in a notification each day" + (j.at?.let { " " + clock(it, now, false) } ?: "")
             else -> ""
         } }) + "?"
+    }
+    private fun clock(minutes: Int, now: PhoneNow, ta: Boolean) = DayBrief.today(now).atTime(minutes / 60, minutes % 60).atZone(now.zone.toZoneId()).toInstant().toEpochMilli().let { if (ta) "${ClockTalk.tamilTime(now, it)} மணிக்கு" else "at ${PhoneFacts.time(now, it)}" }
+    /** What became of the morning brief, and what Android still keeps from it. */
+    fun brief(on: Boolean, at: Int, shows: Boolean, sees: Boolean, now: PhoneNow, ta: Boolean): String = when {
+        !on -> if (ta) "காலைச் சுருக்கம் நிறுத்தப்பட்டது." else "The morning brief is off."
+        ta -> "தினமும் ${clock(at, now, true)} உங்கள் நாளை ஒரு அறிவிப்பாகக் காட்டுவேன்." + if (shows && sees) "" else " முதலில் Settings › Morning brief இல் ${if (!shows) "அறிவிப்புகளை" else "காலண்டரை"} அனுமதியுங்கள்."
+        else -> "I'll show your day in a notification each day ${clock(at, now, false)}." + if (shows && sees) "" else " Before that, allow ${if (!shows && !sees) "notifications and the calendar" else if (!shows) "notifications" else "the calendar"} under Settings, Morning brief."
     }
     /** What still has to be asked for [step]: with the thing it is about, because that was worked out as well. */
     fun ask(step: ClockTalk.Step.Ask): String = step.next.wish.label.let { if (it.isEmpty()) "" else if (step.next.wish.tamil) "\u201c$it\u201d: " else "Reminder: \u201c$it\u201d. " } + step.text
@@ -230,6 +274,6 @@ object Agent {
 
     private fun tamil(j: Job): Boolean = when (j) {
         is Job.Clock -> (j.step as? ClockTalk.Step.Do)?.tamil ?: false
-        is Job.OnDay -> j.ask.tamil; is Job.More -> j.ask.tamil; is Job.Listed -> j.d.tamil; is Job.Call -> j.who.tamil; is Job.Open -> j.app.any { it in '\u0B80'..'\u0BFF' }; is Job.Phone -> j.d.tamil
+        is Job.OnDay -> j.ask.tamil; is Job.More -> j.ask.tamil; is Job.Listed -> j.d.tamil; is Job.Call -> j.who.tamil; is Job.Open -> j.app.any { it in '\u0B80'..'\u0BFF' }; is Job.Phone -> j.d.tamil; is Job.Note -> j.tamil; is Job.Brief -> j.tamil
     }
 }

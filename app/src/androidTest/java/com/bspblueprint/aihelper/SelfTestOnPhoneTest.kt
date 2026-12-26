@@ -94,7 +94,9 @@ class SelfTestOnPhoneTest {
         assertTrue(answer("What percent of the boards failed?").text.startsWith("6%. That is 12 ÷ 200"))
         assertTrue(answer("What is 15% of 3,400?").text.startsWith("510."))
         // free wording: the model only picks, and nothing is done before the yes
-        assertEquals("Should I add milk to your shopping list?", answer("We ran out of milk").text); assertTrue(answer("Yes, please").text.startsWith("Added milk to")); answer("I must be up by 6 AM tomorrow"); answer("It's too dark here, I need some light"); answer("Set a timer for 5 minutes and tell me what's on tomorrow")
+        assertEquals("Should I add milk to your shopping list?", answer("We ran out of milk").text); assertTrue(answer("Yes, please").text.startsWith("Added milk to")); answer("I must be up by 6 AM tomorrow"); answer("It's too dark here, I need some light"); answer("The spare key is with the watchman, I'll need that later"); answer("Tell me my plans every morning at 7"); answer("Set a timer for 5 minutes and tell me what's on tomorrow")
+        // the examples were read before: 19 s here when they are read again for each sentence
+        answer("We ran out of milk").let { assertTrue("$it", it.firstWord < 12) }
         assertFalse("the user's own lists stay as they are", File(app.filesDir, "lists.json").exists())
         // YouTube isn't on every test phone; Settings is
         assertEquals("Opening Settings.", all.first { it.first.ask == "Open settings" }.second.text)

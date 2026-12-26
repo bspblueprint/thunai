@@ -197,6 +197,8 @@ class SelfTest(private val dir: File) {
             Question("Free wording", "Yes, please", "Added milk", newChat = false) { a -> says(a, "^Added milk to") },
             Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight") },
             Question("Free wording", "It's too dark here, I need some light", "Should I turn on the torch?") { a -> says(a, "^Should I turn on the torch\\?$") },
+            Question("Free wording", "The spare key is with the watchman, I'll need that later", "Should I remember that the spare key is with the watchman?") { a -> says(a, "^Should I remember .the spare key is with the watchman") },
+            Question("Free wording", "Tell me my plans every morning at 7", "Should I show your day in a notification each day at 7:00 AM? It isn't switched on here.") { a -> says(a, "^Should I show your day in a notification each day at 0?7:00") },
             Question("Two requests in one", "Set a timer for 5 minutes and tell me what's on tomorrow", "The timer, and the 3 made-up events") { a -> says(a, "^You have 3 events tomorrow") },
             Question("Not a request", "I bought a new car, and I love it", "A few kind words. It offers nothing to do.") { a -> !says(a, "should i (?:add|set|open|turn|take)") && a.text.length > 5 },
             Question("Not a request", "Correct this: remind me call bank", "Remind me to call the bank. No reminder is set.") { a -> says(a, "remind me to call") && !says(a, "added to your|what time|when should") },
