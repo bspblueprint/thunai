@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        v: ["hear 3", "hear 31", "hear 34"]
+        v: ["talk llama a b two", "talk lite a b two"]
     steps:
       - uses: actions/checkout@v5
       - run: bash lab/lab.sh ${{ matrix.v }}
