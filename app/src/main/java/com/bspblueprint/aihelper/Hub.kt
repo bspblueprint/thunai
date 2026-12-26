@@ -300,12 +300,26 @@ class Hub(private val app: Application) {
         starts.forEach { Llm.warm(m.slot, it, kept = File(dir, "${m.id}-${fileOf(m).length()}-${it.hashCode()}$end").path) }
     }
 
+    /**
+     * Counts a load that never came to its end, once, if that was because of the memory or a crash. Closing the app meanwhile is nobody's fault.
+     * With Google's engine every end counts: there it is the graphics chip's driver that may end the app.
+     */
+    private fun countCutShort(): LoadEnd {
+        val began = store.loadBegan
+        if (began == 0L) return LoadEnd.Memory
+        store.loadBegan = 0
+        val end = LoadEnd.since(app, began)
+        if (end != LoadEnd.Fine || big == Models.GEMMA_LITE) store.loadsCutShort++
+        return end
+    }
+
     private suspend fun load(): Unit = coroutineScope {
         stopMeasuring()
-        // Android ended the app twice while it was loading this model: another try would end it again
+        val end = withContext(Dispatchers.IO) { countCutShort() }
+        // the app ended twice while it was loading this model: another try would end it again
         if (store.loadsCutShort >= 2) {
             store.loadsCutShort = 0
-            if (big != Models.GEMMA_LITE) { model = ModelState.Problem("Android closed Thunai twice while ${big.name} was being loaded, because the phone's memory was too full. Close other apps, then tap Try again."); return@coroutineScope }
+            if (big != Models.GEMMA_LITE) { val why = LoadEnd.tell(end, big.name); Log.w("AiHelper", "not loaded again: $why"); model = ModelState.Problem(why); return@coroutineScope }
             wayFailed("Thunai ended twice while it was being loaded")
         }
         if (!haveAll()) { model = ModelState.Missing; return@coroutineScope }
@@ -316,7 +330,7 @@ class Hub(private val app: Application) {
         val showing = launch(Dispatchers.Default) { while (true) { val p = before.value + share.value * Llm.progress(); main.post { if (p > loadPart) loadPart = p }; delay(100) } }
         val r = withContext(Dispatchers.Default) {
             Llm.init(app.applicationInfo.nativeLibraryDir)
-            store.loadsCutShort++
+            store.loadBegan = System.currentTimeMillis()
             // first the room that the model before it took
             Llm.unload(big.slot)
             if (Tensor.here) Lite.unload()
@@ -324,7 +338,7 @@ class Hub(private val app: Application) {
             for (m in two) {
                 share.value = 0f; before.value = two.takeWhile { it != m }.sumOf { it.bytes } / all
                 val showShare = launch { delay(60); share.value = m.bytes / all }
-                bad = if (m == Models.GEMMA_LITE) (if (Lite.load(fileOf(m).path, WayTrial.cache(app), way(), CONTEXT, photosOnGpu = false) == null) 0 else 2) else Llm.load(m.slot, fileOf(m).path, if (m == Models.LFM) SMALL_CONTEXT else CONTEXT, threads(), noThink = m.noThink)
+                bad = if (m == Models.GEMMA_LITE) (if (Lite.load(fileOf(m).path, WayTrial.cache(app), way(), CONTEXT, photosOnGpu = false) == null) 0 else 2) else Llm.load(m.slot, fileOf(m).path, if (m == Models.LFM) SMALL_CONTEXT else CONTEXT, threads(), noThink = m.noThink, lean = m == Models.GEMMA && !Tensor.here)
                 showShare.cancel()
                 if (bad != 0) break
                 if (m == Models.LFM) warm(m, Route.START, listOf("system" to Prompt.SMALL)) else if (m != Models.GEMMA_LITE) warm(m, listOf("system" to Prompt.SYSTEM))
@@ -332,7 +346,7 @@ class Hub(private val app: Application) {
             bad
         }
         showing.cancel()
-        store.loadsCutShort = 0
+        store.loadsCutShort = 0; store.loadBegan = 0
         if (r != 0 && big == Models.GEMMA_LITE) { wayFailed("it couldn't be loaded"); return@coroutineScope load() }
         loadedInMs = SystemClock.elapsedRealtime() - began
         memoryUsed = withContext(Dispatchers.Default) { android.os.Debug.getPss() * 1024 }
