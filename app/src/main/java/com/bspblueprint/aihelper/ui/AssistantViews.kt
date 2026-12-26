@@ -136,7 +136,7 @@ internal fun AssistantView(chosen: Boolean, onChoose: () -> Unit) {
     }
     Heading("If the button still does something else")
     Card {
-        Column { Text("Pixel", style = MaterialTheme.typography.bodyMedium); Note("Settings, System, Gestures, Press and hold power button: pick Digital assistant. The corner swipe is under Navigation mode, in the settings of Gesture navigation.") }
+        Column { Text("Pixel", style = MaterialTheme.typography.bodyMedium); Note("Settings, System, Gestures, Press & hold power button: pick Digital assistant. The corner swipe is under Navigation mode, in the settings of Gesture navigation.") }
         Column { Text("Realme", style = MaterialTheme.typography.bodyMedium); Note("Settings, Convenience tools: switch on the row that wakes the assistant with the power button. If that still opens Google's, use the corner swipe.") }
         Column { Text("Android says it's a restricted setting", style = MaterialTheme.typography.bodyMedium); Note("Open Thunai's App info, tap the three dots, then Allow restricted settings, and choose it again.") }
     }

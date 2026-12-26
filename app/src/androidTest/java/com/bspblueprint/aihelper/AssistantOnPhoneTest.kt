@@ -107,7 +107,7 @@ class AssistantOnPhoneTest {
         assertTrue(front(), "MainActivity" in front()); assertFalse(hub.locked)
         // again, with everything there
         main { hub.endCall() }; until("the end") { !hub.callOn }
-        until("the offer") { texts().any { "Holding the power button" in it } || hub.assistant.chosen }
+        Thread.sleep(1000); assertFalse("no offer when it is the assistant", texts().any { "Holding the power button" in it })
         shell("input keyevent HOME"); until("leaving") { !hub.onScreen }
         val again = SystemClock.elapsedRealtime(); call(); until("the live chat again") { hub.callOn && hub.onScreen }; log("on after ${SystemClock.elapsedRealtime() - again} ms with everything there")
     }
@@ -152,5 +152,15 @@ class AssistantOnPhoneTest {
     @Test fun d_onlyWhenItIsTheAssistant() {
         shell("cmd role remove-role-holder --user 0 android.app.role.ASSISTANT ${app.packageName}"); until("another assistant") { !Assistant.isChosen(app) }
         call(); until("the app") { "MainActivity" in front() }; Thread.sleep(1500); assertFalse(hub.callOn)
+        // after a live chat the offer comes, leads to the page, and never comes again
+        until("the models", 180) { hub.model == ModelState.Ready && hub.voice == VoiceState.Ready && !hub.busy }
+        fun chat() { main { hub.startCall() }; until("a live chat") { hub.callOn }; Thread.sleep(800); main { hub.endCall() }; until("its end") { !hub.callOn } }
+        chat(); until("the offer") { "Show me how" in texts() }; Thread.sleep(600); picture("assistant-offer")
+        fun AccessibilityNodeInfo.with(t: String): AccessibilityNodeInfo? = if (text?.toString() == t) this else (0 until childCount).firstNotNullOfOrNull { getChild(it)?.with(t) }
+        assertTrue(generateSequence(auto.rootInActiveWindow.with("Show me how")) { it.parent }.first { it.isClickable }.performAction(AccessibilityNodeInfo.ACTION_CLICK))
+        until("the page") { "Thunai isn't this phone's assistant" in texts() }; Thread.sleep(600); picture("assistant-settings")
+        chat(); Thread.sleep(1000); assertFalse("Show me how" in texts())
+        // Android's own page for it
+        main { Assistant.openChoice(app) }; until("Android's page") { "MainActivity" !in front() }; Thread.sleep(1500); log("Android's page: ${front()}, ${texts()}"); picture("assistant-android-page")
     }
 }
