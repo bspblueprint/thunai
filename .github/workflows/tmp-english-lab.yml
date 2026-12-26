@@ -1,0 +1,18 @@
+name: English lab (temporary)
+on:
+  push:
+    branches: [claude/english-practice-b03zft]
+    paths: ["lab/**", ".github/workflows/tmp-english-lab.yml"]
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ["check lfm dev small same same+ ok ok+", "check llama dev same same+", "check llama dev ok ok+", "check lite dev same same+", "check lite dev ok ok+"]
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash lab/lab.sh ${{ matrix.v }}
