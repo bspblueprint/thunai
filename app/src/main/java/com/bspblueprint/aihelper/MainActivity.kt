@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
     private val pickPhoto = registerForActivityResult(ActivityResultContracts.PickVisualMedia()) { hub.addPhoto(it) }
     private val takePhoto = registerForActivityResult(ActivityResultContracts.TakePicture()) { hub.addShot(it) }
     private var afterMic: (() -> Unit)? = null
-    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterMic?.invoke(); afterMic = null }
+    private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) afterMic?.invoke(); afterMic = null; if (asksForTalk) { asksForTalk = false; hub.assistant.talk() } }
 
     private var afterCalendar: ((Boolean) -> Unit)? = null
     private val askCalendar = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { ok -> afterCalendar?.invoke(ok.isNotEmpty() && ok.values.all { it }); afterCalendar = null }
@@ -66,7 +66,20 @@ class MainActivity : ComponentActivity() {
         hub.askForContacts = null; afterContacts?.invoke(false); afterContacts = null; hub.answerContactsWhy(false)
         super.onDestroy()
     }
-    override fun onStart() { super.onStart(); hub.shown(true) }
-    override fun onStop() { hub.shown(false); super.onStop() }
-    override fun onResume() { super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading() }
+    override fun onStart() { super.onStart(); OnScreen.begin(this, hub) }
+    override fun onStop() { OnScreen.end(this, hub); super.onStop() }
+    override fun onResume() {
+        super.onResume(); hub.updater.checkQuietly(); hub.keepDownloading()
+        val a = hub.assistant
+        a.look(); hub.unlocked()
+        // called with the assistant button, or the microphone was allowed meanwhile in Android's settings
+        if (a.called || a.hurdle == Hurdle.Microphone && a.mayHear()) talk()
+    }
+
+    /** The live chat for the assistant button. Asks for the microphone the first time, and says so when it isn't allowed. */
+    private fun talk() {
+        hub.assistant.called = false
+        if (hub.assistant.mayHear()) hub.assistant.talk() else { asksForTalk = true; askMic.launch(Manifest.permission.RECORD_AUDIO) }
+    }
+    private var asksForTalk = false
 }

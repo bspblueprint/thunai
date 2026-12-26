@@ -68,4 +68,13 @@ class AgentTest {
         assertEquals(listOf("Torch on", "What's on my shopping list?"), parts("Torch on and what's on my shopping list?")); assertEquals(listOf("Add milk to my shopping list", "Remind me to call Ravi at 5 PM"), parts("Add milk to my shopping list and remind me to call Ravi at 5 PM"))
         for (q in listOf("Add milk and eggs to my shopping list", "Remind me to buy milk and call Ravi at 5 PM", "Set an alarm for 6 AM", "Set an alarm for 6 and 7 AM", "What is the time and frequency domain?", "Am I free between 3 and 5?", "Wake me at 6 AM and be happy")) assertNull(q, parts(q))
     }
+
+    @Test fun waitsOverTheLockScreen() {
+        listOf(
+            "When is the next meeting?", "Am I free at 5 PM?", "What's on this week?", "What's on tomorrow?", "Add milk to the shopping list", "Read the shopping list", "What's on the shopping list?", "Call Amma", "Turn on the torch",
+            "Set the volume to 40 percent", "Open the Wi-Fi settings", "ஷாப்பிங் லிஸ்ட்ல பால் சேர்", "அம்மாவுக்கு கால் பண்ணு", "Turn on the torch and add milk to the shopping list",
+        ).forEach { assertTrue(it, Jobs.waits(it, now, emptyList())) }
+        listOf("What is the capital of France?", "Split 2400 among 5 people", "What is a device tree?", "Who wrote the Thirukkural?", "Tell me a short story about a crow.", "Which command lists the I2C buses?", "What time is it?")
+            .forEach { assertFalse(it, Jobs.waits(it, now, emptyList())) }
+    }
 }

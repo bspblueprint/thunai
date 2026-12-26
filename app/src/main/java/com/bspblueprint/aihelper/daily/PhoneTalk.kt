@@ -59,6 +59,7 @@ object PhoneTalk {
     )
     private val setPages = pages.map { (p, w) -> p to listOf(
         r("^$POLITE(?:$ON|$OFF|set|put|connect|disconnect|toggle|switch)(?: on| off| to| to the| it on| it to)? $THE(?:$w)(?: on| off)?$PLACE$END"), r("^$POLITE(?:put|set|keep|switch|make|turn) $THE(?:phone|mobile|it|ringer)? ?(?:on|to|in|into)? ?$THE(?:$w)$END"), r("^$POLITE$THE(?:$w),? (?:on|off)$END"),
+        r("^$POLITE(?:open|show(?: me)?|go to|take me to) $THE(?:$w) settings?$PLACE$END"),
         r("^(?:$w) ?(?:ஐ|ஐத்)? ?(?:க்கு |ல )?(?:$TON|$TOFF|மாத்$W|மாற்$W|வை$W)(?: $W)?$"),
     ) } + listOf(
         Page.Brightness to listOf(r("^$POLITE(?:increase|decrease|reduce|raise|lower|turn (?:up|down)|set|change|dim|make|adjust) $THE(?:screen(?:'s)? )?(?:brightness|screen|display)(?: brightness)?(?: up| down| brighter| darker| dimmer| (?:to )?[0-9]{1,3} ?(?:%|percent)?| to (?:full|max|low|minimum|maximum))?$PLACE$END"), r("^$POLITE(?:screen )?brightness (?:up|down|full|low|[0-9]{1,3} ?%?)$END"), r("^(?:ஸ்கிரீன் |திரை )?(?:பிரைட்னஸ்|ப்ரைட்னஸ்|வெளிச்சம்|வெளிச்சத்தை|brightness) ?(?:ஐ)? ?(?:கூட்$W|குறை$W|அதிக$W|கம்மி$W|ஏத்$W)(?: $W){0,2}$")),

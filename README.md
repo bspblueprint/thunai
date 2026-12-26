@@ -44,6 +44,7 @@ Thunai (Tamil for "companion") is a general AI assistant for Android that runs a
 - **Tamil in the live chat:** speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English (what to buy with an amount works in Tamil too), and Thunai says so instead of making a number up.
 - **Past chats** are kept on the phone, in the side panel.
 - **Updates itself** from this project's GitHub releases. Android asks before it installs.
+- **Opens with the power button:** choose Thunai as the phone's default assistant, and holding the power button, or swiping up from a lower corner, opens the live chat, already listening. See "The assistant button".
 
 Chats, notes, voice, your lists, your contacts and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
@@ -102,6 +103,18 @@ Money that is needed within three years gets no shares, but the advice to use a 
 Answers are read by the phone's own text-to-speech, in English and Tamil, with voices that work offline (`voice/PhoneVoice.kt`). Each sentence is read in its language. A sentence with any Tamil in it goes to the Tamil voice, which also reads English words. Settings › Voice lists every Tamil voice of the phone with a Play button; the one picked there reads Tamil in Thunai, whatever the phone's own setting says. Without a pick, a woman's voice speaks. Android doesn't tell who is speaking, so that comes from the names of Google's voices and, for any other voice, from how high it sounds (`voice/TamilVoices.kt`). A voice marked "Needs internet" sends the Tamil it reads to its maker; without internet, the voice on the phone reads. If the Tamil voice isn't on the phone, Thunai says so and opens Android's screen for downloading it. The voices of earlier versions (Piper and Kokoro) are deleted from the phone at the first start.
 
 `voice/SpokenText.kt` prepares the text: units become words ("50 ms", "100 MHz"), code is not read out, and no other word is left out. Names from U-Boot are said without their signs (`${kernel_addr_r}` is "kernel address r"), and the dash of an option is said ("i2cdetect dash l"). Under an answer that was read aloud stands how long it took until the first word was heard.
+
+## The assistant button
+
+Settings › Assistant button opens Android's own page for the default assistant. An app can't ask for this role with a question of its own. Choosing Thunai there means that the assistant before it, such as Gemini, no longer opens with the button; choose it again on the same page to go back.
+
+- **Nothing waits in the background.** Android takes a plain screen as an assistant ([its rules](https://source.android.com/docs/core/permissions/android-roles)), and `AssistActivity.kt` is one. The other way, a voice interaction service, would be kept running all day and would have to be the phone's speech to text for every other app. There is no wake word.
+- **The first words aren't lost.** `voice/EarlySound.kt` records from the moment the screen is there, while speech to text and the models are still being loaded.
+- **If it can't begin**, because the microphone isn't allowed or something isn't downloaded, a page says what is missing, with a button for it.
+- **Over the lock screen** a screen of its own shows a new live chat, without the earlier chats and the notes. It answers general questions and sums, the time, the date and the battery. Whatever is about the owner, opens an app, sets an alarm or needs live prices waits: Thunai asks for the code, and then does it (`Locked` in `Assistant.kt`). It ends when the screen goes off, or after 40 seconds without a word.
+- **What was on the screen** can be handed to an assistant by Android. Thunai doesn't read it.
+
+`tools/test-assistant.sh` tries it from outside on a test phone, with its power button.
 
 ## The live chat in other apps
 

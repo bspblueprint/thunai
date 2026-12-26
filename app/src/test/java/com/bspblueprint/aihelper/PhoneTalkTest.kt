@@ -21,7 +21,7 @@ class PhoneTalkTest {
     )
 
     @Test fun whatAndroidKeeps() = all(
-        "turn on wifi" to "open Wifi", "Turn off Wi-Fi" to "open Wifi", "switch on bluetooth" to "open Bluetooth", "bluetooth off" to "open Bluetooth", "turn on mobile data" to "open Data", "turn on aeroplane mode" to "open Aeroplane", "flight mode on" to "open Aeroplane", "put the phone on silent" to "open Quiet", "put my phone in vibrate mode" to "open Quiet", "turn on do not disturb" to "open Quiet", "increase the brightness" to "open Brightness", "set brightness to 50%" to "open Brightness", "turn on the hotspot" to "open Hotspot", "turn on battery saver" to "open Battery", "reduce the ringtone volume" to "open Ringtone",
+        "turn on wifi" to "open Wifi", "Turn off Wi-Fi" to "open Wifi", "switch on bluetooth" to "open Bluetooth", "bluetooth off" to "open Bluetooth", "Open the Wi-Fi settings" to "open Wifi", "open bluetooth settings" to "open Bluetooth", "turn on mobile data" to "open Data", "turn on aeroplane mode" to "open Aeroplane", "flight mode on" to "open Aeroplane", "put the phone on silent" to "open Quiet", "put my phone in vibrate mode" to "open Quiet", "turn on do not disturb" to "open Quiet", "increase the brightness" to "open Brightness", "set brightness to 50%" to "open Brightness", "turn on the hotspot" to "open Hotspot", "turn on battery saver" to "open Battery", "reduce the ringtone volume" to "open Ringtone",
         "வைஃபை ஆன் பண்ணு" to "open Wifi", "ப்ளூடூத் ஆஃப் பண்ணு" to "open Bluetooth", "போனை" to null,
     )
 

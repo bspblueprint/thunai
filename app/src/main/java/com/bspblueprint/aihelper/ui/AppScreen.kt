@@ -144,7 +144,9 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
                 }
             }
         }
-        AnimatedVisibility(hub.callOn, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        // over the lock screen it has a screen of its own
+        AnimatedVisibility(hub.callOn && !hub.locked, enter = fadeIn(), exit = fadeOut()) { CallScreen(hub) }
+        if (hub.assistant.hurdle != null) HurdleScreen(hub)
         }
         BackHandler(hub.callOn) { hub.endCall() }
         hub.contactsWhy?.let { ContactsWhy(it, hub::answerContactsWhy) }
@@ -240,6 +242,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             }
         }
         if (hub.askForTamil) TamilVoiceOffer(hub)
+        AssistantOffer(hub) { openSettings(SettingsPart.Assistant) }
         VoiceLine(hub)
         InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
     }

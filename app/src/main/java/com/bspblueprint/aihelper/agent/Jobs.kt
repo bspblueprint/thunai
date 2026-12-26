@@ -38,4 +38,8 @@ object Jobs {
     fun known(q: String, now: PhoneNow, lists: List<String>): Boolean =
         ClockTalk.step(q, now) != null || DayTalk.asks(q, now, said = "1. ") != null || CalendarTalk.asks(q, now) is CalendarTalk.Ask.OnDay || ListTalk.wish(q, lists) != null ||
             CallTalk.wish(q) != null || PhoneTalk.wish(q) != null || AppNames.request(q)?.sure == true || DailySums.step(q, now) is DailySums.Step.Say || PhoneFacts.asks(q)
+
+    /** Whether [q] has to wait over the lock screen: it reads the calendar or a list, looks for a contact, changes the phone, or asks for two things at once. */
+    fun waits(q: String, now: PhoneNow, lists: List<String>): Boolean =
+        DayTalk.asks(q, now, said = "1. ") != null || CalendarTalk.asks(q, now) is CalendarTalk.Ask.OnDay || ListTalk.wish(q, lists) != null || CallTalk.wish(q) != null || PhoneTalk.wish(q) != null || split(q, now, lists) != null
 }
