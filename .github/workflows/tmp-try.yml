@@ -1,0 +1,36 @@
+name: try
+on: { push: { branches: [claude/google-speech-q7k2vd-try] } }
+permissions: { contents: read, actions: read }
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: Thunai-phone-test, path: phone, run-id: 52080911996, github-token: "${{ github.token }}" }
+      - name: Start Android 15
+        run: |
+          sudo chmod 666 /dev/kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          image="system-images;android-35;google_apis;x86_64"
+          yes | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_7 --force
+          printf 'hw.ramSize=6144\nhw.cpu.ncore=4\n' >> "$ANDROID_AVD_HOME/phone.avd/config.ini"
+          nohup emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+          timeout 400 adb wait-for-device
+          timeout 400 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 2; done'
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+      - name: Try
+        run: |
+          p=com.bspblueprint.aihelper; t=$p.test/androidx.test.runner.AndroidJUnitRunner
+          adb install -r phone/app.apk; adb install -r phone/test.apk; adb logcat -G 8M
+          adb shell dumpsys package com.google.android.as | grep -i "INTERNET\|sharedUser" | head || true
+          adb shell cmd appops get $p.test RECORD_AUDIO; adb shell cmd appops get $p RECORD_AUDIO
+          run() { echo "=== $1"; adb logcat -c; timeout 150 adb shell am instrument -w -e class $p.GoogleOnPhoneTest $t | grep -E "^[0-9]\)|^OK|Tests run|Error:"; adb logcat -d | grep -iE "PermissionChecker|AppOps.*(RECORD|aihelper)|RecognitionService|SpeechRecogn|on the phone:|AiHelperTest.*google:|StandIn" | tail -50 | cut -c1-330; }
+          run "as it is"
+          adb shell cmd appops get $p.test RECORD_AUDIO; adb shell cmd appops get $p RECORD_AUDIO
+          adb shell cmd appops set --uid $p.test RECORD_AUDIO allow; run "the test app always"
+          adb shell cmd appops set --uid $p RECORD_AUDIO allow; run "both always"
+          adb shell cmd appops set --uid $p.test RECORD_AUDIO foreground; adb shell cmd appops set --uid $p RECORD_AUDIO foreground
+          (sleep 4; adb shell am start -n $p/.MainActivity) & run "with the screen"
