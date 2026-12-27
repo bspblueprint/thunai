@@ -14,8 +14,8 @@ object Skills {
     /** [short] is for the model, and [says] and [tamil] for the user. */
     enum class Skill(words: String, val short: String, val says: String, val tamil: String) {
         Alarm("alarms?|wake me(?: up)?|அலார[\\p{L}\\p{M}]*", "set alarms (\"Set an alarm for 6 AM\")",
-            "I can set alarms in the phone's Clock app and tell you when the next one rings. Say, for example, \u201cSet an alarm for 6 AM\u201d. Android lets only you change or delete one, in the Clock app.",
-            "போனின் Clock app இல் அலாரம் வைக்கவும், அடுத்த அலாரம் எப்போது என்று சொல்லவும் என்னால் முடியும். \u201cகாலை 6 மணிக்கு அலாரம் வை\u201d என்று சொல்லுங்கள். அலாரத்தை மாற்றுவதும் நீக்குவதும் Clock app இல் உங்களால் மட்டுமே முடியும்."),
+            "I can set alarms in the phone's Clock app, turn the next one off and tell you when it rings. Say, for example, \u201cSet an alarm for 6 AM\u201d or \u201cTurn off the 6 AM alarm\u201d. Only you can change or delete one, in the Clock app.",
+            "போனின் Clock app இல் அலாரம் வைக்கவும், அடுத்த அலாரத்தை ஆஃப் செய்யவும், அது எப்போது என்று சொல்லவும் என்னால் முடியும். \u201cகாலை 6 மணிக்கு அலாரம் வை\u201d அல்லது \u201cகாலை 6 மணி அலாரத்தை ஆஃப் பண்ணு\u201d என்று சொல்லுங்கள். அலாரத்தை மாற்றுவதும் நீக்குவதும் Clock app இல் உங்களால் மட்டுமே முடியும்."),
         Timer("timers?|டைமர்[\\p{L}\\p{M}]*", "start timers (\"Set a timer for 10 minutes\")", "I can start a timer in the phone's Clock app. Say, for example, \u201cSet a timer for 10 minutes\u201d.", "போனின் Clock app இல் டைமர் வைக்க என்னால் முடியும். \u201c10 நிமிடத்துக்கு டைமர் வை\u201d என்று சொல்லுங்கள்."),
         Reminder("remind(?:ers?| me)|tasks?|ரிமைண்டர்[\\p{L}\\p{M}]*|நினைவூட்ட[\\p{L}\\p{M}]*|ஞாபகப்படுத்த[\\p{L}\\p{M}]*", "add reminders to the phone's calendar (\"Remind me to call the bank tomorrow at 5 PM\")",
             "I can put a reminder in your phone's calendar. Say, for example, \u201cRemind me to call the bank tomorrow at 5 PM\u201d.", "உங்கள் போனின் காலண்டரில் நினைவூட்டலைச் சேர்க்க என்னால் முடியும். \u201cநாளை மாலை 5 மணிக்கு பேங்குக்கு போன் பண்ண ஞாபகப்படுத்து\u201d என்று சொல்லுங்கள்."),

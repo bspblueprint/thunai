@@ -20,7 +20,7 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Android asks before it installs a new version. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
-    <!-- "Set an alarm for 6 AM": hands it to the phone's Clock app. Android doesn't ask about this one. -->
+    <!-- "Set an alarm for 6 AM" and "turn off the 6 AM alarm": hands it to the phone's Clock app. Android doesn't ask about this one. -->
     <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- "Remind me to call the bank tomorrow at 5 PM": Android asks the first time you want one.
          "What's my day?" and the morning brief: the events of that one day are read, and nothing of them leaves the phone, is logged or is given to a model. -->
@@ -43,6 +43,9 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DISMISS_ALARM" />
         </intent>
         <intent>
             <action android:name="android.intent.action.MAIN" />

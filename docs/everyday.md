@@ -26,7 +26,9 @@ The self-test asks five questions about this, with made-up events. It doesn't re
 
 ## Alarms and timers
 
-Say "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. Changing and stopping them is done in the Clock app. No model is needed.
+Say "set an alarm for 6 AM", "wake me up every weekday at 6:30 AM to go for a walk", "set a timer for 10 minutes", or the same in Tamil ("காலை 6 மணிக்கு அலாரம் வை"), typed or spoken. They go into the phone's own Clock app, which rings them. If the time isn't clear ("6"), Thunai asks: morning or evening? It says exactly what was set, and "set" only when Android shows the alarm. Android's Clock app takes a single alarm only for the next 24 hours, so for a later day Thunai offers a reminder in the calendar. No model is needed.
+
+"Turn off the 6 AM alarm", "clear the alarm 7 AM tomorrow" or "காலை 7 மணி அலாரத்தை ஆஃப் பண்ணு" turns an alarm off in the Clock app, which then comes to the front. Without a time, Thunai asks about the next one. The Clock app turns off only the next ring at that time (within 24 hours), so another day is asked about, and a repeating alarm stays on for its other days. The Clock app doesn't answer, so Thunai says "turned off" only when the alarm was the next one Android showed and it is gone afterwards; otherwise it says what it couldn't check. Changing and snoozing alarms, stopping timers and turning off all of them at once are done in the Clock app. Google's Clock app was tried on virtual phones; other makers' clocks, such as Realme's, weren't.
 
 ## Tasks and reminders
 

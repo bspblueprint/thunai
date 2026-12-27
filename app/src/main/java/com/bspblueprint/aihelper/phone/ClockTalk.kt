@@ -9,7 +9,7 @@ import com.bspblueprint.aihelper.phone.Times.Heard
 import java.util.Calendar
 
 /**
- * Understands "set an alarm for 6 AM", "set a timer for 10 minutes" and "remind me to call the bank tomorrow at 5 PM", and says what was set. A wrong time is worse than no alarm, so
+ * Understands "set an alarm for 6 AM", "turn off the 6 AM alarm", "set a timer for 10 minutes" and "remind me to call the bank tomorrow at 5 PM", and says what was done. A wrong time is worse than no alarm, so
  * anything that isn't clear is asked about. The Clock app itself is in [Clock], the calendar in [TaskCalendar]. A plain rule, free of Android, in English and Tamil.
  */
 object ClockTalk {
@@ -20,6 +20,8 @@ object ClockTalk {
         data class Timer(val seconds: Int, val label: String = "") : Act
         /** [at] is the time, or midnight at the beginning of the day when it is only for a day. */
         data class Task(val title: String, val at: Long, val timed: Boolean, val days: Set<Int> = emptySet()) : Act
+        /** The alarm that rings next at that time of day, at [at], is turned off. */
+        data class Off(val at: Long, val hour: Int, val minute: Int) : Act
     }
 
     /** Android's page where the sync of the Google calendar is turned on. */
@@ -37,6 +39,8 @@ object ClockTalk {
         /** The task is in the Google calendar of a phone that doesn't sync it. */ NotSynced,
         /** No Clock app, or no Google calendar on the phone. */ NoApp,
         Refused,
+        /** The alarm was on, and Android doesn't show it any more. */ TurnedOff,
+        /** Android shows no alarm on for that time. */ NotOn,
         /** The calendar wasn't allowed. */ NotAllowed,
         /** Thunai isn't on the screen, and Android opens nothing then. */ Behind,
     }
@@ -44,7 +48,7 @@ object ClockTalk {
     /** What is wanted, as far as it was said. */
     data class Wish(val kind: Kind, val heard: Heard, val label: String, val tamil: Boolean, /** "Remind me" needs a time, a task only a day. */ val reminds: Boolean = false, /** After midnight it was asked which day "tomorrow" is. */ val sureDay: Boolean = false) { val timer get() = kind == Kind.Timer }
     /** After a question. [yes] is what a plain "yes" would mean. [asked] is the question, by which one knows whether it was the last thing said. */
-    data class Pending(val wish: Wish, val asked: String, val yes: Wish? = null, /** Then "yes" opens this. */ val opens: Act? = null, /** The day that is about to begin, when "tomorrow" was said after midnight. [wish] is the day after it. */ val sooner: Wish? = null)
+    data class Pending(val wish: Wish, val asked: String, val yes: Wish? = null, /** Then "yes" opens this. */ val opens: Act? = null, /** The day that is about to begin, when "tomorrow" was said after midnight. [wish] is the day after it. */ val sooner: Wish? = null, /** It asks about turning an alarm off. */ val off: Boolean = false)
 
     sealed interface Step {
         data class Do(val act: Act, val tamil: Boolean) : Step
@@ -71,8 +75,14 @@ object ClockTalk {
     /** Then the text is about wording, or a question, or somebody's program. */
     private val notThis = r("$B(?:how|why|what|which|when|where|who|does|did|explain|correct|grammar|rephrase|translate|translation|sentence|don'?t|do not|never|எப்படி|என்ன|ஏன்|எப்போது|எப்போ|எத்தனை|எந்த|யார்|வைக்காதே|வேண்டாம்|epdi|eppadi|enna|venam|vendam)$E")
     private val work = r("$B(?:code|linux|kernel|driver|register|interrupts?|irq|rtc|rtcwake|stm32|mcu|board|chip|timerfd|function|api|program|script|commands?|k?hz|mhz|ms|us|ns|µs|microseconds?|milliseconds?|nanoseconds?|python|java|javascript|kotlin|c|bash|cron|systemd|u-?boot|zephyr|freertos|hrtimer|watchdog|threads?|callback|prescaler|counter|pwm|gpio|peripheral|hardware|device tree|dts|app|excel|bootdelay|bootcmd|variable)$E")
-    private val undo = r("^${POLITE}(?:cancel|delete|remove|stop|turn off|switch off|disable|dismiss|snooze|change|clear|off|edit|move)$E.{0,40}$B(?:$ALARM|$TIMER)$E.{0,30}$|$B(?:$ALARM|$TIMER)$E.{0,20}$B(?:cancel|off|stop|delete|ரத்து|நீக்[\\p{L}\\p{M}]*|நிறுத்[\\p{L}\\p{M}]*|கேன்சல்|ஆஃப்|ஆப்|அணை[\\p{L}\\p{M}]*|எடுத்[\\p{L}\\p{M}]*|மாத்[\\p{L}\\p{M}]*|மாற்[\\p{L}\\p{M}]*)$E.{0,15}$")
+    /** Turning one off, which the Clock app takes. Changing or snoozing it, it doesn't. */
+    private val offWords = r("$B(?:cancel|delete|remove|stop|disable|deactivate|dismiss|clear|off|get rid of|ரத்து|நீக்[\\p{L}\\p{M}]*|நிறுத்[\\p{L}\\p{M}]*|கேன்சல்|ஆஃப்|ஆப்|அணை[\\p{L}\\p{M}]*|எடுத்[\\p{L}\\p{M}]*)$E")
+    private val changeWords = r("$B(?:change|edit|move|shift|snooze|reschedule|postpone|update|reset|மாத்[\\p{L}\\p{M}]*|மாற்[\\p{L}\\p{M}]*)$E")
+    private val everyOne = r("$B(?:all|every|each|both|alarms|எல்லா[\\p{L}\\p{M}]*|அனைத்து)$E")
+    private val whichIsSet = r("$B(?:which|that) (?:(?:is|was|i|i have|i had) )?set$E")
+    private val undo = r("^${POLITE}(?:cancel|delete|remove|stop|turn off|switch off|disable|deactivate|dismiss|snooze|change|clear|off|edit|move|get rid of|shift|reschedule|postpone|update|reset)$E.{0,40}$B(?:$ALARM|$TIMER)$E.{0,80}$|$B(?:$ALARM|$TIMER)$E.{0,20}$B(?:cancel|off|stop|delete|ரத்து|நீக்[\\p{L}\\p{M}]*|நிறுத்[\\p{L}\\p{M}]*|கேன்சல்|ஆஃப்|ஆப்|அணை[\\p{L}\\p{M}]*|எடுத்[\\p{L}\\p{M}]*|மாத்[\\p{L}\\p{M}]*|மாற்[\\p{L}\\p{M}]*)$E.{0,15}$")
     private val yes = r("^(?:yes|yeah|yep|ya|yup|ok|okay|sure|correct|right|do it|please do|set it|ஆமா|ஆமாம்|ஆம்|சரி|ஓகே|aama|ama|seri|sari|haan)(?:[ ,]+(?:please|do it|do that|set it|sure|வை|பண்ணு|vai|pannu|பண்ணுங்க|வைங்க))*$")
+    private val offIt = r("^(?:(?:yes|ok|okay)[ ,]+)?(?:please )?(?:(?:turn|switch) (?:it|that)(?: one)? off|(?:turn|switch) off(?: (?:it|that)(?: one)?)?|cancel it|ஆஃப் (?:பண்ணு|செய்)[\\p{L}\\p{M}]*)(?: please)?$")
     private val no = r("^(?:no|nope|nah|cancel|stop|leave it|never ?mind|forget it|not now|don'?t|don'?t set it|no need|வேண்டாம்|இல்லை|இல்ல|விடு|venam|vendam|illa)(?:[ ,]+(?:thanks|thank you|cancel|leave it|it|வேண்டாம்|விடு))*$")
 
     private fun isTamil(q: String) = q.any { it in '\u0B80'..'\u0BFF' }
@@ -91,11 +101,72 @@ object ClockTalk {
     }
 
     private fun plainStep(q: String, now: PhoneNow): Step? {
-        if (undo.containsMatchIn(q) && !work.containsMatchIn(q) && !notThis.containsMatchIn(q)) return Step.Say(
-            if (isTamil(q)) "அலாரத்தையும் டைமரையும் என்னால் வைக்க மட்டுமே முடியும். மாற்றவோ நிறுத்தவோ Clock app ஐ திறக்கவும்." else "I can set alarms and timers, but not change or stop them. Say \u201copen Clock\u201d to do that there.",
+        // "the alarm which is set for 6" asks nothing
+        val said = q.replace(whichIsSet, "set")
+        if (undo.containsMatchIn(said) && !work.containsMatchIn(said) && !notThis.containsMatchIn(said)) return turnOff(said, now) ?: Step.Say(
+            if (isTamil(q)) "அலாரத்தை என்னால் வைக்கவும் ஆஃப் செய்யவும் முடியும், மாற்ற முடியாது. டைமரை நிறுத்தவும் முடியாது. அதற்கு Clock app ஐ திறக்கவும்." else "I can set an alarm or turn one off, but not change one, and I can't stop a timer. Say \u201copen Clock\u201d to do that there.",
         )
         if (TaskTalk.beyond(q)) return Step.Say("I can add tasks and reminders to your calendar and read out one day of it, but not change or delete them. Ask \u201cWhat's on my calendar today?\u201d, or say \u201copen Calendar\u201d to see them all.")
         return anyWish(q, now)?.let { go(it, now) }
+    }
+
+    // ---- turning one off ----
+    /** "Turn off the alarm and set one" is two things. */
+    private val andSet = r("$B(?:and|then) (?:then )?(?:please )?(?:set|create|add|make|schedule)$E")
+    private val offFiller = r("$B(?:alarms?(?: ?clock)?|அலார[\\p{L}\\p{M}]*|ஆலாரம்|அலரம்|turn|switch|the|my|that|this|a(?!\\.)|an|is|it|of|for|at|on|in|to|set|which|i|have|had|please|now|one(?! ?o'? ?clock)|next|upcoming|first|da|pa|ok|okay|அந்த|இந்த|என்|என்னோட|அடுத்த|பண்ணு[\\p{L}\\p{M}]*|செய்[\\p{L}\\p{M}]*|வை[\\p{L}\\p{M}]*|விடு[\\p{L}\\p{M}]*|pannu|pannunga)$E")
+
+    private fun keep(tamil: Boolean) = if (tamil) "சரி, அலாரங்களை எதுவும் செய்யவில்லை." else "Okay, I've left your alarms as they are."
+
+    /** "Clear the alarm 7 AM tomorrow". Null when [q] wants something else done to it than turning it off. */
+    private fun turnOff(q: String, now: PhoneNow): Step? {
+        if (!r("$B$ALARM$E").containsMatchIn(q) || r("$B$TIMER$E").containsMatchIn(q) || andSet.containsMatchIn(q) || changeWords.containsMatchIn(q) || !offWords.containsMatchIn(q)) return null
+        val tamil = isTamil(q)
+        if (everyOne.containsMatchIn(q)) return Step.Say(if (tamil) "ஒரு நேரத்தில் ஒரு அலாரத்தை மட்டுமே ஆஃப் செய்ய முடியும். எத்தனை மணி அலாரம் என்று சொல்லுங்கள், அல்லது Clock app ஐ திறக்கவும்." else "I turn off one alarm at a time. Say its time, or say \u201copen Clock\u201d.")
+        val s = q.replace(r("^$POLITE"), "").replace(offWords, " ").replace(offFiller, " ").replace(Regex("\\s+"), " ").trim()
+        val heard = Times.find(s, now.clock24, answer = true)
+        return off(heard, now, tamil, named = heard.clock == null && heard.rest.replace(around, "").any { it.isLetter() })
+    }
+
+    private fun offWish(tamil: Boolean, heard: Heard = Heard(null, null, null, "")) = Wish(Kind.Alarm, heard, "", tamil)
+
+    private fun off(h: Heard, now: PhoneNow, tamil: Boolean, /** It was called by a name, not by its time. */ named: Boolean = false): Step {
+        fun ask(text: String, act: Act? = null) = Step.Ask(text, Pending(offWish(tamil, h), text, opens = act, off = true))
+        if (h.several) return ask(if (tamil) "ஒரு நேரம் மட்டும் சொல்லுங்கள். எந்த அலாரம்?" else "That is more than one time. Which alarm?")
+        if (h.unclear) return ask(if (tamil) "நேரம் சரியாகப் புரியவில்லை. எத்தனை மணி அலாரம்?" else "I didn't get the time clearly. Which alarm, and is it AM or PM?")
+        var clock = h.clock
+        if (clock == null) {
+            if (named) return ask(if (tamil) "அந்த அலாரம் எத்தனை மணிக்கு?" else "For what time is that alarm set?")
+            val at = now.alarm?.takeIf { it > now.time } ?: return Step.Say(if (tamil) "ஆன் ஆக இருக்கும் அலாரம் எதையும் Android காட்டவில்லை. Clock app இல் பார்க்கவும்." else "Android shows no alarm that is on, so there is nothing for me to turn off. Say \u201copen Clock\u201d to look.")
+            val c = calendar(now, at)
+            return ask(
+                if (tamil) "அடுத்த அலாரம் ${day(now, at, true)} ${tamilTime(now, at)} மணிக்கு. அதை ஆஃப் செய்யட்டுமா?" else "The next alarm rings at ${PhoneFacts.time(now, at)} ${day(now, at, false)}. Should I turn it off?",
+                Act.Off(at, c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE)),
+            )
+        }
+        if (clock.half == null) {
+            // the next alarm settles it
+            val c = now.alarm?.let { calendar(now, it) }
+            clock = both(clock).singleOrNull { c != null && it.hour == c.get(Calendar.HOUR_OF_DAY) && it.minute == c.get(Calendar.MINUTE) }
+                ?: both(clock).singleOrNull() ?: return ask(if (tamil) halvesTamil(clock) else halves(clock))
+        }
+        val at = next(clock.hour, clock.minute, now)
+        val act = Act.Off(at, clock.hour, clock.minute)
+        // the Clock app turns off only the next one at that time: another day isn't taken for it
+        val day = h.day
+        val c = calendar(now, at)
+        val fits = when (day) {
+            null -> true
+            is Day.In -> c.get(Calendar.DAY_OF_YEAR) == calendar(now).apply { add(Calendar.DAY_OF_MONTH, day.days) }.get(Calendar.DAY_OF_YEAR)
+            is Day.Weekday -> c.get(Calendar.DAY_OF_WEEK) == day.day
+            is Day.Date -> c.get(Calendar.DAY_OF_MONTH) == day.day && (day.month == null || c.get(Calendar.MONTH) == day.month)
+            is Day.Every -> false
+        }
+        if (!fits) return ask(
+            if (tamil) "அடுத்த ${tamilTime(now, at)} மணி அலாரத்தை மட்டுமே என்னால் ஆஃப் செய்ய முடியும். அது ${day(now, at, true)}. அதை ஆஃப் செய்யட்டுமா?"
+            else "I can turn off only the next ${PhoneFacts.time(now, at)} alarm, which is ${day(now, at, false)}. Should I turn that one off?",
+            act,
+        )
+        return Step.Do(act, tamil)
     }
 
     private fun anyWish(q: String, now: PhoneNow) = (if (any.containsMatchIn(q)) wish(q, now) else null) ?: TaskTalk.wish(q, now)
@@ -156,6 +227,18 @@ object ClockTalk {
     /** What [q] means after a question of the app's own. Null when it is about something else. */
     private fun answered(q: String, p: Pending, now: PhoneNow): Step? {
         val w = p.wish
+        if (p.off) {
+            if (p.opens != null && (yes.matches(q) || offIt.matches(q))) return Step.Do(p.opens, w.tamil)
+            if (no.matches(q)) return Step.Say(keep(w.tamil || isTamil(q)))
+            // a new request, to turn off or to set. "The 7 AM alarm" is an answer, and must not set one
+            if (q.length > 40 || starts.containsMatchIn(q) || wake.containsMatchIn(q) || put.containsMatchIn(q) || undo.containsMatchIn(q)) return null
+            // "7 AM", "the morning one"
+            val h = Times.find(q.replace(offFiller, " "), now.clock24, answer = true)
+            if (h.rest.replace(around, "").isNotBlank()) return null
+            val old = w.heard
+            val clock = h.clock?.let { if (it.half == null) Times.withPart(it, h.part ?: old.part) else it } ?: old.clock?.takeIf { h.part != null }?.let { Times.withPart(it, h.part) } ?: return null
+            return off(h.copy(clock = clock, day = h.day ?: old.day), now, w.tamil)
+        }
         if (no.matches(q)) return Step.Say(if (w.tamil || isTamil(q)) "சரி, எதுவும் வைக்கவில்லை." else if (w.kind == Kind.Task) "Okay, I haven't added anything." else "Okay, I haven't set anything.")
         if (p.opens != null) return if (yes.matches(q) || r("^(?:please )?open (?:it|them|the (?:sync )?settings|sync settings|(?:google |the )*calendar(?: app)?)(?: please)?$").matches(q)) Step.Do(p.opens, w.tamil) else null
         if (p.sooner != null) {
@@ -202,6 +285,7 @@ object ClockTalk {
     fun offer(act: Act, now: PhoneNow, tamil: Boolean): String = when (act) {
         is Act.Alarm -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d ${tamilTime(now, act.at)} மணிக்கு அலாரம்" else "an alarm for ${PhoneFacts.time(now, act.at)} $d" }
         is Act.Timer -> if (tamil) "${long(act.seconds, true, forIt = true)} டைமர்" else "a timer for ${long(act.seconds, false)}"
+        is Act.Off -> if (tamil) "${day(now, act.at, true)} ${tamilTime(now, act.at)} மணி அலாரத்தை ஆஃப்" else "the ${PhoneFacts.time(now, act.at)} alarm off"
         is Act.Task -> { val d = if (act.days.isEmpty()) day(now, act.at, tamil) else every(act.days, tamil); if (tamil) "$d${if (act.timed) " ${tamilTime(now, act.at)} மணிக்கு" else ""} \u201c${act.title}\u201d நினைவூட்டல்" else "a reminder, \u201c${act.title}\u201d, ${if (act.timed) PhoneFacts.time(now, act.at) + " " else ""}$d" }
         else -> ""
     }
@@ -369,7 +453,8 @@ object ClockTalk {
     }
 
     /** What is said after the Clock app was asked. "Set" only when Android shows it, or, for a timer, took it. */
-    fun done(act: Act, how: Result, now: PhoneNow, tamil: Boolean): String {
+    fun done(act: Act, how: Result, now: PhoneNow, tamil: Boolean, /** The next alarm that Android shows after an alarm was to be turned off. */ next: Long? = null): String {
+        if (act is Act.Off) return doneOff(act, how, now, tamil, next)
         if (act is SyncPage) return if (how != Result.Taken) (if (tamil) "Android அந்தப் பக்கத்தைத் திறக்கவில்லை." else "Android didn't let me open that page. It is in Android's settings, under Passwords and accounts.")
             else if (tamil) "Sync settings திறக்கிறேன். உங்கள் Google account ஐத் தட்டி, Calendar ஐ ஆன் செய்து, ஒரு நிமிடம் கழித்து மீண்டும் கேளுங்கள்." else "Opening the sync settings. Tap your Google account, turn on Calendar, wait a minute, then ask me again."
         if (act is CalendarApp) return if (how != Result.Taken) (if (tamil) "Google Calendar app ஐத் திறக்க முடியவில்லை." else "I couldn't open the Google Calendar app. Is it on this phone?")
@@ -392,8 +477,28 @@ object ClockTalk {
             Result.Hidden -> if (tamil) "$what Clock app இல் வைத்தேன். அதற்கு முன் வேறு ஒரு அலாரம் இருக்கிறது, அதனால் என்னால் சரிபார்க்க முடியவில்லை." else "I gave the Clock app $an for $whenIs. Another alarm rings before it, so I can't see it to check."
             Result.Missing, Result.NotSynced -> if (tamil) "$what வைக்க Clock app இடம் சொன்னேன், ஆனால் அது இன்னும் தெரியவில்லை. Clock app இல் சரிபார்க்கவும்." else "I asked the Clock app for $an at $whenIs, but Android doesn't show it yet. Please check it in the Clock app."
             Result.NoApp -> if (tamil) "இந்த போனில் அலாரம் வைக்கும் Clock app கிடைக்கவில்லை." else "I can't find a Clock app on this phone that takes ${if (act is Act.Alarm) "alarms" else "timers"}, so nothing is set."
-            Result.Refused, Result.NotAllowed -> if (tamil) "Android அதை அனுமதிக்கவில்லை. எதுவும் வைக்கவில்லை." else "Android didn't let me do that, so nothing is set."
+            Result.Refused, Result.NotAllowed, Result.TurnedOff, Result.NotOn -> if (tamil) "Android அதை அனுமதிக்கவில்லை. எதுவும் வைக்கவில்லை." else "Android didn't let me do that, so nothing is set."
             Result.Behind -> if (tamil) "Thunai திரையில் திறந்திருக்கும்போது மட்டுமே என்னால் அதை வைக்க முடியும். எதுவும் வைக்கவில்லை." else "Android lets me do that only while Thunai is open on the screen, so nothing is set. Open Thunai and ask me again."
+        }
+    }
+
+    /** "Turned off" only when the alarm was the next one and Android doesn't show it afterwards. */
+    private fun doneOff(act: Act.Off, how: Result, now: PhoneNow, tamil: Boolean, next: Long?): String {
+        val time = if (tamil) tamilTime(now, act.at) else PhoneFacts.time(now, act.at)
+        val on = day(now, act.at, tamil)
+        fun at(t: Long) = if (tamil) "${day(now, t, true)} ${tamilTime(now, t)} மணிக்கு" else "${PhoneFacts.time(now, t)} ${day(now, t, false)}"
+        // it rings at the same time on a later day
+        val again = next?.takeIf { calendar(now, it).let { c -> c.get(Calendar.HOUR_OF_DAY) == act.hour && c.get(Calendar.MINUTE) == act.minute } }
+        return when (how) {
+            Result.TurnedOff -> if (tamil) "$on $time மணி அலாரத்தை ஆஃப் செய்துவிட்டேன்.${if (again != null) " அது மீண்டும் வரும் அலாரம்: ${at(again)} மறுபடியும் அடிக்கும்." else ""}"
+                else "Turned off the $time alarm for $on." + if (again != null) " It repeats, so it rings again at ${at(again)}." else " If it repeats, it stays on for its other days."
+            Result.NotOn -> if (next == null) { if (tamil) "ஆன் ஆக இருக்கும் அலாரம் எதையும் Android காட்டவில்லை, அதனால் எதுவும் மாற்றவில்லை. Clock app இல் பார்க்கவும்." else "Android shows no alarm that is on, so I changed nothing. Say \u201copen Clock\u201d to look." }
+                else if (tamil) "$time மணிக்கு ஆன் ஆக இருக்கும் அலாரத்தை Android காட்டவில்லை. அடுத்த அலாரம் ${at(next)}. எதுவும் மாற்றவில்லை." else "Android shows no alarm on for $time $on. The next one it shows is at ${at(next)}, so I changed nothing."
+            Result.Hidden -> if (tamil) "$time மணி அலாரத்தை ஆஃப் செய்ய Clock app இடம் சொன்னேன். அதற்கு முன் வேறு அலாரம் இருப்பதால் சரிபார்க்க முடியவில்லை. Clock app இல் பார்க்கவும்." else "I asked the Clock app to turn off the $time alarm. An earlier alarm hides it from me, so I can't check. Say \u201copen Clock\u201d to look."
+            Result.NoApp -> if (tamil) "அலாரத்தை ஆஃப் செய்யும் Clock app கிடைக்கவில்லை. Clock app ஐ திறந்து ஆஃப் செய்யவும்." else "I can't find a Clock app here that turns alarms off for me. Say \u201copen Clock\u201d to do it there."
+            Result.Behind -> if (tamil) "Thunai திரையில் திறந்திருக்கும்போது மட்டுமே என்னால் அதைச் செய்ய முடியும். அலாரம் இன்னும் ஆன் ஆக இருக்கிறது." else "Android lets me do that only while Thunai is open on the screen, so the alarm is still on."
+            Result.Refused, Result.NotAllowed -> if (tamil) "Android அதை அனுமதிக்கவில்லை. அலாரம் இன்னும் ஆன் ஆக இருக்கிறது." else "Android didn't let me do that, so the alarm is still on."
+            Result.Set, Result.Taken, Result.Missing, Result.NotSynced -> if (tamil) "$time மணி அலாரத்தை ஆஃப் செய்ய Clock app இடம் சொன்னேன், ஆனால் அது இன்னும் ஆன் ஆக இருக்கிறது. Clock app இல் ஆஃப் செய்யவும்." else "I asked the Clock app to turn off the $time alarm, but Android still shows it as on. Please turn it off in the Clock app."
         }
     }
 
@@ -412,7 +517,7 @@ object ClockTalk {
             Result.NoApp -> if (tamil) "இந்த போனின் Google காலண்டர் எனக்குத் தெரியவில்லை, அதனால் எதுவும் சேர்க்கவில்லை. Google Calendar app இல் Settings, General, “Share Google Calendar data with other apps” ஆன் ஆக இருக்க வேண்டும். Calendar sync உம் ஆன் ஆக இருக்க வேண்டும். Google Calendar ஐத் திறக்கட்டுமா?" else "Android shows me no Google calendar on this phone, so nothing is added. Two switches must be on: \u201cShare Google Calendar data with other apps\u201d in the Google Calendar app, under Settings, General, and Calendar sync for your Google account. Should I open Google Calendar?"
             Result.NotAllowed -> if (tamil) "காலண்டருக்கு அனுமதி இல்லாததால் எதுவும் சேர்க்கவில்லை." else "I can add it only if you allow the calendar, so nothing is added. Ask me again to allow it, or allow it in Android's settings for Thunai."
             Result.Behind -> if (tamil) "முதலில் Thunai ஐத் திறந்து காலண்டருக்கு அனுமதி கொடுங்கள். எதுவும் சேர்க்கவில்லை." else "Android has to ask you about the calendar first, and can do that only while Thunai is open. Nothing is added yet. Open Thunai and ask me again."
-            Result.Missing, Result.Refused -> if (tamil) "காலண்டர் அதை ஏற்கவில்லை. எதுவும் சேர்க்கவில்லை." else "The calendar didn't take it, so nothing is added."
+            Result.Missing, Result.Refused, Result.TurnedOff, Result.NotOn -> if (tamil) "காலண்டர் அதை ஏற்கவில்லை. எதுவும் சேர்க்கவில்லை." else "The calendar didn't take it, so nothing is added."
         }
     }
 }
