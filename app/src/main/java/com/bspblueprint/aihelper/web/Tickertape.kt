@@ -10,7 +10,7 @@ import java.net.URL
 interface KeyBox { fun load(): Access?; fun save(a: Access?) }
 
 /**
- * Reads companies' numbers from the owner's Tickertape account, over the server that Tickertape runs for AI apps (tickertape.in/mcp). It can only read, in two ways that don't
+ * Reads companies' numbers, and if allowed what the owner has, from their Tickertape account, over the server that Tickertape runs for AI apps (tickertape.in/mcp). It can only read, in two ways that don't
  * depend on each other: the sign-in asks for market data, and for the portfolio only when the owner wants that, but never for trades; and [READS] and [MINE] are the whole
  * list of tools that this code will ever call.
  */
@@ -59,6 +59,28 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
     fun years(r: Row): Fundamentals = numbers(r, income(r.id, "annual", 6), income(r.id, "interim", 6))
     fun warnings(r: Row): List<String> = readWarnings(read("in_stock_analysis_read", JSONObject().put("sid", r.id).put("sections", JSONArray(listOf("scorecard")))))
 
+    // ---------------- lists that are filtered and sorted, see [Screen] ----------------
+
+    /** At most ten of the companies that pass [match], sorted by [by]; [skip] leaves out the first ones. */
+    internal fun screen(match: JSONObject, universe: String?, by: String, up: Boolean, show: Collection<String>, skip: Int): Screened = TickertapeReader.screen(read("in_screen_stocks_read", JSONObject().apply { if (universe != null) put("universe", universe) }
+        .put("match", match.toString()).put("project", JSONArray((match.keys().asSequence().toList() + by + show).distinct())).put("sortBy", by).put("sortOrder", if (up) 1 else -1).put("limit", 10).apply { if (skip > 0) put("skip", skip) }))
+    /** The figures [show] of the companies with Tickertape's names [ids], ten at a time. */
+    internal fun figures(ids: List<String>, show: Collection<String>): List<ScreenRow> = ids.distinct().chunked(10).flatMap { some -> TickertapeReader.screen(read("in_screen_stocks_read", JSONObject().put("sids", JSONArray(some)).put("project", JSONArray(show.distinct())).put("limit", 10))).rows }
+    /** Tickertape's names for these NSE symbols. */
+    internal fun ids(symbols: List<String>): Map<String, String> = symbols.distinct().chunked(10).flatMap { some -> TickertapeReader.ids(read("in_resolve_sid_read", JSONObject().put("assetType", "stock").put("exchange", "NSE").put("identifiers", JSONArray(some.map { JSONObject().put("ticker", it) })))) }.toMap()
+    internal fun analysis(id: String): String = read("in_stock_analysis_read", JSONObject().put("sid", id).put("sections", JSONArray(listOf("scorecard", "checklists"))))
+    internal fun dividends(id: String): String = read("in_stock_corporate_read", JSONObject().put("type", "dividends").put("dividends", JSONObject().put("sid", id).put("count", 6)))
+    internal fun filings(id: String): String = read("in_stock_corporate_read", JSONObject().put("type", "announcements").put("announcements", JSONObject().put("sid", id).put("count", 5)))
+    internal fun peers(id: String): String = read("in_stock_ownership_read", JSONObject().put("sid", id).put("sections", JSONArray(listOf("peers"))).put("peerCount", 5))
+
+    // ---------------- what the owner has, or saved there ----------------
+
+    internal fun watchlists(): String = read("wl_list_read", JSONObject().put("assetClass", "SECURITY"))
+    internal fun savedScreens(): String = read("screener_saved_read", JSONObject().put("market", "IN").put("assetType", "security").put("entity", "screens").put("limit", 10))
+    internal fun flags(): String = read("pf_stocks_redflags_read", JSONObject())
+    internal fun diversification(): String = read("pf_stocks_diversification_read", JSONObject())
+    internal fun sectorSplit(): String = read("pf_portfolio_sector_exposure_read", JSONObject())
+
     /** One company of a search. [id] is Tickertape's own name for it. */
     class Row(val id: String, val company: Company, val sector: Sector?, internal val m: JSONObject) {
         internal fun n(k: String): Double? = m.optDouble(k).takeIf { !it.isNaN() }
@@ -70,10 +92,10 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
 
     companion object {
         /** The only tools that are ever called. Tickertape has others, which place orders or change lists; none of them can get in here by a question or an answer. */
-        val READS = setOf("in_screen_stocks_read", "in_stock_financials_read", "in_stock_analysis_read")
+        val READS = setOf("in_screen_stocks_read", "in_stock_financials_read", "in_stock_analysis_read", "in_resolve_sid_read", "in_stock_corporate_read", "in_stock_ownership_read")
 
-        /** The same, for what the owner has. Only called when the owner allowed that at the sign-in. */
-        val MINE = setOf("pf_stocks_holdings_read")
+        /** The same, for what the owner has or saved. Only called when the owner allowed their stocks to be read at the sign-in. */
+        val MINE = setOf("pf_stocks_holdings_read", "pf_stocks_redflags_read", "pf_stocks_diversification_read", "pf_portfolio_sector_exposure_read", "wl_list_read", "screener_saved_read")
 
         /** What the sign-in asks for so that the owner's shares can be read. */
         const val PORTFOLIO = "portfolio"

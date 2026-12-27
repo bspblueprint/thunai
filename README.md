@@ -45,6 +45,7 @@ Type it, tap the microphone, or tap the robot and just talk.
 - "ITC share price and fundamentals"
 - "I want to invest 25,000 today" or "25 ஆயிரம் ரூபாய் முதலீடு செய்ய வேண்டும்"
 - "Review my portfolio"
+- "IT stocks with P/E below 25, sorted by dividend" or "sort my stocks by gain" (with a Tickertape account)
 
 **The phone**
 
@@ -89,7 +90,7 @@ Thunai looks for new versions by itself; you find them in **Settings › About**
 
 **Only if you choose it:**
 
-- **A Tickertape account:** if you connect one, share searches go there, with the amount that you want to invest.
+- **A Tickertape account:** if you connect one, share searches and filters go there, with the amount that you want to invest.
 - **A Tamil voice marked "Needs internet":** the Tamil it reads aloud goes to its maker.
 
 A reminder is saved in your Google calendar, which your phone may sync with Google.

@@ -106,7 +106,11 @@ import com.bspblueprint.aihelper.voice.WhoHeard
 import com.bspblueprint.aihelper.voice.VoicePack
 import com.bspblueprint.aihelper.voice.WhichTongue
 import com.bspblueprint.aihelper.web.Found
+import com.bspblueprint.aihelper.web.Look
 import com.bspblueprint.aihelper.web.Lookup
+import com.bspblueprint.aihelper.web.Screen
+import com.bspblueprint.aihelper.web.ScreenAnswers
+import com.bspblueprint.aihelper.web.Yours
 import com.bspblueprint.aihelper.web.PlanAnswers
 import com.bspblueprint.aihelper.web.PlanCard
 import com.bspblueprint.aihelper.web.LockedFile
@@ -845,6 +849,9 @@ class Hub(private val app: Application) {
         // "Remember my stocks: ITC 10 at 400" is a list to go through, not a note
         val shares = MineQuestion.of(q)
         if (shares?.typed != null) { live(q, shares, aloud); return true }
+        // lists of shares and what else Tickertape tells, before the other lists of the app: "show my watchlist"
+        val tickerAsked = if (WebQuestion.isWriting(q)) null else ScreenAnswers.pointedAt(q, messages.lastOrNull { it.role == "assistant" }?.text) ?: WebQuestion.of(q, asked())?.takeIf { it is Screen || it is Look || it is Yours }
+        if (tickerAsked != null) { live(q, tickerAsked, aloud); return true }
         if (remember(q, aloud)) return true
         // two requests in one: both must be ones that the app knows
         // "how much battery and how much RAM is left" is one question
@@ -1187,12 +1194,13 @@ class Hub(private val app: Application) {
         val wait = if (long && aloud) scope.launch { sayAloud(PhoneVoice.sentences(if (l is Lookup.Mine) (if (tamil) "உங்கள் பங்குகள் ஒவ்வொன்றையும் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at each share you own. This takes a moment.") else if (tamil) "நிறுவனங்களின் கணக்குகளைப் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at the companies' numbers and today's prices. This takes a moment.")) }.also { speakJob = it } else null
         Web.planStep = { main.post { if (checking) checkingWhat = it } }
         val f = try { Web.find(l, brief = long && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
-        if (long) tapeLink.look()
+        val onTape = l is Screen || l is Look || l is Yours
+        if (long || onTape) tapeLink.look()
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
         f?.plan?.takeIf { it.picks.isNotEmpty() && !testing }?.let { store.lastPicks = it.left + it.picked }
-        if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
-        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan, review = f.review)
+        if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (onTape) "Tickertape" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
+        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = if (f.from.isEmpty()) "" else from(f), cards = f.cards, plan = f.plan, review = f.review, says = f.says)
     }
 
     // ---------- the owner's Tickertape account ----------

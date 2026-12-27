@@ -1,6 +1,8 @@
 package com.bspblueprint.aihelper.web
 
 import android.util.Log
+import org.json.JSONArray
+import org.json.JSONObject
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -23,7 +25,7 @@ import java.util.TimeZone
  */
 object Web {
     /** Null when nothing was found in time. [brief] gives the model less to read, for a live chat. */
-    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 75_000; is Lookup.Mine -> 120_000; is Lookup.Share -> 12_000; else -> 9000 }) {
+    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 75_000; is Lookup.Mine, is Yours -> 120_000; is Screen -> 45_000; is Look -> 30_000; is Lookup.Share -> 12_000; else -> 9000 }) {
         try { look(l, if (brief) 450 else 700, zone, clock24) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "web lookup", e); null }
     }
 
@@ -64,6 +66,161 @@ object Web {
         is Lookup.Plan -> plan(l, max < 700, zone, clock24)
         is Lookup.Mine -> review(l, max < 700, zone, clock24)
         is Lookup.NoSource, Lookup.WhichPlace -> null
+        is Screen -> screen(l, max, zone, clock24)
+        is Look -> one(l, zone, clock24)
+        is Yours -> yours(l, max, zone, clock24)
+    }
+
+    // ---------------- lists of shares, and what else Tickertape tells ----------------
+
+    private const val CONNECT = "For that I need your Tickertape account: open Settings, Shares, and tap Connect."
+    private const val CONNECT_MINE = "For that I need to read your stocks: open Settings, Shares, and choose \u201cConnect, with my stocks\u201d."
+    /** An answer that nothing was looked up for. */
+    private fun told(text: String) = Found(text, emptyList(), "", direct = text)
+    private fun answer(text: String, sent: String, says: String? = null) = Found(text, listOf("Tickertape"), sent, direct = text, says = says)
+    /** Tickertape's own reason, when it refuses one of the things that the owner has. */
+    private suspend fun <T> theirs(what: String, read: () -> T): Pair<T?, Found?> = try { blocking(read) to null } catch (e: SignInNeeded) { throw e } catch (e: java.io.IOException) {
+        Log.w("AiHelper", "tickertape", e); null to told("Tickertape didn't give $what just now. ${e.message.orEmpty().take(160)}".trim())
+    }
+
+    private suspend fun screen(l: Screen, max: Int, zone: TimeZone, clock24: Boolean): Found? {
+        val t = tickertape?.takeIf { it.connected }
+        if (t == null) {
+            // today's risers and fallers have headlines without an account
+            if (l.source == Source.Market && l.by == Metric.Return1D && l.conditions.isEmpty()) return look(Lookup.MoneyNews("top ${if (l.up) "losers" else "gainers"} stock market India today", "today's biggest moves"), max, zone, clock24)
+            return told(CONNECT)
+        }
+        return when (l.source) {
+            Source.Market -> market(t, l)
+            Source.Saved -> if (t.seesMine) saved(t, l) else told(CONNECT_MINE)
+            Source.Mine -> if (t.seesMine || typedShares().isNotBlank()) own(t, l) else told(CONNECT_MINE)
+            Source.Watchlist -> if (t.seesMine) own(t, l) else told(CONNECT_MINE)
+        }
+    }
+
+    private fun range(match: JSONObject, key: String, min: Double?, max: Double?) {
+        val o = match.optJSONObject(key) ?: JSONObject().also { match.put(key, it) }
+        min?.let { o.put("g", it) }; max?.let { o.put("l", it) }
+    }
+    /** The filters of [l] as Tickertape writes them, over those in [match]. */
+    internal fun filters(l: Screen, match: JSONObject = JSONObject()): JSONObject {
+        if (l.trades.isNotEmpty()) { match.remove("sector"); match.put("subindustry", JSONArray(l.trades.flatMap { t -> t.trades.map { it.first } }.distinct())) }
+        l.cap?.let { match.remove("mrktCapf"); range(match, "mrktCapf", it.min, it.max) }
+        // among all that are listed are many that hardly trade
+        if (l.universe == "" && match.optJSONObject("mrktCapf")?.has("g") != true) range(match, "mrktCapf", 500.0, null)
+        l.conditions.forEach { match.remove(it.metric.key); range(match, it.metric.key, it.min, it.max) }
+        return match
+    }
+    /** A company without the figure that a list is sorted by isn't in it, and isn't counted. */
+    private fun having(match: JSONObject, by: Metric) { if (match.optJSONObject(by.key)?.has("g") != true) range(match, by.key, if (by.aboveZero) 0.0 else -1e12, null) }
+
+    private suspend fun pages(t: Tickertape, l: Screen, match: JSONObject, universe: String?, by: String, up: Boolean, show: List<String>): Screened {
+        val rows = mutableListOf<ScreenRow>(); var total = 0
+        // Tickertape gives ten at a time
+        while (rows.size < l.count) {
+            val some = blocking { t.screen(match, universe, by, up, show, l.page * l.count + rows.size) }
+            total = some.total; rows += some.rows
+            if (some.rows.size < 10) break
+        }
+        return Screened(rows.take(l.count), total)
+    }
+
+    private val always = listOf("lastPrice", "subindustry")
+
+    private suspend fun market(t: Tickertape, l: Screen): Found {
+        val match = filters(l).also { having(it, l.by) }
+        val universe = if (l.universe == "") null else l.universe ?: Screen.USUAL
+        val got = pages(t, l, match, universe, l.by.key, l.up, always + l.conditions.map { it.metric.key })
+        val (text, says) = ScreenAnswers.say(l, got.rows, got.total)
+        return answer(text, l.words, says)
+    }
+
+    private suspend fun saved(t: Tickertape, l: Screen): Found? {
+        val (json, refused) = theirs("your saved screens") { t.savedScreens() }
+        if (json == null) return refused
+        val all = TickertapeReader.saved(json)
+        if (all.isEmpty()) return told("You have no saved screens on Tickertape.")
+        val one = TickertapeReader.named(all, l.saved) ?: return answer(savedList(all), "nothing but the request for your saved screens")
+        val match = filters(l, JSONObject(one.match.toString()))
+        val by = l.sort ?: Metric.entries.firstOrNull { it.key == one.sortBy }
+        val key = l.sort?.key ?: one.sortBy ?: Metric.Cap.key
+        val up = if (l.sort != null) l.ascending else one.up
+        if (l.sort != null) having(match, l.sort)
+        // the figures of its filters are shown with each company
+        val its = match.keys().asSequence().mapNotNull { k -> Metric.entries.firstOrNull { it.key == k && it != Metric.Cap } }.toList()
+        val got = pages(t, l, match, l.universe?.ifEmpty { null }, key, up, always + its.map { it.key })
+        val shown = l.copy(sort = by ?: Metric.Cap, ascending = up)
+        val (text, says) = ScreenAnswers.say(shown, got.rows, got.total, saved = one.title, also = its)
+        return answer(text, l.words, says)
+    }
+
+    private fun savedList(all: List<SavedScreen>) = "Your saved screens on Tickertape:\n" + all.mapIndexed { i, s -> "${i + 1}. ${s.title}" }.joinToString("\n") + "\nSay \u201crun my ${all[0].title} screen\u201d, or words from another name."
+
+    private suspend fun own(t: Tickertape, l: Screen): Found? {
+        val show = (listOf(l.by) + l.conditions.map { it.metric } + Metric.Price + Metric.Cap).filter { !it.mine }.map { it.key } + "subindustry"
+        val rows: List<ScreenRow>
+        if (l.source == Source.Watchlist) {
+            val (json, refused) = theirs("your watchlist") { t.watchlists() }
+            if (json == null) return refused
+            val ids = TickertapeReader.watched(json)
+            if (ids.isEmpty()) return told("Your Tickertape watchlist has no shares.")
+            rows = blocking { t.figures(ids.take(MOST_HELD), show) }
+        } else {
+            val mine = if (t.seesMine) blocking { t.mine() } else TypedShares.read(typedShares()).all
+            if (mine.isEmpty()) return told(ReviewAnswers.NOTHING)
+            val held = mine.take(MOST_HELD)
+            val rowsOf = blocking { val names = if (held.all { it.id != null }) emptyMap() else t.ids(held.filter { it.id == null }.map { it.company.symbol }); t.figures(held.mapNotNull { it.id ?: names[it.company.symbol] }, show) }
+            // what Tickertape has no figures for, as a fund, is still one of them
+            val known = rowsOf.map { it.symbol }.toSet()
+            rows = ScreenAnswers.own(rowsOf + held.filter { it.company.symbol !in known }.map { ScreenRow(it.company.symbol, it.company.name, it.id.orEmpty(), emptyMap()) }, held)
+        }
+        val passing = ScreenAnswers.pick(l, rows)
+        val without = if (l.conditions.isEmpty() && l.trades.isEmpty() && l.cap == null) rows.size - passing.size else 0
+        val (text, says) = ScreenAnswers.say(l, passing.drop(l.page * l.count).take(l.count), passing.size, note = if (without > 0) "$without without this figure aren't listed." else null)
+        return answer(text, l.words, says)
+    }
+
+    private val overview = Metric.entries.filter { !it.mine }.map { it.key }.let { all -> listOf("lastPrice", "mrktCapf", "ttmPe", "indpe", "pbr", "roe", "roce", "dbtEqt", "divDps", "5YrevChg", "epsGwth", "52wpct", "strown", "promShrPled", "upside", "breco").filter { it in all } } + "subindustry"
+
+    private suspend fun one(l: Look, zone: TimeZone, clock24: Boolean): Found? {
+        // without an account, or a company that Tickertape doesn't know: what Screener.in and Yahoo Finance have
+        suspend fun elsewhere(note: String) = shares(Lookup.Share(l.name, listOf(if (l.detail == Detail.Dividends) StockFact.Dividend else StockFact.Everything)), zone, clock24)?.let { f -> f.copy(text = "${f.text}\n$note", direct = "${f.text}\n$note") } ?: told(note)
+        val t = tickertape?.takeIf { it.connected } ?: return elsewhere("With your Tickertape account connected (Settings, Shares), I can show its scorecard, warnings, dividends, peers and filings too.")
+        val id = blocking { t.ids(listOf(l.symbol)) }[l.symbol] ?: return elsewhere("Tickertape doesn't have ${l.symbol}.")
+        val head = "${l.name} (${l.symbol}), ${l.detail.title} from Tickertape:"
+        val lines = when (l.detail) {
+            Detail.Overview -> coroutineScope {
+                val figures = async { soon(15_000) { blocking { t.figures(listOf(id), overview) } }?.firstOrNull() }
+                val analysis = async { soon(15_000) { blocking { TickertapeReader.analysis(t.analysis(id)) } } }
+                val f = figures.await()
+                listOfNotNull(f?.let { ScreenAnswers.figures(it, it.values[Metric.IndustryPe]) }) + analysis.await().orEmpty()
+            }
+            Detail.Dividends -> blocking { TickertapeReader.dividends(t.dividends(id)) }
+            Detail.Peers -> blocking { TickertapeReader.peers(t.peers(id)) }
+            Detail.Filings -> blocking { TickertapeReader.filings(t.filings(id)) }
+        }
+        if (lines.isEmpty()) return answer("Tickertape has no ${l.detail.title} for ${l.name} just now.", l.words)
+        val text = (listOf(head) + lines + "These are Tickertape's figures and judgements, not advice.").joinToString("\n")
+        return answer(text, l.words, says = lines.take(2).joinToString(" "))
+    }
+
+    private suspend fun yours(l: Yours, max: Int, zone: TimeZone, clock24: Boolean): Found? {
+        val t = tickertape?.takeIf { it.seesMine }
+        if (t == null) return when {
+            l.what == Account.Screens -> told(CONNECT_MINE)
+            // the review says where the money is and what to watch, also from a typed list
+            knowsShares -> review(Lookup.Mine(), max < 700, zone, clock24)
+            else -> told(ReviewAnswers.NOTHING)
+        }
+        val (text, refused) = theirs("that") {
+            when (l.what) {
+                Account.Flags -> TickertapeReader.flags(t.flags())
+                Account.Diversification -> TickertapeReader.diversification(t.diversification())
+                Account.Sectors -> TickertapeReader.sectors(t.sectorSplit())
+                Account.Screens -> TickertapeReader.saved(t.savedScreens()).let { if (it.isEmpty()) "You have no saved screens on Tickertape." else savedList(it) }
+            }
+        }
+        return if (text == null) refused else answer(text, l.words)
     }
 
     // ---------------- a plan for an investment ----------------

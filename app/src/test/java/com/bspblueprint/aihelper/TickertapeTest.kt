@@ -2,6 +2,10 @@ package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.web.Access
 import com.bspblueprint.aihelper.web.Begun
+import com.bspblueprint.aihelper.web.Found
+import com.bspblueprint.aihelper.web.Web
+import com.bspblueprint.aihelper.web.WebQuestion
+import kotlinx.coroutines.runBlocking
 import com.bspblueprint.aihelper.web.Http
 import com.bspblueprint.aihelper.web.KeyBox
 import com.bspblueprint.aihelper.web.Sector
@@ -91,9 +95,69 @@ class TickertapeTest {
     private fun Tickertape.connect(d: ServerSocket, mine: Boolean = false, wait: Long = 10_000, open: (String) -> Unit) { val (b, page) = begin(d.localPort, mine, wait); open(page); finish(d, b) }
     private fun signedIn(mine: Boolean = false) = tape().also { t -> SignIn.door().use { d -> t.connect(d, mine) { browser(it) } } }
 
+    // ---------------- lists, filtered and sorted ----------------
+
+    /** What the chat would show for [q], after the [earlier] questions, with this account. */
+    private fun ask(t: Tickertape, q: String, vararg earlier: String): Found {
+        Web.tickertape = t; val l = WebQuestion.of(q, earlier.toList()); assertTrue(q, l != null && l.live)
+        return runBlocking { Web.find(l!!) }!!
+    }
+    private fun sent(tool: String) = asked.map(::JSONObject).filter { it.getString("name") == tool }.map { it.getJSONObject("arguments") }
+
+    @Test fun sortsAndFiltersTheMarket() {
+        val t = signedIn()
+        val f = ask(t, "IT stocks with P/E below 25 sorted by ROE")
+        sent("in_screen_stocks_read").last().let { a ->
+            assertEquals("Nifty 500", a.getString("universe")); assertEquals("roe", a.getString("sortBy")); assertEquals(-1, a.getInt("sortOrder"))
+            val m = JSONObject(a.getString("match")); assertEquals(25, m.getJSONObject("ttmPe").getInt("l")); assertTrue(m.getJSONArray("subindustry").toString().contains("ISC"))
+            val shown = a.getJSONArray("project").let { p -> (0 until p.length()).map { p.getString(it) } }; m.keys().forEach { assertTrue("what is matched must be shown: $it", it in shown) }
+        }
+        assertTrue(f.text, f.text.contains("1. Infosys (INFY): ROE 30.0%, P/E 20.0, price ₹1,000.00")); assertTrue(f.text, "2. XY Bank (XYBANK): ROE 15.0%, price ₹100.00" in f.text); assertEquals(listOf("Tickertape"), f.from)
+        assertFalse("the question itself isn't sent", asked.any { "sorted" in it })
+        ask(t, "and only the large caps", "IT stocks with P/E below 25 sorted by ROE")
+        sent("in_screen_stocks_read").last().let { a -> assertEquals("roe", a.getString("sortBy")); assertEquals(100_000, JSONObject(a.getString("match")).getJSONObject("mrktCapf").getInt("g")) }
+    }
+
+    @Test fun sortsTheOwnersSharesOnThePhone() {
+        val t = signedIn(mine = true)
+        val f = ask(t, "sort my stocks by gain")
+        // INFY: 12 bought at 1,234.50 are 1,000 now. XY: 3 bought at 50 are 100 now
+        assertTrue(f.text, f.text.contains("1. XY Bank (XYBANK): gain since you bought +100.0%, price ₹100.00")); assertTrue(f.text, "2. Infosys (INFY): gain since you bought -19.0%" in f.text)
+        assertTrue(ask(t, "which of my stocks are in loss").text.let { "Infosys" in it && "XY Bank" !in it })
+        assertFalse("how many there are and what was paid stay on the phone", sent("in_screen_stocks_read").any { "1234" in it.toString() || "quantity" in it.toString() })
+    }
+
+    @Test fun readsTheWatchlistSavedScreensAndWarnings() {
+        val t = signedIn(mine = true)
+        assertTrue(ask(t, "sort my watchlist by P/E").text.contains("Infosys (INFY)"))
+        assertTrue(ask(t, "show my saved screens").text.contains("1. Cheap tech"))
+        ask(t, "run my cheap tech screen")
+        sent("in_screen_stocks_read").last().let { a -> assertEquals("mrktCapf", a.getString("sortBy")); assertEquals(20, JSONObject(a.getString("match")).getJSONObject("ttmPe").getInt("l")) }
+        assertTrue(ask(t, "any red flags in my stocks").text.contains("Additional Surveillance: XYBANK (2% of your money)"))
+        assertTrue(ask(t, "how diversified are my stocks").text.contains("at 55; its users' score is 41"))
+        assertTrue(ask(t, "sector split of my portfolio").text.contains("- Financials: 60.0%"))
+        assertTrue(ask(t, "peers of Infosys").text.contains("TCS (TCS): P/E 17.0"))
+        assertTrue(ask(t, "Infosys dividend history").text.contains("27 May 2026: ₹8 a share (final)"))
+        ask(t, "scorecard of Infosys").text.let { assertTrue(it, "P/E 20.0 (its industry 21.0)" in it); assertTrue(it, "Red flags: Stock is in GSM list." in it) }
+    }
+
+    @Test fun withoutLeaveTheOwnersThingsAreNotAsked() {
+        val t = signedIn()
+        assertTrue(ask(t, "show my saved screens").text.contains("Connect, with my stocks")); assertTrue(ask(t, "sort my watchlist by ROE").text.contains("Connect, with my stocks"))
+        assertTrue(sent("wl_list_read").isEmpty() && sent("screener_saved_read").isEmpty())
+    }
+
     private fun answer(tool: String, a: JSONObject) = when (tool) {
+        "in_resolve_sid_read" -> "id:INFY|isin:X1|exchange:NSE|nseTicker:INFY|assetType:stock"
+        "wl_list_read" -> """{"success":true,"data":[{"title":"Watching","constituents":[{"assetId":"INFY"},{"assetId":"XY"}]}]}"""
+        "screener_saved_read" -> """[{"title":"Cheap tech","query":{"match":{"ttmPe":{"g":0,"l":20}},"project":["ttmPe"],"sortBy":"mrktCapf","sortOrder":-1}}]"""
+        "pf_stocks_redflags_read" -> """{"redflags":[{"name":"Additional Surveillance","count":1,"weight":2,"constituents":[{"ticker":"XYBANK"}]}]}"""
+        "pf_stocks_diversification_read" -> """{"available":true,"communityDivScore":41.4,"userDivScore":55,"marketCapComposition":[{"marketCapLabel":"Largecap","userWeight":80}]}"""
+        "pf_portfolio_sector_exposure_read" -> """{"breakdown":[{"name":"Financials","weightPct":60},{"name":"Information Technology","weightPct":40}]}"""
+        "in_stock_ownership_read" -> """{"peers":[{"name":"Tata Consultancy Services Ltd","ticker":"TCS","ratios":{"ttmPe":17}}]}"""
+        "in_stock_corporate_read" -> """{"upcoming":[],"past":[{"dividend":8,"exDate":"2026-05-27T00:00:00.000Z","subType":"Final"}]}"""
         "pf_stocks_holdings_read" -> """{"securities":[{"sid":"INFY","name":"Infosys Limited","ticker":"INFY","exchange":"NSE","sector":"Information Technology","subSector":"IT Services & Consulting","marketCap":"Largecap","quantity":12,"averagePrice":1234.5},{"sid":"XY","name":"XY Bank Ltd","ticker":"XYBANK","exchange":"NSE","sector":"Financials","subSector":"Private Banks","marketCap":"Smallcap","quantity":3,"averagePrice":50}]}"""
-        "in_screen_stocks_read" -> """{"results":[{"sid":"INFY","ticker":"INFY","name":"Infosys Limited","metrics":{"subindustry":"IT Services & Consulting","lastPrice":1000,"mrktCapf":400000,"roe":30,"5Yroe":29,"roce":38,"5YrevChg":12,"epsGwth":11,"dbtEqt":0.1,"aint":90,"ttmPe":20,"pbr":6,"pePremSi":-15,"promShrPled":0,"breco":55,"totalAnalysts":36,"divDps":3}},{"sid":"XY","ticker":"XYBANK","name":"XY Bank Ltd","metrics":{"subindustry":"Private Banks","lastPrice":100,"roe":15,"ttmPe":null}}],"stats":{"count":2}}"""
+        "in_screen_stocks_read" -> """{"results":[{"sid":"INFY","ticker":"INFY","name":"Infosys Limited","metrics":{"subindustry":"IT Services & Consulting","indpe":21,"lastPrice":1000,"mrktCapf":400000,"roe":30,"5Yroe":29,"roce":38,"5YrevChg":12,"epsGwth":11,"dbtEqt":0.1,"aint":90,"ttmPe":20,"pbr":6,"pePremSi":-15,"promShrPled":0,"breco":55,"totalAnalysts":36,"divDps":3}},{"sid":"XY","ticker":"XYBANK","name":"XY Bank Ltd","metrics":{"subindustry":"Private Banks","lastPrice":100,"roe":15,"ttmPe":null}}],"stats":{"count":2}}"""
         "in_stock_financials_read" -> if (a.getJSONObject("income").getString("period") == "annual") JSONArray((2021..2026).map { JSONObject("""{"displayPeriod":"FY $it","endDate":"$it-03-31T00:00:00.000Z","incTrev":${1000 + (it - 2021) * 100},"incNinc":${100 + (it - 2021) * 20},"incEps":${40 + (it - 2021) * 2}}""") } + JSONObject("""{"displayPeriod":"TTM","endDate":"","incEps":50,"incNinc":210}""")).toString()
             else JSONArray(listOf("2025-09-30" to 100, "2025-12-31" to 101, "2026-03-31" to 99, "2026-06-30" to 90, "2026-09-30" to 81).map { (d, v) -> JSONObject("""{"endDate":"${d}T00:00:00.000Z","qIncNinc":$v}""") }).toString()
         else -> """{"scorecard":[{"name":"Growth","type":"score","elements":[{"title":"Revenue","flag":null}]},{"name":"Red flags","type":"redFlag","elements":[{"title":"ASM","flag":"High","description":"Stock is not in ASM list"},{"title":"GSM","flag":"Low","description":"Stock is in GSM list"}]}]}"""
@@ -114,7 +178,8 @@ class TickertapeTest {
     @Test fun nothingThatWritesCanBeCalled() {
         val t = signedIn()
         for (tool in listOf("us_trade_place_write", "us_trade_cancel_write", "wl_write", "screener_manage_write", "pf_stocks_holdings_read", "in_stock_search_read; us_trade_place_write")) try { t.read(tool, JSONObject()); fail(tool) } catch (e: IllegalArgumentException) { assertTrue(e.message!!.contains("only read")) }
-        assertTrue(asked.isEmpty()); assertTrue(Tickertape.READS.all { it.startsWith("in_") && it.endsWith("_read") }); assertTrue(Tickertape.MINE.all { it.startsWith("pf_") && it.endsWith("_read") })
+        assertTrue(asked.isEmpty()); assertTrue(Tickertape.READS.all { it.startsWith("in_") && it.endsWith("_read") }); assertTrue((Tickertape.READS + Tickertape.MINE).all { it.endsWith("_read") && "trade" !in it })
+        assertEquals("what is the owner's own", setOf("pf_stocks_holdings_read", "pf_stocks_redflags_read", "pf_stocks_diversification_read", "pf_portfolio_sector_exposure_read", "wl_list_read", "screener_saved_read"), Tickertape.MINE)
         // nor when it may read the owner's shares
         val all = signedIn(mine = true); for (tool in listOf("us_trade_place_write", "wl_write", "pf_user_brokers_read")) try { all.read(tool, JSONObject()); fail(tool) } catch (e: IllegalArgumentException) { }
     }
