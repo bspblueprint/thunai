@@ -23,6 +23,7 @@ With "Look things up online" on, and only for a question that `web/WebQuestion.k
 | A mutual fund's NAV | MFapi.in | the fund's name |
 | Rates and events of the day (repo rate, IPOs, top gainers) | Google News | the search words. The headlines are shown as they are, without a model. |
 | Which shares to buy | Screener.in or, if you connected it, your Tickertape account; Yahoo Finance; Google News | the names of the companies that are looked at. Never how long the money can stay. **The amount** goes only to Tickertape, if you connected it: as the highest price of one share to search for. |
+| Sorting and filtering shares | your Tickertape account | the filters as codes (a trade, "P/E under 25"), the list and the order. For your own shares and watchlist, Tickertape's own names for them. For one company, its symbol. Never your question, and never how many you have or what you paid: gains and parts of your money are worked out on the phone |
 | The shares you own | the same services | the names of the companies. Never how many you have or what you paid. |
 | Money rates | Frankfurter | the two currencies, not the amount |
 

@@ -29,7 +29,7 @@ internal fun TapeSection(state: TapeState, mine: Boolean, connect: (mine: Boolea
     Section("Tickertape", "You sign in on Tickertape's own page, so Thunai never sees your password, and it can't place orders. You can also end the access in Tickertape.") {
         when (state) {
             TapeState.On -> {
-                InfoRow(if (mine) "Connected, with your stocks" else "Connected, without your stocks", if (mine) "Ask \u201creview my portfolio\u201d, or which shares to buy." else "Thunai searches the 500 biggest companies.")
+                InfoRow(if (mine) "Connected, with your stocks" else "Connected, without your stocks", if (mine) "Ask \u201creview my portfolio\u201d or \u201csort my stocks by P/E\u201d. It can also read your watchlist and saved screens." else "Thunai searches and sorts companies. Ask \u201ctop IT stocks by ROE\u201d.")
                 if (!mine) ActionRow("Let it read my stocks too") { connect(true) }
                 ActionRow("Disconnect", onClick = disconnect)
             }
@@ -42,7 +42,7 @@ internal fun TapeSection(state: TapeState, mine: Boolean, connect: (mine: Boolea
             else -> {
                 (state as? TapeState.Problem)?.let { InfoRow("Couldn't connect", it.message, problem = true) }
                 FreeRow {
-                    RowText("Not connected", "With your account, Thunai chooses among 500 companies. Without it, among about 25 well-known ones.")
+                    RowText("Not connected", "With your account, Thunai chooses among 500 companies and sorts shares as you ask. Without it, it chooses among about 25 well-known ones. \u201cWith my stocks\u201d also lets it read your watchlist and saved screens.")
                     Button(onClick = { connect(true) }) { Text("Connect, with my stocks") }
                     TextButton(onClick = { connect(false) }) { Text("Connect, without my stocks") }
                 }

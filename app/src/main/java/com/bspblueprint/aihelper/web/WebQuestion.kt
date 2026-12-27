@@ -4,7 +4,7 @@ package com.bspblueprint.aihelper.web
 sealed interface Lookup {
     val words: String
     /** Numbers that change all the time. They are answered straight from the source: the model never sees or says them. */
-    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine
+    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine || this is Screen || this is Look || this is Yours
     data class Weather(val place: String) : Lookup { override val words get() = place }
     data class Money(val amount: Double, val from: String, val to: String) : Lookup { override val words get() = "$from to $to" }
     data class News(override val words: String) : Lookup
@@ -109,8 +109,10 @@ object WebQuestion {
     fun of(question: String, earlier: List<String>): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         val l = of(question)
-        if (l is Lookup.Plan && !l.other || l is Lookup.Mine) return l
+        if (l is Lookup.Plan && !l.other || l is Lookup.Mine || l is Screen || l is Look || l is Yours) return l
         if (!isWriting(q) && !work.containsMatchIn(q)) {
+            // "sort by dividend" or "show more" after a list of shares
+            ScreenQuestion.followUp(q, ScreenQuestion.before(earlier))?.let { return it }
             val plan = InvestQuestion.before(earlier)
             InvestQuestion.others(q, plan, after = InvestQuestion.wasLast(earlier))?.let { return it }
             InvestQuestion.followUp(q, plan)?.let { return it }
@@ -130,7 +132,7 @@ object WebQuestion {
     fun of(question: String): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         // nothing of such a question is sent, so it may hold any amount
-        if (!isWriting(q)) (MineQuestion.of(q) ?: InvestQuestion.others(q, null) ?: InvestQuestion.of(q))?.let { return it }
+        if (!isWriting(q)) (TickertapeQuestion.of(q) ?: ScreenQuestion.of(q) ?: MineQuestion.of(q) ?: InvestQuestion.others(q, null) ?: InvestQuestion.of(q))?.let { return it }
         // logs, code and long texts never leave the phone, whatever they hold
         if (q.length !in 3..160 || '\n' in q || "`" in q || "://" in q || '@' in q || Regex("\\d{6,}").containsMatchIn(q)) return null
         if (isWriting(q)) return null
