@@ -10,6 +10,7 @@ import com.bspblueprint.aihelper.phone.CalendarTalk
 import com.bspblueprint.aihelper.phone.ClockTalk
 import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.PhoneNow
+import com.bspblueprint.aihelper.phone.StatusTalk
 import com.bspblueprint.aihelper.phone.Times.B
 
 /** "Wake me at 6 AM and tell me what's on tomorrow" is two requests. A plain rule: each part must be one that the rules know by themselves. Free of Android. */
@@ -37,7 +38,7 @@ object Jobs {
     /** Whether one of the app's rules knows [q]. */
     fun known(q: String, now: PhoneNow, lists: List<String>): Boolean =
         ClockTalk.step(q, now) != null || DayTalk.asks(q, now, said = "1. ") != null || CalendarTalk.asks(q, now) is CalendarTalk.Ask.OnDay || ListTalk.wish(q, lists) != null ||
-            CallTalk.wish(q) != null || PhoneTalk.wish(q) != null || AppNames.request(q)?.sure == true || DailySums.step(q, now) is DailySums.Step.Say || PhoneFacts.asks(q)
+            CallTalk.wish(q) != null || PhoneTalk.wish(q) != null || AppNames.request(q)?.sure == true || DailySums.step(q, now) is DailySums.Step.Say || PhoneFacts.asks(q) || StatusTalk.asks(q).isNotEmpty()
 
     /** Whether [q] has to wait over the lock screen: it reads the calendar or a list, looks for a contact, changes the phone, or asks for two things at once. */
     fun waits(q: String, now: PhoneNow, lists: List<String>): Boolean =

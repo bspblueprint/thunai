@@ -69,6 +69,8 @@ fun CallScreen(hub: Hub) {
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
+        hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
+        hub.batteryWarning.level?.let { Text("Battery is at $it%. Please charge your phone.", style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         // what was just said about a company, to look at
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
         val plan = hub.messages.lastOrNull()?.plan; val review = hub.messages.lastOrNull()?.review

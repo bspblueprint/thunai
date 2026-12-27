@@ -254,6 +254,12 @@ private fun AdvancedPage(hub: Hub) {
         ActionRow("Run the self-test", if (hub.model == ModelState.Missing) "It needs the models first." else "Thunai answers ${SelfTest.QUESTIONS.size} fixed questions and writes a report.", hub.canSelfTest) { hub.selfTest.open = true; hub.startSelfTest() }
         if (hub.selfTest.hasReport) ActionRow("Open the last report") { hub.selfTest.open = true }
     }
+    val context = LocalContext.current
+    var warns by remember { mutableStateOf(hub.store.warnBattery) }
+    val silent = remember { !context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() }
+    Section("Battery") {
+        ToggleRow("Remind me to charge", "Once, when the battery falls below 10%." + if (silent) " Notifications are off for Thunai, so it shows only while Thunai is open." else "", warns) { warns = it; hub.batteryWarning.choose(it) }
+    }
     val lite = hub.big == Models.GEMMA_LITE
     var threads by remember { mutableStateOf(hub.store.threads) }
     Section("Processor") {
