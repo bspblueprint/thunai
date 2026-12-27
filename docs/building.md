@@ -12,7 +12,7 @@ Thunai updates itself from this project's GitHub releases. Android asks before i
 
 ## Everyday questions as a test
 
-`app/src/androidTest/assets/questions.tsv` holds 782 questions for every feature, as people type and say them: short and long, with slips and mistakes, in English, Tamil and both, follow-ups, and look-alikes that must not set a feature off. `EveryQuestionOnPhoneTest` sends all of them through the same steps as a question in the app, on both virtual phones. It checks what the app answers by itself, and that it leaves the rest to the model. Gemma's own answers aren't in it: they take a server half an hour, and a phone longer.
+`app/src/androidTest/assets/questions.tsv` holds 794 questions for every feature, as people type and say them: short and long, with slips and mistakes, in English, Tamil and both, follow-ups, and look-alikes that must not set a feature off. `EveryQuestionOnPhoneTest` sends all of them through the same steps as a question in the app, on both virtual phones. It checks what the app answers by itself, and that it leaves the rest to the model. Gemma's own answers aren't in it: they take a server half an hour, and a phone longer.
 
 When Thunai gets something wrong, add the question there first, with what must be in the answer. The columns are explained at the top of the file.
 

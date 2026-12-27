@@ -787,3 +787,15 @@ screen	arrange FMCG stocks by P/E	web
 screen	top losers this week	web
 screen	which of my stocks are in loss	web
 notscreen	What does it mean to screen a candidate?	model
+alarm	turn off the 6 AM alarm	app	^Turned off the 0?6:00
+alarm	Clear the alarm 7:00 AM tomorrow.	app	^Turned off the 0?7:00|turn off only the next
+alarm	please cancel my alarm for 5:30 in the morning	app	^Turned off the 0?5:30
+alarm	turn off the alarm	app	Android shows no alarm|Should I turn it off	^Turned off
+alarm	காலை 6 மணி அலாரத்தை ஆஃப் பண்ணு	app	ஆஃப் செய்துவிட்டேன்
+alarm	turn off all my alarms	app	one alarm at a time	^Turned off
+alarm	turn off the 6 alarm	app	6 in the morning or 6 in the evening|^Turned off the (?:0?6|18):00
+alarm	change my 6 AM alarm to 7	app	not change one	^Turned off
+alarm	stop the timer	app	can't stop a timer
+alarm	set an alarm for 6 AM and turn off the 7 AM alarm	app	Alarm set for 0?6:00[\s\S]*Turned off the 0?7:00
+notalarm	How do I turn off the fire alarm at home?	model
+notalarm	turn off the lights	model
