@@ -155,6 +155,8 @@ jobs:
         run: |
           adb install -r phone/app.apk
           adb install -r phone/test.apk
+          # Google's app would hear instead of Thunai's own speech to text, which these tests are about. GoogleOnPhoneTest has its own stand-in
+          adb shell setprop debug.thunai.google off
           # shell can't write into the app's folders, but a test build can copy files in as the app itself
           rm -f models/packs/whisper.tar.bz2; df -h . | tail -1
           adb push models /data/local/tmp/
@@ -266,6 +268,7 @@ jobs:
         run: |
           p=com.bspblueprint.aihelper
           adb install -r phone/app.apk; adb install -r phone/test.apk
+          adb shell setprop debug.thunai.google off
           adb shell mkdir -p /data/local/tmp/models
           adb shell run-as $p mkdir -p files/models
           # one at a time: there isn't room for all of them twice
@@ -275,7 +278,7 @@ jobs:
           done
           adb shell run-as $p ls -l files/models
           adb logcat -G 8M; adb logcat -c
-          adb shell am instrument -w -e class $p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.EverydayOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          adb shell am instrument -w -e class $p.GoogleOnPhoneTest,$p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.EverydayOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -160 | cut -c1-900
           grep -q "^OK (" result.txt
       - name: Pictures of the screens
