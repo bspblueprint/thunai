@@ -128,6 +128,8 @@ class GoogleSpeech(private val app: Context) {
     var packs by mutableStateOf<Packs?>(null); private set
     /** How far the download of a language is, 0 to 100, or null when none is under way. */
     var getting by mutableStateOf<Int?>(null); private set
+    /** Why it failed, when it failed last. */
+    var failure: String? = null; private set
     /** How the last words were heard, for Settings. */
     var last by mutableStateOf<String?>(null); private set
 
@@ -139,17 +141,17 @@ class GoogleSpeech(private val app: Context) {
     val rests get() = SystemClock.elapsedRealtime() < restsUntil
 
     fun worked(ms: Long?) {
-        failures = 0; restsUntil = 0; hears = true
+        failures = 0; restsUntil = 0; hears = true; failure = null
         last = "Google heard you" + (ms?.let { ", %.1f seconds after you stopped".format(it / 1000.0) } ?: "") }
     /** [error] is one of SpeechRecognizer's, or 0 when nothing came. A network that is gone is tried again after a minute; anything else after two more tries. */
     fun failed(error: Int) {
-        failures++
+        failures++; failure = why(error)
         last = "Thunai's own engine heard you. Google: ${why(error)}"
         Log.w("AiHelper", "Google's speech to text: ${why(error)} ($error)")
         if (error in NETWORK && way == GoogleWay.Online) restsUntil = SystemClock.elapsedRealtime() + 60_000 else if (failures >= 3 || error in STAYS) restsUntil = SystemClock.elapsedRealtime() + 10 * 60_000
         if (error in NO_LANGUAGE) look()
     }
-    fun tryAgain() { failures = 0; restsUntil = 0 }
+    fun tryAgain() { failures = 0; restsUntil = 0; failure = null }
 
     private fun recognizer(): SpeechRecognizer =
         if (standIn == null && way == GoogleWay.OnPhone && Build.VERSION.SDK_INT >= 31) SpeechRecognizer.createOnDeviceSpeechRecognizer(app)

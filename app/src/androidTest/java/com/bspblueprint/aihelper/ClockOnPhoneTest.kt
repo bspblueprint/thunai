@@ -104,6 +104,43 @@ class ClockOnPhoneTest {
         inst.runOnMainSync { h.shown(true); h.newChat() }
     }
 
+    /** The Clock app comes to the front when it turns an alarm off. */
+    @Test fun turnsAlarmsOff() {
+        shell("pm clear $clockApp"); shell("settings put system time_12_24 12")
+        inst.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val h = (app as AiApp).hub
+        inst.runOnMainSync { h.newChat() }
+        fun ask(q: String) = ask(h, q)
+        fun inMinutes(m: Int) = Calendar.getInstance().apply { add(Calendar.MINUTE, m); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
+        fun gone(q: String, answer: (String) -> Boolean) { ask(q).let { assertTrue(it, answer(it)) }; Thread.sleep(1500); log("clock: at the front after it: ${front().trim()}"); back() }
+
+        ask("Turn off the alarm").let { assertTrue(it, it.startsWith("Android shows no alarm that is on")) }
+
+        val one = inMinutes(120)
+        ask("Set an alarm for ${said(one)}"); assertEquals(one, next()?.timeInMillis)
+        gone("clear the alarm ${said(one)}") { it.startsWith("Turned off the ${said(one)} alarm for ") }
+        assertEquals("no alarm is left on", null, next())
+
+        // two alarms: the one asked for goes, not the other
+        val two = inMinutes(180)
+        ask("Set an alarm for ${said(one)}"); Thread.sleep(1500); ask("Set an alarm for ${said(two)}"); Thread.sleep(1500)
+        ask("turn off the ${said(inMinutes(150))} alarm").let { assertTrue(it, it.startsWith("I asked the Clock app to turn off") || it.startsWith("Android shows no alarm on for")) }
+        back()
+        assertEquals("another time turns nothing off", one, next()?.timeInMillis)
+        gone("delete the ${said(one)} alarm") { it.startsWith("Turned off the ${said(one)}") }
+        assertEquals(two, next()?.timeInMillis)
+
+        // the next one, after a question
+        ask("turn off the alarm").let { assertTrue(it, it.startsWith("The next alarm rings at ${said(two)}")) }
+        gone("yes") { it.startsWith("Turned off the ${said(two)}") }
+        assertEquals(null, next())
+
+        // one that repeats: only the next ring is left out
+        ask("Set an alarm for ${said(one)} every day"); assertEquals(one, next()?.timeInMillis)
+        gone("turn off the ${said(one)} alarm") { it.startsWith("Turned off the ${said(one)}") }
+        assertTrue("it rings again tomorrow: ${next()?.time}", (next()?.timeInMillis ?: 0) > one + 20 * 3_600_000L)
+    }
+
     /** Between midnight and 4 AM Thunai first asks which day "tomorrow" is (see ClockTalkTest), so then the day has its name here. The test phone's clock is in UTC. */
     private fun tomorrow(word: String = "tomorrow"): String {
         if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 4) return word

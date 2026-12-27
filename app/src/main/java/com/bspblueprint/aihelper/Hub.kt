@@ -102,6 +102,7 @@ import com.bspblueprint.aihelper.voice.Tongue
 import com.bspblueprint.aihelper.voice.TwoTongues
 import com.bspblueprint.aihelper.voice.VoiceFailed
 import com.bspblueprint.aihelper.voice.VoiceFiles
+import com.bspblueprint.aihelper.voice.WhoHeard
 import com.bspblueprint.aihelper.voice.VoicePack
 import com.bspblueprint.aihelper.voice.WhichTongue
 import com.bspblueprint.aihelper.web.Found
@@ -935,14 +936,14 @@ class Hub(private val app: Application) {
         when (val step = ClockTalk.step(q, now, asked) ?: return false) {
             is ClockTalk.Step.Ask -> { clockAsked = step.next; reply(said, step.text, aloud) }
             is ClockTalk.Step.Say -> reply(said, step.text, aloud)
-            is ClockTalk.Step.Do -> { val how = doIt(step.act); val done = ClockTalk.done(step.act, how, now, step.tamil); clockAsked = ClockTalk.after(step, how, done); reply(said, done, aloud) }
+            is ClockTalk.Step.Do -> { val how = doIt(step.act); val done = ClockTalk.done(step.act, how, now, step.tamil, clock.next()); clockAsked = ClockTalk.after(step, how, done); reply(said, done, aloud) }
         }
         return true
     }
 
     private suspend fun doIt(act: ClockTalk.Act): ClockTalk.Result = when {
         // the self-test only wants to know what it would be
-        testing -> if (act is ClockTalk.Act.Timer) ClockTalk.Result.Taken else ClockTalk.Result.Set
+        testing -> when (act) { is ClockTalk.Act.Timer -> ClockTalk.Result.Taken; is ClockTalk.Act.Off -> ClockTalk.Result.TurnedOff; else -> ClockTalk.Result.Set }
         // the microphone doesn't work behind another app
         act is ClockTalk.SyncPage || act is ClockTalk.CalendarApp -> (if (act is ClockTalk.SyncPage) calendar.openSync() else calendar.openApp()).also { if (it == ClockTalk.Result.Taken && callOn) endCall() }
         act !is ClockTalk.Act.Task -> clock.set(act, onScreen)
@@ -1063,7 +1064,7 @@ class Hub(private val app: Application) {
 
     /** Does one job, and says what became of it. */
     private suspend fun run(j: Agent.Job): Daily.Said = when (j) {
-        is Agent.Job.Clock -> (j.step as ClockTalk.Step.Do).let { step -> val now = withContext(Dispatchers.IO) { phone.now() }; val how = doIt(step.act); val said = ClockTalk.done(step.act, how, now, step.tamil); clockAsked = ClockTalk.after(step, how, said); Daily.Said(said) }
+        is Agent.Job.Clock -> (j.step as ClockTalk.Step.Do).let { step -> val now = withContext(Dispatchers.IO) { phone.now() }; val how = doIt(step.act); val said = ClockTalk.done(step.act, how, now, step.tamil, clock.next()); clockAsked = ClockTalk.after(step, how, said); Daily.Said(said) }
         is Agent.Job.OnDay -> { val now = withContext(Dispatchers.IO) { phone.now() }; Daily.Said(DayBrief.say(readDays(j.ask.day, j.ask.day, now), j.ask.day, now, j.ask.tamil), CalendarTalk.UNSEEN) }
         is Agent.Job.More -> { val now = withContext(Dispatchers.IO) { phone.now() }; Daily.Said(DayTalk.say(readDays(j.ask.first, j.ask.last, now), j.ask, now), CalendarTalk.UNSEEN) }
         is Agent.Job.Listed -> daily.run(j.d, here())
@@ -1746,7 +1747,8 @@ class Hub(private val app: Application) {
         if (callOn || busy) { early?.stop(); return }
         stopSpeaking()
         firstSound = early
-        callOn = true; callPhase = CallPhase.Listening; callHeard = ""; callReply = ""
+        callOn = true; callPhase = CallPhase.Listening; callHeard = ""; callReply = ""; heardBy = null
+        google.look()
         silences = 0
         if (speaks != Speaks.English && !wouldHearOnline()) loadTamil()
         callUsedAt = SystemClock.elapsedRealtime()
@@ -1872,7 +1874,7 @@ class Hub(private val app: Application) {
         if (callWaits) { delay(500); return null }
         // a video that begins meanwhile isn't a question. The short sound with which Google's app begins to listen isn't one either
         val watch = scope.launch { while (true) { if (othersAreHeard()) { delay(500); if (othersAreHeard()) break }; delay(500) }; callWaits = true; hearing?.stop() }
-        val clean = try { hear(if (tamilReady) speaks else Speaks.English, 30, onEnd = { if (callOn) callPhase = CallPhase.Hearing }) { callHeard = it; callReply = "" } } finally { watch.cancel() }
+        val clean = try { hear(if (tamilReady) speaks else Speaks.English, 30, onEnd = { if (callOn) callPhase = CallPhase.Hearing }) { callHeard = it; callReply = ""; heardBy = null } } finally { watch.cancel() }
         if (!callOn || callWaits) return null
         if (clean.isEmpty()) { silences++; delay(100); return null }
         silences = 0
@@ -2353,6 +2355,12 @@ class Hub(private val app: Application) {
 
     /** True while Google's app listens, which sends the voice to Google. In a live chat it stays so between two questions. */
     var hearsOnline by mutableStateOf(false); private set
+    /** Who heard the last words of the live chat, and why it wasn't Google where it wasn't. Stays with the words on the screen until new ones come. */
+    var heardBy by mutableStateOf<String?>(null); private set
+    private fun heard(byGoogle: Boolean, words: String, failed: Int?) {
+        val why = failed?.let(GoogleSpeech::why) ?: google.failure.takeIf { google.rests }
+        heardBy = WhoHeard.say(google.way, useGoogle, byGoogle, WhichTongue.isTamil(words), google.refused, why, phone.network() != null, silences >= MAX_SILENCES)
+    }
     /** The internet broke off before the words had come. */
     var sayAgain by mutableStateOf(false); private set
     /** How often in a row nothing was said to Google's app. Each time it stops listening after some seconds, and most versions make a sound when they begin again. */
@@ -2378,22 +2386,24 @@ class Hub(private val app: Application) {
         hearingText = ""; sayAgain = false
         listening = true
         var before = ""
+        var broke: Int? = null
         if (firstSound == null && wouldHearOnline()) {
             val g = google.byApp(if (speaks == Speaks.Tamil) "ta-IN" else "en-IN")
             hearing = g; hearsOnline = true
-            var broke: Came.Broke? = null
+            var lost: Came.Broke? = null
             try {
                 when (val came = g.hear({ micLevel = it }, { listening = false; micLevel = 0f; onEnd() }, onText)) {
-                    is Came.Words -> { google.worked(g.tookMs); return HeardText.fix(likeliest(came.all)) }
+                    is Came.Words -> { google.worked(g.tookMs); return HeardText.fix(likeliest(came.all)).also { if (speaks != null) heard(true, it, null) } }
                     Came.Nothing -> return ""
-                    is Came.Broke -> { google.failed(came.error); if (g.stopped) return HeardText.fix(came.soFar); broke = came }
+                    is Came.Broke -> { google.failed(came.error); if (g.stopped) return HeardText.fix(came.soFar); lost = came }
                 }
             } finally {
                 hearing = null; listening = false; transcribing = false; micLevel = 0f; hearingText = ""
-                if (!callOn || broke != null) hearsOnline = false
+                if (!callOn || lost != null) hearsOnline = false
             }
             // Thunai's own goes on from here, with the words that had come
-            before = HeardText.fix(broke?.soFar.orEmpty()); sayAgain = before.isEmpty() && broke?.spoke == true
+            before = HeardText.fix(lost?.soFar.orEmpty()); sayAgain = before.isEmpty() && lost?.spoke == true
+            broke = lost?.error
             if (callOn) callPhase = CallPhase.Listening
             listening = true
             delay(150)
@@ -2419,6 +2429,7 @@ class Hub(private val app: Application) {
             )
             // a cough that neither made words of is no failure
             if (h.byGoogle) google.worked(h.waitedMs) else if (text.isNotEmpty()) h.googleFailed?.let(google::failed)
+            if (speaks != null && text.isNotEmpty()) heard(h.byGoogle, text, h.googleFailed ?: broke)
             "$before $text".trim()
         } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "speech to text", e); before } finally {
             hearing = null; listening = false; transcribing = false; micLevel = 0f; hearingText = ""; sayAgain = false

@@ -114,6 +114,8 @@ class AssistantOnPhoneTest {
         until("its picture") { "Go ahead, I'm listening" in texts() || hub.callPhase != Hub.CallPhase.Listening }; Thread.sleep(300); picture("assistant-getting-ready")
         until("the answer", 300) { hub.messages.lastOrNull()?.let { it.role == "assistant" && "Paris" in it.text } == true }
         log("'${hub.callHeard}' -> ${hub.messages.last().text}, ${SystemClock.elapsedRealtime() - t} ms after the call")
+        // under the words it says who heard them. Google's is off in these tests
+        assertEquals("Heard by Thunai's own. This phone has no Google speech that Thunai can use.", hub.heardBy)
         assertEquals("it was asked before they were there", ModelState.Loading, before)
         assertTrue(front(), "MainActivity" in front()); assertFalse(hub.locked)
         // again, with everything there
