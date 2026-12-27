@@ -23,6 +23,7 @@ import java.net.*
 /** All that goes out to the internet: written down, and answered only when LIVE is set. */
 object Net { val asked = java.util.Collections.synchronizedList(mutableListOf<String>()) }
 
+@org.robolectric.annotation.ConscryptMode(org.robolectric.annotation.ConscryptMode.Mode.OFF)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30], manifest = Config.NONE, application = AiApp::class)
 @org.robolectric.annotation.SQLiteMode(org.robolectric.annotation.SQLiteMode.Mode.LEGACY)
@@ -75,12 +76,12 @@ class Talk {
             Net.asked.clear(); Llm.calls.clear()
             // the way is the same as for a spoken or typed question; Tamil in the live chat has a way of its own, marked with @
             val spokenTamil = q.startsWith("@"); if (spokenTamil) q = q.drop(1)
-            val t0 = System.nanoTime(); var error = ""
+            val had = if (goesOn) hub.messages.size else 0; val t0 = System.nanoTime(); var error = ""
             val job = GlobalScope.async { try { hub.testOneNow(SelfTest.Question("", q, "", newChat = !goesOn, tamil = spokenTamil) { true }) } catch (e: Throwable) { error = "$e"; val w = StringWriter(); e.printStackTrace(PrintWriter(w)); System.err.println(w); null } }
             pump(job)
             val m = hub.messages.lastOrNull()
             val by = when { error.isNotEmpty() || m == null -> "error"; m.model.isNotEmpty() && m.web.isEmpty() -> "model"; m.model.isNotEmpty() -> "model+web"; m.web.isNotEmpty() || Net.asked.isNotEmpty() -> "web"; else -> "app" }
-            out.println(JSONObject().put("line", line).put("q", q).put("by", by).put("text", m?.text ?: error).put("maths", m?.maths ?: false).put("web", m?.web ?: "").put("calls", Llm.calls.joinToString(",")).put("urls", Net.asked.joinToString(" ")).put("sent", hub.messages.getOrNull(hub.messages.size - 2)?.sent ?: "").put("ms", (System.nanoTime() - t0) / 1_000_000).put("error", error).put("cards", (m?.cards?.size ?: 0)))
+            out.println(JSONObject().put("line", line).put("q", q).put("by", by).put("text", if (m == null) error else hub.messages.drop(had).filter { it.role == "assistant" }.joinToString("\n") { it.text }).put("maths", m?.maths ?: false).put("web", m?.web ?: "").put("calls", Llm.calls.joinToString(",")).put("urls", Net.asked.joinToString(" ")).put("sent", hub.messages.getOrNull(hub.messages.size - 2)?.sent ?: "").put("ms", (System.nanoTime() - t0) / 1_000_000).put("error", error).put("cards", (m?.cards?.size ?: 0)))
         }
         out.close()
     }
