@@ -1,0 +1,29 @@
+# What is sent
+
+[Back to the README](../README.md)
+
+The AI runs on the phone, and no cloud AI is used. When the phone is online, Thunai looks up small things that a small model can't know: "who is…", news, the weather in a town, prices and money rates. You can switch that off in Settings › Internet, "Look things up online". The rest works as before.
+
+Chats, notes, photos, your voice, your lists, your contacts and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
+
+If you pick a Tamil voice marked "Needs internet" (see [The voice](voice.md#the-voice)), the Tamil it reads aloud goes to its maker. Nothing else about voices is sent.
+
+With "Look things up online" on, and only for a question that `web/WebQuestion.kt` finds fit for it, these words are sent, over HTTPS and without an account or key:
+
+| Question | Goes to | What is sent |
+|---|---|---|
+| Facts ("who invented the transistor") | Wikipedia | the question's search words |
+| News, or facts that change | Google News (and Wikipedia) | the question's search words |
+| Weather | Open-Meteo | the town's name, then its position. Never the phone's own location. |
+| Gold and silver | Bhavflow (Yahoo Finance if it doesn't answer) | the city's name. Without one, Chennai is asked for. |
+| Prices of shares, indices, oil and Bitcoin | Yahoo Finance | the index or the company's name or symbol. This is the feed behind its website, without an official promise that it stays, and for personal use. |
+| A company's numbers (P/E ratio, fundamentals) | Screener.in | the company's symbol. Its page is read as in a browser, for personal use. |
+| A mutual fund's NAV | MFapi.in | the fund's name |
+| Rates and events of the day (repo rate, IPOs, top gainers) | Google News | the search words. The headlines are shown as they are, without a model. |
+| Which shares to buy | Screener.in or, if you connected it, your Tickertape account; Yahoo Finance; Google News | the names of the companies that are looked at. Never how long the money can stay. **The amount** goes only to Tickertape, if you connected it: as the highest price of one share to search for. |
+| The shares you own | the same services | the names of the companies. Never how many you have or what you paid. |
+| Money rates | Frankfurter | the two currencies, not the amount |
+
+The services also see the phone's internet address, as every website does. Never sent: earlier messages, notes, voice, anything longer than 160 characters or with line breaks, code, links, e-mail addresses or long numbers, and questions with "my", "this" or board work in them, unless they start with "search for". Questions about a text you pasted or about an earlier message are not looked up either. Each answer shows what was sent, and names a source only if the answer came from it.
+
+Models and updates come from Hugging Face and GitHub.
