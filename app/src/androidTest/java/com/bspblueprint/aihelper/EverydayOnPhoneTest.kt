@@ -58,8 +58,10 @@ class EverydayOnPhoneTest {
     }
     private val opened = Opened()
 
-    @Before fun begin() { file.delete(); inst.addMonitor(opened) }
-    @After fun end() { inst.removeMonitor(opened); file.delete(); shell("content delete --uri content://com.android.contacts/raw_contacts") }
+    /** The app keeps the lists in its memory too, so the file alone isn't enough. */
+    private fun noLists() { inst.runOnMainSync { (app as AiApp).hub.daily.lists.let { l -> l.names().forEach(l::delete) } }; file.delete() }
+    @Before fun begin() { noLists(); inst.addMonitor(opened) }
+    @After fun end() { inst.removeMonitor(opened); noLists(); shell("content delete --uri content://com.android.contacts/raw_contacts") }
 
     private fun contact(id: Int, name: String, number: String) {
         shell("content insert --uri content://com.android.contacts/raw_contacts --bind account_type:s:test --bind account_name:s:test")
