@@ -36,12 +36,12 @@ class GraphicsOnPhoneTest {
     }
     private fun hub(): Hub { lateinit var h: Hub; inst.runOnMainSync { h = Hub(app) }; return h }
     private fun ask(h: Hub, q: String): Msg { val n = h.messages.size; inst.runOnMainSync { h.send(q) }; until(q) { h.messages.size == n + 2 && !h.busy }; Thread.sleep(100); return h.messages.last() }
-    private fun fresh() { TheModel.inPlace(app); Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null; keepReady = false } }
+    private fun fresh() { TheModel.inPlace(app); Store(app).apply { speak = false; useWeb = false; bigModel = null; keepReady = false } }
 
     @After fun asBefore() {
         Models.all.forEach { Llm.unload(it.slot) }
         app.getSharedPreferences("aihelper", 0).edit().remove("gpu.${Models.GEMMA.id}").remove("measured.${Models.GEMMA.id}").commit()
-        Store(app).apply { currentChat = null; useWeb = true; keepReady = true }
+        Store(app).apply { useWeb = true; keepReady = true }
     }
 
     /** The test APK's comparison tries it in a process of its own: whatever this phone's graphics driver does, there is a result. */

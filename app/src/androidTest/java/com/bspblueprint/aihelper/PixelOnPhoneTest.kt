@@ -55,13 +55,13 @@ class PixelOnPhoneTest {
         if (!gemma.isFile && given.isFile) assertTrue(given.renameTo(gemma) || given.copyTo(gemma).exists() && given.delete())
         assumeTrue("the model for the Pixel is only on one of the test phones", gemma.isFile)
         Tensor.here = true
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; keepReady = false; bigModel = null; tried = null; useChip = true; comparison = 2; wayAtWork = null; wayCutShort = 0; setMeasured(Models.GEMMA.id, null) }
+        Store(app).apply { speak = false; useWeb = false; keepReady = false; bigModel = null; tried = null; useChip = true; comparison = 2; wayAtWork = null; wayCutShort = 0; setMeasured(Models.GEMMA.id, null) }
     }
 
     @After fun asBefore() {
         Lite.unload(); Llm.unload(1)
         Tensor.here = false
-        Store(app).apply { currentChat = null; useWeb = true; keepReady = true; tried = null; useChip = true; bigModel = null; wayAtWork = null; wayCutShort = 0 }
+        Store(app).apply { useWeb = true; keepReady = true; tried = null; useChip = true; bigModel = null; wayAtWork = null; wayCutShort = 0 }
     }
 
     /** The test of the processor next to Google's engine: it finds its sums, and Gemma answers after it as before. */

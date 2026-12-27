@@ -40,7 +40,7 @@ class TamilOnPhoneTest {
     private fun log(s: String) { Log.i("AiHelperTest", s) }
     private fun until(what: String, seconds: Int = 300, done: () -> Boolean) { val end = SystemClock.elapsedRealtime() + seconds * 1000L; while (!done()) { assertTrue("$what took too long", SystemClock.elapsedRealtime() < end); Thread.sleep(20) } }
 
-    @After fun asBefore() { Models.all.forEach { Llm.unload(it.slot) }; File(Fetcher(app).dir, TamilFiles.KEY).deleteRecursively(); Store(app).apply { speaks = null; currentChat = null } }
+    @After fun asBefore() { Models.all.forEach { Llm.unload(it.slot) }; File(Fetcher(app).dir, TamilFiles.KEY).deleteRecursively(); Store(app).apply { speaks = null } }
 
     /** Arrives as fast as from a microphone, with a faint hiss after its end. */
     private class Tape(private val speech: FloatArray) : Sound {
@@ -110,7 +110,7 @@ class TamilOnPhoneTest {
     @Test fun answersInTamil() {
         TheModel.inPlace(app)
         given.copyRecursively(File(Fetcher(app).dir, TamilFiles.KEY), overwrite = true)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null; speaks = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null; speaks = null }
         lateinit var h: Hub
         inst.runOnMainSync { h = Hub(app) }
         until("loading") { h.canSelfTest }

@@ -49,6 +49,8 @@ object MarketQuestion {
     }
 
     fun of(question: String): Lookup? {
+        // before the shares and the metals: "gold ETF share price" is neither a company nor the price of gold
+        EtfQuestion.of(question)?.let { return it }
         StockQuestion.fund(question)?.let { return it }
         StockQuestion.headlines(question)?.let { return it }
         val q = GoldRate.digits(question.trim().trimEnd('?', '.', '!', ' '))

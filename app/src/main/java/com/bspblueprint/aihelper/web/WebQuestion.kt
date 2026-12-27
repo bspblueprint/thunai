@@ -4,7 +4,7 @@ package com.bspblueprint.aihelper.web
 sealed interface Lookup {
     val words: String
     /** Numbers that change all the time. They are answered straight from the source: the model never sees or says them. */
-    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine || this is Screen || this is Look || this is Yours
+    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine || this is Screen || this is Look || this is Yours || this is Etfs
     data class Weather(val place: String) : Lookup { override val words get() = place }
     data class Money(val amount: Double, val from: String, val to: String) : Lookup { override val words get() = "$from to $to" }
     data class News(override val words: String) : Lookup
@@ -15,6 +15,8 @@ sealed interface Lookup {
     }
     /** [others] are asked about in the same question: "Compare ITC and TCS". */
     data class Share(val name: String, val facts: List<StockFact> = listOf(StockFact.Price), val others: List<String> = emptyList()) : Lookup { override val words get() = (listOf(name) + others).joinToString(", ") }
+    /** The price of gold or silver funds that are bought like shares, not of the metal. */
+    data class Etfs(val of: List<Etf>) : Lookup { override val words get() = of.joinToString(", ") { it.symbol } }
     /** The value of a mutual fund. */
     data class Fund(val name: String) : Lookup { override val words get() = name }
     /** A number of the day that only the newspapers have. The headlines are shown as they are. */
@@ -121,7 +123,7 @@ object WebQuestion {
         }
         if (!isWriting(q) && q.length <= 90 && !work.containsMatchIn(StockQuestion.heard(q))) {
             MarketQuestion.followUp(q, MarketQuestion.metalBefore(earlier))?.let { return it }
-            if (l !is Lookup.Prices && l !is Lookup.Share) StockQuestion.followUp(q, StockQuestion.before(earlier))?.let { return it }
+            if (l !is Lookup.Prices && l !is Lookup.Share && l !is Lookup.Etfs) StockQuestion.followUp(q, StockQuestion.before(earlier))?.let { return it }
         }
         if (l is Lookup.Plan) return l
         if (l == null || l.live && !inText.containsMatchIn(q)) return l

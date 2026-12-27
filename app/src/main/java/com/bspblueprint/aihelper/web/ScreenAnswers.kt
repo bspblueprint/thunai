@@ -7,8 +7,34 @@ internal class ScreenRow(val symbol: String, val name: String, val id: String, v
     fun with(more: Map<Metric, Double>) = ScreenRow(symbol, name, id, values + more, trade)
 }
 
+/** What one trade's filter gave: the companies that pass, or else the one that comes [nearest]. */
+internal class RuleResult(val trade: String, val condition: Condition, val passing: Screened, val nearest: ScreenRow?)
+
 /** Filters, sorts and words lists of shares. All sums are done here, so it can be tested without a network. */
 internal object ScreenAnswers {
+    /** A table of the trades that rules were given for: who passes, and where nobody does, who comes nearest. */
+    fun ruled(l: Screen, got: List<RuleResult>): Pair<String, TableCard> {
+        fun trade(title: String) = title.replaceFirstChar { it.uppercase() }
+        fun figure(c: Condition, row: ScreenRow) = row.values[c.metric]?.let { "${c.metric.title} ${c.metric.write(it)}" } ?: "–"
+        fun price(row: ScreenRow) = row.values[Metric.Price]?.let(Metric.Price::write) ?: "–"
+        val rows = got.flatMap { g ->
+            g.passing.rows.map { listOf(trade(g.trade), "✓ ${it.name}", figure(g.condition, it), price(it)) }.ifEmpty {
+                listOf(g.nearest?.let { listOf(trade(g.trade), "✗ ${it.name}", figure(g.condition, it), price(it)) } ?: listOf(trade(g.trade), "No company in this list", "–", "–"))
+            }
+        }
+        val passing = got.flatMap { g -> g.passing.rows.map { "${it.name} (${trade(g.trade)}, ${figure(g.condition, it)})" } }
+        val without = got.filter { it.passing.rows.isEmpty() }.map { trade(it.trade) }
+        val more = got.filter { it.passing.total > it.passing.rows.size }.map { "${trade(it.trade)} has ${it.passing.total}, and the table shows ${it.passing.rows.size}." }
+        val text = listOfNotNull(
+            "${l.listName}, ${l.said().joinToString("; ")}.",
+            if (passing.isEmpty()) "No company passes." else "${if (passing.size == 1) "One passes" else "${passing.size} pass"}: ${passing.joinToString(", ")}.",
+            without.takeIf { it.isNotEmpty() }?.let { "None passes in ${if (it.size == 1) it[0] else it.dropLast(1).joinToString(", ") + " and " + it.last()}; ✗ in the table marks who comes nearest there." },
+            more.joinToString(" ").ifEmpty { null },
+            "These are Tickertape's figures, not advice.",
+        ).joinToString(" ")
+        return text to TableCard(listOf("Sector", "Company", "Figure", "Price"), rows, "From Tickertape", listOf(1.1f, 1.7f, 1.1f, 1.1f))
+    }
+
     /** The owner's shares with what only the phone knows: the gain since they were bought, what they are worth today, and their part of all of it. */
     fun own(rows: List<ScreenRow>, mine: List<Owned>): List<ScreenRow> {
         val owned = mine.associateBy { it.company.symbol }

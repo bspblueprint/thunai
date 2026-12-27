@@ -161,7 +161,7 @@ class OnPhoneTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         fun shell(c: String) = inst.uiAutomation.executeShellCommand(c).close()
         val app = ctx.applicationContext as Application
-        Store(app).apply { speak = false; currentChat = null; town = "Chennai" }
+        Store(app).apply { speak = false; town = "Chennai" }
         TheModel.inPlace(app)
         shell("svc wifi disable"); shell("svc data disable")
         try {
@@ -283,7 +283,7 @@ class OnPhoneTest {
         assertTrue("the model in use stays", File(Fetcher(app).dir, Models.GEMMA.file).exists())
     }
 
-    /** Asked or begun in the moment the app opens, while the last chat is still being read: nothing gets mixed, nothing gets lost. */
+    /** The app opens on a new chat. Asked in the moment an earlier one is opened, while it is still being read: nothing gets mixed, nothing gets lost. */
     @Test fun anEarlyQuestionKeepsTheChatsApart() {
         val inst = InstrumentationRegistry.getInstrumentation()
         val app = ctx.applicationContext as Application
@@ -292,10 +292,9 @@ class OnPhoneTest {
         repeat(15) { n ->
             val id = chats.newId()
             chats.save(id, listOf(Msg("user", "old question"), Msg("assistant", "old answer")))
-            Store(app).currentChat = id
             val fresh = n % 2 == 0
             lateinit var hub: Hub
-            inst.runOnMainSync { hub = Hub(app); if (fresh) hub.newChat(); hub.send("What is the time now?") }
+            inst.runOnMainSync { hub = Hub(app); if (!fresh) hub.openChat(id); hub.send("What is the time now?") }
             val b = SystemClock.elapsedRealtime()
             while (hub.messages.lastOrNull()?.text?.startsWith("It is") != true) { assertTrue(SystemClock.elapsedRealtime() - b < 60_000); Thread.sleep(5) }
             Thread.sleep(150)
@@ -306,7 +305,6 @@ class OnPhoneTest {
             chats.delete(id)
         }
         Models.all.forEach { Llm.unload(it.slot) }
-        Store(app).currentChat = null
     }
 
     /** The app as it is used every day, with the numbers for the pull request. The screen's own thread is watched all the time. */
@@ -314,7 +312,7 @@ class OnPhoneTest {
         val inst = InstrumentationRegistry.getInstrumentation()
         val app = ctx.applicationContext as Application
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false }
+        Store(app).apply { speak = false; useWeb = false }
         File(app.cacheDir, "read").deleteRecursively()
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         var longest = 0L; var last = 0L; watching = true

@@ -121,3 +121,5 @@ A question that can need it carries the phone's date and time, so the model does
 ## Past chats
 
 They are kept on the phone, in the side panel.
+
+Thunai opens on a new chat: after you closed it, and when you come back after more than a minute. It stays on the chat when an answer came while you were away or is still being written, during a live chat, and when you come back from picking a photo or a file (`Away.kt`).

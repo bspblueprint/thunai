@@ -93,7 +93,7 @@ object StockQuestion {
         if (x.facts.any { it in sureAlone } || x.stock && x.facts.isNotEmpty()) return Lookup.Share(named, x.facts)
         return null
     }
-    private val generalNames = "nifty sensex gold silver market markets good bad best any each every my your our his her their it this that company companies portfolio holdings holding mutual fund funds option options future futures how why when where who if not".split(' ').toSet()
+    private val generalNames = "trend trends nifty sensex gold silver market markets good bad best any each every my your our his her their it this that company companies portfolio holdings holding mutual fund funds option options future futures how why when where who if not".split(' ').toSet()
 
     /** The voice hears "ITC" as "I2C". A bus between chips has no share price. */
     private val bus = r("\\bi ?2 ?c\\b|\\bi t c\\b")

@@ -62,7 +62,7 @@ class VoiceOnPhoneTest {
 
     /** With a Tamil voice it reads Tamil; without one it says so, reads the English part, and offers the voice. */
     @Test fun tamilIsReadOrOffered() {
-        val store = Store(app); store.currentChat = null; store.speak = false
+        val store = Store(app); store.speak = false
         lateinit var hub: Hub
         inst.runOnMainSync { hub = Hub(app) }
         waitFor("voice", 60) { hub.tongues != null }
@@ -106,7 +106,7 @@ class VoiceOnPhoneTest {
     /** Through the same code as the screens: an answer is said while it is written, and the open chat is read before the next question. */
     @Test fun answersAreSaidWhileTheyAreWritten() {
         val store = Store(app)
-        store.speak = true; store.currentChat = null
+        store.speak = true
         TheModel.inPlace(app)
         lateinit var hub: Hub
         inst.runOnMainSync { hub = Hub(app) }

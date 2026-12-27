@@ -23,7 +23,7 @@ class TranslationOnPhoneTest {
 
     @Test fun itTranslatesToTamil() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null }
         lateinit var h: Hub
         InstrumentationRegistry.getInstrumentation().runOnMainSync { h = Hub(app) }
         val end = System.currentTimeMillis() + 200_000; while (!h.canSelfTest) { assertTrue("loading", System.currentTimeMillis() < end); Thread.sleep(50) }

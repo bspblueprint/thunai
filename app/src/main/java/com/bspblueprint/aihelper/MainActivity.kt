@@ -49,15 +49,16 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         hub.askForCalendar = { then -> afterCalendar?.invoke(false); afterCalendar = then; askCalendar.launch(TaskCalendar.NEEDED) }
         hub.askForContacts = { then -> afterContacts?.invoke(false); afterContacts = then; askContacts.launch(Manifest.permission.READ_CONTACTS) }
+        if (savedInstanceState == null) hub.opened()
         setContent {
             AppScreen(
                 hub,
-                onPickNotes = { pickNotes.launch(arrayOf("text/*", "application/pdf", "application/octet-stream", "application/x-sh", "application/json", "application/xml")) },
+                onPickNotes = { hub.errand(); pickNotes.launch(arrayOf("text/*", "application/pdf", "application/octet-stream", "application/x-sh", "application/json", "application/xml")) },
                 onMic = { withMic { hub.listen() } },
                 onCall = { withMic { hub.startCall() } },
-                onGallery = { if (hub.mayAddPhoto()) pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                onGallery = { if (hub.mayAddPhoto()) { hub.errand(); pickPhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) } },
                 // a phone without a camera app
-                onCamera = { if (hub.mayAddPhoto()) runCatching { takePhoto.launch(hub.photos.forCamera()) } },
+                onCamera = { if (hub.mayAddPhoto()) { hub.errand(); runCatching { takePhoto.launch(hub.photos.forCamera()) } } },
             )
         }
     }

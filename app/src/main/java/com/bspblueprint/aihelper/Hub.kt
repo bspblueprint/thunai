@@ -123,6 +123,7 @@ import com.bspblueprint.aihelper.web.MineQuestion
 import com.bspblueprint.aihelper.web.ReviewAnswers
 import com.bspblueprint.aihelper.web.ReviewCard
 import com.bspblueprint.aihelper.web.StockCard
+import com.bspblueprint.aihelper.web.TableCard
 import com.bspblueprint.aihelper.web.Web
 import com.bspblueprint.aihelper.web.WebAnswers
 import com.bspblueprint.aihelper.web.WebQuestion
@@ -188,7 +189,10 @@ class Hub(private val app: Application) {
     /** Speech to text: the part of the voice that has to be downloaded before someone can speak to the app. */
     var voice by mutableStateOf<VoiceState>(VoiceState.Off); private set
     val messages = mutableStateListOf<Msg>()
-    var chatId: String = store.currentChat ?: chats.newId(); private set
+    /** Every start of the app begins a new chat; the earlier ones are in the list. */
+    var chatId: String = chats.newId(); private set
+    /** Counts up whenever the list of kept chats changes, so that the screen reads it again. */
+    var chatsChanged by mutableStateOf(0); private set
     var busy by mutableStateOf(false); private set
     var listening by mutableStateOf(false); private set
     var transcribing by mutableStateOf(false); private set
@@ -598,6 +602,9 @@ class Hub(private val app: Application) {
 
     /** Called when the app comes to the screen, and when it leaves it. */
     fun shown(yes: Boolean) {
+        val now = SystemClock.elapsedRealtime()
+        if (!yes) away.left(now, messages.size, atWork())
+        else if (away.back(now, messages.size, atWork())) newChat()
         onScreen = yes
         TalkService.now?.behind(!yes)
         if (yes) bubbleAllowed = Bubble.allowed(app)
@@ -1237,12 +1244,12 @@ class Hub(private val app: Application) {
         Web.planStep = { main.post { if (checking) checkingWhat = it } }
         val f = try { Web.find(l, brief = long && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
         val onTape = l is Screen || l is Look || l is Yours
-        if (long || onTape) tapeLink.look()
+        if (long || onTape || l is Lookup.Share || l is Lookup.Etfs) tapeLink.look()
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
         f?.plan?.takeIf { it.picks.isNotEmpty() && !testing }?.let { store.lastPicks = it.left + it.picked }
         if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (onTape) "Tickertape" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
-        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = if (f.from.isEmpty()) "" else from(f), cards = f.cards, plan = f.plan, review = f.review, says = f.says)
+        else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = if (f.from.isEmpty()) "" else from(f), cards = f.cards, plan = f.plan, review = f.review, says = f.says, table = f.table)
     }
 
     // ---------- the owner's Tickertape account ----------
@@ -1290,8 +1297,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null, status: StatusCard? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths, status = status).also { it.practice = practice }
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null, status: StatusCard? = null, table: TableCard? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths, status = status, table = table).also { it.practice = practice }
         keepChat()
         if (aloud) sayReply(says ?: text, maths = maths)
     }
@@ -1306,7 +1313,9 @@ class Hub(private val app: Application) {
     private suspend fun keepChat() {
         if (testing) return
         val saved = messages.toList()
-        withContext(NonCancellable + Dispatchers.IO) { chats.save(chatId, saved); store.currentChat = chatId }
+        val id = chatId
+        withContext(NonCancellable + Dispatchers.IO) { chats.save(id, saved) }
+        chatsChanged++
     }
 
     /** Asks the model and says the answer while it is being written, starting with its first words. */
@@ -2061,28 +2070,42 @@ class Hub(private val app: Application) {
         if (busy) return
         stopSpeaking()
         val id = chatId; val old = messages.toList()
-        scope.launch(Dispatchers.IO) { chats.save(id, old) }
-        chatId = chats.newId(); store.currentChat = chatId
+        scope.launch { withContext(Dispatchers.IO) { chats.save(id, old) }; chatsChanged++ }
+        chatId = chats.newId()
         messages.clear()
         readAhead()
     }
+
+    /** Thunai was opened anew, after its screen had been closed: what was said before is in the list of chats. */
+    fun opened() { if (messages.isNotEmpty() && !atWork()) newChat() }
+    private fun atWork() = testing || busy || checking || waiting != null || listening || transcribing || callOn || photo != null
+
+    private val away = Away()
+    /** True while a screen that Thunai opened itself is in front, to pick a photo or a file: coming back from it is no new start. */
+    fun errand() = away.errand()
 
     fun openChat(id: String) {
         if (busy) return
         stopSpeaking()
         val before = chatId; val old = messages.toList()
-        chatId = id; store.currentChat = id
+        chatId = id
         messages.clear()
         opening = scope.launch {
             val l = withContext(Dispatchers.IO) { chats.save(before, old); chats.load(id) }
             if (chatId == id) { messages.addAll(0, l); readAhead() }
+            chatsChanged++
         }
     }
 
     fun deleteChat(id: String) {
+        if (id == chatId) {
+            // an answer that is still being written goes with its chat
+            if (busy || checking || waiting != null) { if (checking) answerJob?.cancel(); stop() }
+            chatId = chats.newId(); messages.clear()
+        }
         photos.delete(chats.load(id).mapNotNull { it.photo })
         chats.delete(id)
-        if (id == chatId && !busy) { chatId = chats.newId(); store.currentChat = chatId; messages.clear() }
+        chatsChanged++
     }
 
     // ---------- what the user asked to remember ----------
@@ -2517,15 +2540,7 @@ class Hub(private val app: Application) {
         Models.all.filter { it.id !in haveModels && downloads[it.id] == null && SplitDownload.begun(splitFile(it)) }.forEach { m -> downloads[m.id] = Fetching(0, m.bytes, false, null, false); split(m) }
         tamilReady = TamilFiles.ready(tamilDir)
         if (!tamilReady && TamilFiles.files.keys.any { SplitDownload.begun(File(tamilDir, "$it.split")) }) downloadTamil()
-        val last = chatId
-        val open = scope.launch {
-            val old = withContext(Dispatchers.IO) { chats.load(last) }
-            // someone may have begun a new chat meanwhile
-            if (chatId == last) messages.addAll(0, old)
-        }
-        opening = open
         scope.launch {
-            open.join()
             if (model == ModelState.Loading) startModels()
             lookForOldModels()
         }

@@ -40,7 +40,7 @@ class LiveChatScreenTest {
     @Test fun theScreenStaysOnDuringALiveChatOnly() {
         TheModel.inPlace(app)
         VoiceFiles.parakeet.files.keys.forEach { File(app.filesDir, "models/parakeet/$it").copyTo(File(Fetcher(app).dir, "parakeet/$it"), overwrite = true) }
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null }
         inst.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.RECORD_AUDIO)
         lateinit var h: Hub
         inst.runOnMainSync { h = Hub(app) }

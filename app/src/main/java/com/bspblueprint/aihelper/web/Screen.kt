@@ -92,10 +92,11 @@ internal object Trades {
         Trade("public sector banks", "(?:psu|public(?: sector)?|government|govt) banks?", publicBanks),
         Trade("banks", "banks?|banking", privateBanks + publicBanks),
         Trade("insurance", "insurance|insurers?", t("INS:Insurance")),
+        Trade("consumer", "consumer(?! (?:staples|goods|finance|loans?|lending))(?: discretionary| durables)?", t("AUP:Auto Parts;T_R:Tires & Rubber;FOW:Four Wheelers;THW:Three Wheelers;TWW:Two Wheelers;CYC:Cycles;EDS:Education Services;WES:Wellness Services;HRC:Hotels, Resorts & Cruise Lines;R_C:Restaurants & Cafes;T_G:Theme Parks & Gaming;T_T:Tour & Travel Services;HEA:Home Electronics & Appliances;HFU:Home Furnishing;HOU:Housewares;R_A:Retail - Apparel;R_D:Retail - Department Stores;R_O:Retail - Online;R_S:Retail - Speciality;A_A:Apparel & Accessories;FOO:Footwear;PJW:Precious Metals, Jewellery & Watches;TEX:Textiles;ANI:Animation")),
         Trade("NBFCs", "nbfcs?", t("CUS:Consumer Finance;SPE:Specialized Finance;H_F:Home Financing")),
         Trade("finance", "financ(?:e|ial)(?= (?:sector|stocks?|shares?|compan))|financials", privateBanks + publicBanks + t("ASS:Asset Management;I_B:Investment Banking & Brokerage;S_R:Stock Exchanges & Ratings;CUS:Consumer Finance;DIV:Diversified Financials;SPE:Specialized Finance;INS:Insurance;H_F:Home Financing;PMT:Payment Infrastructure;AM_CS:Asset Management & Custody Banks")),
         Trade("IT", "information technology|software|tech(?:nology)?|i\\.t\\.", it),
-        Trade("IT", "IT(?= +(?:sector|stocks?|shares?|companies|services|only|and ))|(?<=(?:in|and|only|just|about) )IT", it, caps = true),
+        Trade("IT", "IT(?= +(?:sector|stocks?|shares?|companies|services|only|and ))|(?<=(?:in|and|only|just|about) )IT|(?<=, )IT|IT(?= ?,)", it, caps = true),
         Trade("IT", "it(?= (?:sector|companies))", it),
         Trade("pharma", "pharma\\w*|drug ?makers?|medicines?", t("PHA:Pharmaceuticals;BIO:Biotechnology")),
         Trade("hospitals", "hospitals?|diagnostics?", t("H_D:Hospitals & Diagnostic Centres")),
@@ -140,6 +141,11 @@ internal data class Condition(val metric: Metric, val min: Double? = null, val m
     private fun whole(s: String) = s.replace(Regex("\\.0+(?![\\d])"), "")
 }
 
+/** A condition, or more, that holds for some trades only: "P/B under 1 for finance". */
+internal data class Rule(val trades: List<Trade>, val conditions: List<Condition>) {
+    val said get() = conditions.joinToString(" and ") { it.said } + " for " + trades.map { it.title }.distinct().let { if (it.size == 1) it[0] else it.dropLast(1).joinToString(", ") + " and " + it.last() }
+}
+
 /** Whose shares are gone through. */
 internal enum class Source { Market, Mine, Watchlist, Saved }
 
@@ -163,6 +169,8 @@ internal data class Screen(
     val page: Int = 0,
     /** The words that name a saved screen. */
     val saved: String = "",
+    /** Filters that differ by trade. With these the answer is a table, and the other filters aren't used. */
+    val rules: List<Rule> = emptyList(),
 ) : Lookup {
     /** What is sent: the filters, never the question. */
     override val words get() = when (source) {
@@ -173,7 +181,7 @@ internal data class Screen(
     }
     val listName get() = when (universe) { null -> USUAL; "" -> "all listed companies above ₹500 crore"; else -> universe }
     /** The filters in words. */
-    fun said(): List<String> = listOfNotNull(trades.map { it.title }.distinct().joinToString(" and ").ifEmpty { null }, cap?.title) + conditions.map { it.said }
+    fun said(): List<String> = if (rules.isNotEmpty()) rules.map { it.said } else listOfNotNull(trades.map { it.title }.distinct().joinToString(" and ").ifEmpty { null }, cap?.title) + conditions.map { it.said }
     /** What it is sorted by, also when that wasn't said. */
     val by: Metric get() = sort ?: conditions.firstOrNull { !it.metric.mine || source == Source.Mine }?.metric ?: if (source == Source.Mine) Metric.Value else Metric.Cap
     val up: Boolean get() = if (sort != null) ascending else conditions.firstOrNull()?.let { it.metric == by && it.min == null } == true
@@ -371,8 +379,46 @@ internal object ScreenQuestion {
     private fun clean(question: String) = InvestQuestion.digits(question.trim().trimEnd('?', '.', '!', ' '))
         .replace(r("\\bp\\.? ?e\\.?(?= |$)"), "pe").replace(r("\\bp\\.? ?b\\.?(?= |$)"), "pb").replace(r("\\br\\.? ?o\\.? ?e\\.?(?= |$)"), "roe")
 
+    /** What is meant by "the fundamental filters": a ceiling on the P/E ratio for the trades that sell things and services, and on the price to book for money. */
+    private val fundamental by lazy {
+        fun trade(title: String) = Trades.all.first { it.title == title }
+        listOf(Rule(listOf("FMCG", "IT", "pharma", "consumer").map(::trade), listOf(Condition(Metric.Pe, max = 15.0))), Rule(listOf(trade("finance")), listOf(Condition(Metric.Pb, max = 1.0))))
+    }
+    private val asksFundamental = r("\\b(?:fundamental|sector(?:[- ]wise)?) (?:filters?|rules?)\\b")
+    /** "fmcg, it and pharma": in a list of trades "it" is a trade. */
+    private val itInList = Regex("(?<=, )it\\b|\\bit(?=,)|\\bit(?= and (?:pharma|fmcg|consumer|banks?)\\b)")
+    private val financeAlone = r("\\b(?:finance|financials)\\b(?! (?:sector|stocks?|shares?|compan))")
+    private val compared = listOf(Metric.Pe, Metric.Pb, Metric.Roe, Metric.Roce, Metric.Debt, Metric.Dividend)
+
+    /** "P/E under 15 for FMCG, IT, pharma and consumer, or P/B below 1 for finance": each group of trades with a filter of its own. */
+    private fun rules(question: String): Screen? {
+        if (question.length > 400 || '\n' in question || "://" in question) return null
+        val q = clean(question).replace(itInList, "IT").replace(financeAlone, "finance sector")
+        if (meaning.containsMatchIn(q) || saved.containsMatchIn(q) || mine.containsMatchIn(q) || watch.containsMatchIn(q)) return null
+        if (Companies.inside(q).any { m -> m.of.none { it.index } }) return null
+        val universe = universes.firstOrNull { it.first.containsMatchIn(q) }?.second
+        val at = compared.flatMap { m -> m.pattern.findAll(q).map { it.range to m } }.sortedBy { it.first.first }
+        if (at.map { it.second }.distinct().size >= 2) {
+            val firstTrade = Trades.all.mapNotNull { it.pattern.find(q)?.range?.first }.minOrNull()
+            if (firstTrade != null) {
+                // "P/E under 15 for these, P/B under 1 for those" is cut before each figure; "these with P/E under 15, those with P/B under 1" after each number
+                val cuts = if (at[0].first.first < firstTrade) at.drop(1).map { it.first.first }
+                    else at.dropLast(1).mapNotNull { (range, _) -> Regex("\\d+(?:\\.\\d+)?").find(q, range.last + 1)?.range?.last?.plus(1) }
+                val rules = (listOf(0) + cuts + q.length).zipWithNext().map { (a, b) ->
+                    val part = q.substring(a, b)
+                    // the trades in the order in which they were said
+                    read(part, false).let { f -> Rule(f.trades.sortedBy { it.pattern.find(part)?.range?.first ?: part.length }, f.conditions) }
+                }
+                if (rules.size >= 2 && rules.all { it.trades.isNotEmpty() && it.conditions.isNotEmpty() }) return Screen(universe = universe ?: NIFTY, rules = rules)
+            }
+        }
+        return if (asksFundamental.containsMatchIn(q) && stocks.containsMatchIn(q) && at.isEmpty()) Screen(universe = universe ?: NIFTY, rules = fundamental) else null
+    }
+    private const val NIFTY = "NIFTY 50"
+
     /** The wish in [question], or null when it is about something else. */
     fun of(question: String): Screen? {
+        rules(question)?.let { return it }
         val q = clean(question)
         if (q.length !in 6..200 || '\n' in q || "://" in q || never.containsMatchIn(q) || meaning.containsMatchIn(q)) return null
         val isSaved = saved.containsMatchIn(q)
@@ -407,7 +453,7 @@ internal object ScreenQuestion {
     /** "Sort by dividend", "only large caps", "with ROE above 20" or "show more" after a list. */
     fun followUp(question: String, before: Screen?): Screen? {
         val q = clean(question)
-        if (before == null || q.length !in 2..100 || never.containsMatchIn(q) || meaning.containsMatchIn(q)) return null
+        if (before == null || before.rules.isNotEmpty() || q.length !in 2..100 || never.containsMatchIn(q) || meaning.containsMatchIn(q)) return null
         val f = read(q, before.source == Source.Mine)
         // "lowest first" alone turns the order round
         val turns = anyLow.containsMatchIn(q) || anyHigh.containsMatchIn(q)

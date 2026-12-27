@@ -22,11 +22,11 @@ import org.junit.runner.RunWith
 class EnglishOnPhoneTest {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
 
-    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) }; Store(app).currentChat = null }
+    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) } }
 
     @Test fun englishWithLlamaCpp() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null }
         englishOnThisPhone(app, Models.GEMMA.short)
     }
 }

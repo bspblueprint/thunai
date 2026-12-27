@@ -28,11 +28,11 @@ class ProcessorOnPhoneTest {
         return h.messages.last().also { Log.i("AiHelperTest", "processor: '$q' -> ${it.model.ifEmpty { "no model" }}: ${it.text} (${SystemClock.elapsedRealtime() - began} ms)") }
     }
 
-    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) }; Store(app).currentChat = null }
+    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) } }
 
     @Test fun thePhoneAnswersForItself() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null }
         lateinit var h: Hub
         inst.runOnMainSync { h = Hub(app) }
         Log.i("AiHelperTest", "processor: ${h.phone.processor}, now ${h.phone.clocks()}, called ${h.phone.names}")
