@@ -79,7 +79,7 @@ class TalkService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_mic)
             .setContentTitle("Live chat is on")
-            .setContentText("Thunai hears you. Tap to go back to it.")
+            .setContentText(if (hub.sendsVoice) "It hears you, with Google when there is internet. Tap to go back to it." else "Thunai hears you. Tap to go back to it.")
             .setOngoing(true).setShowWhen(false)
             .setContentIntent(PendingIntent.getActivity(this, 0, back(this), PendingIntent.FLAG_IMMUTABLE))
             .addAction(Notification.Action.Builder(null, "End", end).build())

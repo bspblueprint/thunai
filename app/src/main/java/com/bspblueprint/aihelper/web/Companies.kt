@@ -315,6 +315,9 @@ KNRCON|KNR Constructions|
         return out
     }
 
+    /** The company of this NSE symbol. Not every symbol is a name that people say, see [of]. */
+    fun symbol(s: String): Company? = all.firstOrNull { it.symbol == s }
+
     /** What [name] means: one company, two for "Tata Motors", or nothing when it isn't in the list. */
     fun of(name: String): List<Company> = said[plain(name)].orEmpty()
 }

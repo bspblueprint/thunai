@@ -109,12 +109,12 @@ class ScreensPicturesTest {
         fun row(name: String, call: String) = PlanCard.Row(name, "10 shares at ₹296.50", "₹2,965", call, "P/E is 19.7, below the 24.4 that was usual over 5 years", listOf("9 of 10 checks of the business look good", "Return on equity 29.3%"), listOf("Profit in the last quarter (Sep 2026) was 8% lower than a year before"),
             listOf(Triple("Low price first (Anand Srinivasan)", "+", "P/E 19.7 is below 22"), Triple("Quality first (Warren Buffett)", "~", "A good business, but dearer than usual"), Triple("Growth at a fair price (Raamdeo Agrawal)", "-", "Profit grew only 8% a year")))
         val plan = PlanCard("₹25,000 in shares", "Prices of 3:30 PM, 24 December", listOf(row("Mahindra & Mahindra", "Buy now"), row("Tata Motors Passenger Vehicles", "Fair price")), listOf("Shares cost" to "₹24,621", "Stays for charges and later" to "₹379"), listOf("Bharat Electronics" to "P/E is 45.0, and about 30.0 was usual over 5 years. Look again below about ₹273."), listOf("ITC" to "Its profit in the last quarter was 18.7% lower than a year before."), listOf("Looked at 25 companies, all big and well known."), "Numbers: Screener.in. Prices: Yahoo Finance")
-        var look by mutableStateOf("light"); var shows by mutableStateOf(0); val states = listOf(TapeState.Off, TapeState.Signing, TapeState.On, TapeState.Problem("Tickertape wasn't connected: it wasn't allowed."))
+        var look by mutableStateOf("light"); var shows by mutableStateOf(0); val states = listOf(TapeState.Off, TapeState.Signing, TapeState.Interrupted, TapeState.On, TapeState.Problem("Tickertape wasn't connected: it wasn't allowed."))
         screen.setContent {
             CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
                 AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
                     if (shows == 0) CallView(Hub.CallPhase.Speaking, "I want to invest 25k", "For ₹25,000 today I would buy 10 shares of Mahindra & Mahindra.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), plan) }
-                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { TapeSection(it, false, {}, {}, {}) } } }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) PlanView(plan, open = shows == 2) else states.forEach { TapeSection(it, false, {}, {}, {}, {}) } } }
                 } } }
             }
         }
@@ -137,7 +137,7 @@ class ScreensPicturesTest {
             CompositionLocalProvider(LocalDensity provides Density(phone.density, text)) {
                 AppTheme(look) { key(phone, look, shows) { Box(Modifier.requiredSize(phone.size).testTag("phone")) {
                     if (shows == 0) CallView(Hub.CallPhase.Speaking, "Review my portfolio", "Your 4 holdings are worth ₹47,100 now.", { 0f }, {}, {}, Moves.face(Mood.Speaking, 180)) { StockCards(emptyList(), null, review) }
-                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) ReviewView(review, open = shows == 2) else { TapeSection(TapeState.On, true, {}, {}, {}); OwnSharesSection("", false) {}; OwnSharesSection("ITC 10 at 400\nthe blue one", true) {} } } }
+                    else Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState())) { if (shows <= 2) ReviewView(review, open = shows == 2) else { TapeSection(TapeState.On, true, {}, {}, {}, {}); OwnSharesSection("", false) {}; OwnSharesSection("ITC 10 at 400\nthe blue one", true) {} } } }
                 } } }
             }
         }

@@ -14,18 +14,22 @@ object Tutor {
         if (q.length !in 3..420) return null
         val say = Say(isTamil(q))
         // a wrong step here would be a mistake of the app: then the model answers
-        return runCatching { signs(q, say) ?: SolveWords(q, say).solve() }.getOrNull()
+        return runCatching { signs(Readings.signs(q) ?: q, say) ?: SolveWords(q, say).solve() }.getOrNull()
     }
+
+    /** Whether the words around a problem in signs only ask for its answer. */
+    internal fun onlyMaths(words: String) = Regex("[\\p{L}\\p{M}]+").findAll(words.lowercase()).all { it.value.length == 1 || it.value == "stepwise" || it.value in common }
 
     // ---------- problems in signs ----------
 
     /** The words that may stand around a problem in signs. With any other word it is about something else. */
-    private val common = ("please can could you tell me show explain how to do i we find what is the are value values of a an and for solve this that these equation equations expression following with steps step by using use in detail it answer sum problem maths math mathematics question " +
+    private val common = ("please can could you tell me show explain how to do i we find what is the are value values of a an and for solve this that these equation equations expression expressions following with steps step by using use in detail it answer sum problem maths math mathematics question " +
         "calculate work out evaluate get let given if when where then s whats simplify simplest form its their now help understand want know give each both also result does have has number numbers explanation reason reasons why clearly simply simple way method check my " +
-        "தீர்க்க தீர் தீர்க்கவும் தீர்வு காண்க கண்டுபிடி கண்டுபிடிக்க கண்டுபிடிக்கவும் மதிப்பு மதிப்பைக் மதிப்பை என்ன எவ்வளவு எனில் என்றால் சுருக்குக சுருக்கு சுருக்கவும் விளக்கு விளக்குக விளக்குங்கள் படிப்படியாக படி சமன்பாடு சமன்பாட்டை சமன்பாட்டைத் இன் ன் ஐ இல் மற்றும் ஆல் சொல்லு சொல்லுங்கள் இதை இந்த கணக்கு கணக்கிடுக ஆகியவற்றின் எப்படி").split(' ').toSet()
+        "தீர்க்க தீர் தீர்க்கவும் தீர்வு காண்க கண்டுபிடி கண்டுபிடிக்க கண்டுபிடிக்கவும் மதிப்பு மதிப்பைக் மதிப்பை என்ன எவ்வளவு எனில் என்றால் சுருக்குக சுருக்கு சுருக்கவும் விளக்கு விளக்குக விளக்குங்கள் படிப்படியாக படி சமன்பாடு சமன்பாட்டை சமன்பாட்டைத் இன் ன் ஐ இல் மற்றும் ஆல் சொல்லு சொல்லுங்கள் இதை இந்த கணக்கு கணக்கிடுக ஆகியவற்றின் ஆகியவற்றைக் ஆகியவற்றை இவற்றைக் இவற்றை எப்படி").split(' ').toSet()
     private val known = "is of to by if and the for in at it an as or on be we do no so my me us up go km cm mm kg pm am rs how what find solve sum ans val".split(' ').toSet()
     private val token = Regex("[-+×÷*/=^().,%√∛²³⁴⁵⁶⁷⁸⁹⁰¹½¼¾\\[\\]{}0-9A-Za-z−–·]+")
 
+    private val together = r("\\b(?:add|sum|total|multiply|product|solve)\\b|கூட்ட|கூடுதல்|பெருக்க|தீர்")
     private class Signs(val parts: List<String>, val words: List<String>)
 
     /** Splits a question into what is written in signs and the words around it. */
@@ -33,7 +37,7 @@ object Tutor {
         val parts = mutableListOf<String>(); val words = mutableListOf<String>(); val now = mutableListOf<String>()
         fun end() {
             // an article or "I" at the edge isn't a letter of the problem
-            while (now.isNotEmpty() && now.last().lowercase() in setOf("a", "i", "s")) words += now.removeAt(now.lastIndex)
+            while (now.isNotEmpty() && now.last().lowercase() in setOf("a", "i", "s") && now.getOrNull(now.size - 2)?.last()?.let { it in "+-×÷/=^(" } != true) words += now.removeAt(now.lastIndex)
             while (now.isNotEmpty() && now.first().lowercase() in setOf("a", "i", "s") && now.getOrNull(1)?.first()?.let { it in "+-×÷/=^" } != true) words += now.removeAt(0)
             val p = now.joinToString(" ").trim(',', '.', ' ').trimEnd('-', ' ')
             if (p.any { it.isLetterOrDigit() }) parts += p
@@ -53,7 +57,9 @@ object Tutor {
     }
 
     private fun signs(q: String, say: Say): Solution? {
-        val text = MathText.signs(q).replace(Regex("(?<=[0-9A-Za-z)²³])(?=(?:இன்|ஐ|ன்|க்கு|உம்)(?![\\p{L}\\p{M}]))"), " ")
+        // a new line between two expressions parts them like a comma, unless one of them goes on in it
+        val parted = q.replace(Regex("(?<=[0-9A-Za-z)²³⁴])[ \\t]*\\n\\s*(?=${if (together.containsMatchIn(q)) "-?" else ""}[0-9A-Za-z(])"), ",\n")
+        val text = MathText.signs(parted).replace(Regex("(?<=[0-9A-Za-z)²³])(?=(?:இன்|ஐ|ன்|க்கு|உம்)(?![\\p{L}\\p{M}]))"), " ")
         val s = split(text); val solver = SolveSigns(say)
         val words = s.words.toMutableSet()
         fun take(vararg w: String): Boolean { val hit = words.filter { x -> w.any { x == it || it.endsWith("*") && x.startsWith(it.dropLast(1)) } }; words -= hit.toSet(); return hit.isNotEmpty() }
@@ -106,10 +112,14 @@ object Tutor {
         }
         if (one != null && !plain && take("factor*", "காரணிப்படுத்துக", "காரணிப்படுத்து", "காரணிகளைக்", "காரணிகள்", "காரணிப்படுத்தவும்")) { take("completely", "fully", "splitting", "middle", "term"); return if (common.containsAll(words)) solver.factorise(one) else null }
         if (one != null && !plain && take("expand", "expansion", "multiply", "product", "open", "bracket", "brackets", "விரிவாக்குக", "விரிவாக்கு", "விரிவுபடுத்துக", "பெருக்குக")) { take("identity", "identities", "suitable"); return if (common.containsAll(words)) solver.expand(one) else null }
-        if (e.size == 2) {
-            val subtract = take("subtract", "கழிக்க", "கழிக்கவும்", "கழி"); val add = take("add", "sum", "கூட்டுக", "கூட்டு", "கூட்டினால்", "கூட்டவும்"); val times = take("multiply", "product", "பெருக்குக", "பெருக்கு", "பெருக்கவும்")
+        if (e.size >= 2) {
+            val subtract = take("subtract", "கழிக்க", "கழிக்கவும்", "கழி"); val add = take("add", "sum", "கூட்டுக", "கூட்டு", "கூட்டினால்", "கூட்டவும்"); val times = take("multiply", "product", "பெருக்குக", "பெருக்கு", "பெருக்கவும்", "பெருக்கற்பலன்")
+            take("together", "up", "all", "polynomial", "polynomials", "algebraic", "term", "terms", "monomials", "binomials", "trinomials", "two", "three", "four", "five", "below", "simplif*", "பின்வரும்", "கீழ்க்கண்ட", "கீழ்க்காணும்", "கீழே", "உள்ள", "கோவை*", "இயற்கணித*", "உறுப்பு*", "மூன்று", "இரண்டு", "நான்கு", "எல்லா", "கூடுதல்", "கூடுதலைக்", "சுருக்*")
             take("from", "லிருந்து", "இலிருந்து", "ஐயும்", "உம்")
             if (listOf(subtract, add, times).count { it } != 1 || !common.containsAll(words)) return null
+            // like terms of three expressions and more, or one after the other multiplied
+            if (e.size > 2) return if (subtract || e.size > 8) null else if (plain) solver.calculation(e.reduce { a, b -> Ex.Two(if (times) '×' else '+', a, b) }) else if (times) solver.product(e) else solver.sum(e)
+            if (times && !plain && e.any { it is Ex.Num || Poly.of(it)?.terms?.size == 1 } && e.all { Poly.of(it)?.terms?.size == 1 }) return solver.product(e)
             if (times) return if (plain) solver.calculation(Ex.Two('×', e[0], e[1])) else solver.expand(Ex.Two('×', e[0], e[1], close = true))
             // in Tamil, too, what is taken away is named second: "A-லிருந்து B-ஐக் கழிக்க"
             val (a, b) = if (subtract && say.tamil) e[1] to e[0] else e[0] to e[1]
@@ -144,6 +154,8 @@ object Tutor {
     /** Dates and the words of the share market. */
     private val noMaths = r("\\b(?:how many|how much|what)\\b.*\\b(?:days?|weeks?|months?|years?|date|time)\\b.*\\b(?:since|until|till|from today|from now|(?:from|between) \\d+(?:st|nd|rd|th)? ?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec))|[0-9]+/[0-9]+/[0-9]{4}|\\bP/E\\b|\\bmarket (?:value|cap)\\b|\\bdividend yield\\b")
 
+    /** "Add 2x + 3y, 4x - y and 5y": work for the maths steps, also when the code can't read all of it. */
+    private val expressions = r("\\b(?:add|subtract|multiply|divide|sum|product|difference|take away|simplify)\\b.*[0-9]*(?<![a-z])[a-z]{1,3}[²³]?\\s*[-+−–]\\s*[0-9]*[a-z0-9]{1,3}[²³]?(?![a-z])|\\b(?:add|subtract|multiply|divide|simplify)\\b.*\\b(?:algebraic |following )?(?:expressions?|polynomials?|monomials?|binomials?)\\b|(?:கூட்டு|கழி|பெருக்கு|வகு).*[0-9][a-z]{1,3}|[0-9][a-z]{1,3}.*(?:கூட்டு|கூடுதல்|கழி|பெருக்கு|வகு)")
     /** Whether the model should explain [question] as a maths problem, in steps. */
     fun isProblem(question: String): Boolean {
         val q = question.trim()
@@ -152,7 +164,7 @@ object Tutor {
         if (noMaths.containsMatchIn(t)) return false
         val n = numbers.findAll(t).count(); val word = school.containsMatchIn(t); val hard = other.containsMatchIn(t)
         val equation = Regex("(?<![=<>!])=(?!=)").containsMatchIn(t) && Regex("(?<![A-Za-z])[a-z](?![A-Za-z])|[0-9][a-z](?![a-z])").containsMatchIn(t) && !Regex("[;{}_\"]").containsMatchIn(t)
-        if (equation && !hard) return true
+        if (equation && !hard || !hard && expressions.containsMatchIn(t.replace('\n', ' '))) return true
         if (hard) return word && Regex("\\b(?:solve|simplify|factori[sz]e|triangle|rectangle|simple interest|compound interest|cost price)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && n >= 2
         if (word && (n >= 1 && asks.containsMatchIn(t) || n >= 2)) return true
         if (Regex("^(?:please |can you )?(?:solve|simplify|factori[sz]e|expand|prove)\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) && Regex("[0-9]|(?<![a-z])[x-z](?![a-z])").containsMatchIn(t)) return true

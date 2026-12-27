@@ -72,7 +72,8 @@ class Assistant(private val app: Application, private val hub: Hub) {
         hurdle = now()
         if (hurdle != null) { if (hub.callOn) hub.endCall(); return }
         // hears from here on, while the rest is still being loaded
-        hub.talk(overLock, runCatching { EarlySound(hub.sound()) }.onFailure { Log.w("AiHelper", "microphone", it) }.getOrNull())
+        // where Google's app listens by itself, the microphone has to be free for it
+        hub.talk(overLock, if (hub.wouldHearOnline()) null else runCatching { EarlySound(hub.sound()) }.onFailure { Log.w("AiHelper", "microphone", it) }.getOrNull())
     }
 
     companion object {

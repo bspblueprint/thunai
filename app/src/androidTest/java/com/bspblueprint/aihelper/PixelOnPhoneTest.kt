@@ -54,13 +54,12 @@ class PixelOnPhoneTest {
         val given = File(app.filesDir, "models/${Models.GEMMA_LITE.file}")
         if (!gemma.isFile && given.isFile) assertTrue(given.renameTo(gemma) || given.copyTo(gemma).exists() && given.delete())
         assumeTrue("the model for the Pixel is only on one of the test phones", gemma.isFile)
-        TheModel.inPlace(app, listOf(Models.LFM))
         Tensor.here = true
         Store(app).apply { speak = false; currentChat = null; useWeb = false; keepReady = false; bigModel = null; tried = null; useChip = true; comparison = 2; wayAtWork = null; wayCutShort = 0; setMeasured(Models.GEMMA.id, null) }
     }
 
     @After fun asBefore() {
-        Lite.unload(); Llm.unload(0); Llm.unload(1)
+        Lite.unload(); Llm.unload(1)
         Tensor.here = false
         Store(app).apply { currentChat = null; useWeb = true; keepReady = true; tried = null; useChip = true; bigModel = null; wayAtWork = null; wayCutShort = 0 }
     }
@@ -158,7 +157,7 @@ class PixelOnPhoneTest {
         until("the first answer of the self-test") { h.selfTest.answers.isNotEmpty() }
         inst.runOnMainSync { h.stopSelfTest() }
         until("the end of the self-test", 60) { !h.testing }
-        assertEquals(Models.GEMMA_LITE.short, h.selfTest.answers.first().second.model); assertTrue(h.selfTest.lastReport(), "LFM2.5 350M and Gemma 4 E2B" in h.selfTest.lastReport())
+        assertEquals(Models.GEMMA_LITE.short, h.selfTest.answers.first().second.model); assertTrue(h.selfTest.lastReport(), "Model: Gemma 4 E2B" in h.selfTest.lastReport())
         assertEquals(chat, h.messages.map { it.text to it.photo })
         val d = ask(h, "Is the sign red or blue? One word.")
         assertTrue(d.text, "blue" in d.text.lowercase()); assertEquals(Models.GEMMA_LITE, h.big)
@@ -209,7 +208,7 @@ class PixelOnPhoneTest {
         h.selfTest.lastReport().lines().forEach { log("pixel self-test| $it"); Thread.sleep(4) }
         val all = h.selfTest.answers.toList()
         assertEquals("the answer that was stopped isn't in it", long, all.size); assertTrue("stopped after $long of" in h.selfTest.lastReport())
-        assertTrue("LFM2.5 350M and Gemma 4 E2B" in h.selfTest.lastReport())
+        assertTrue("Model: Gemma 4 E2B" in h.selfTest.lastReport())
         fun answer(ask: String) = all.first { it.first.ask == ask }.second
         assertEquals(Models.GEMMA_LITE.short, answer("Who found the fault?").model); assertTrue(answer("Who found the fault?").text, "Ravi" in answer("Who found the fault?").text)
         // Gemma finds the numbers, the code does the sum
@@ -228,7 +227,7 @@ class PixelOnPhoneTest {
         assertEquals("the processor takes over", Models.GEMMA_LITE, h.big); assertEquals(cpu, h.way()); assertEquals(ModelState.Ready, h.model)
         assertTrue(h.chipProblem, "ended twice" in h.chipProblem!!)
         assertTrue("Paris" in ask(h, "What is the capital of France? One word.").text)
-        Lite.unload(); Llm.unload(0); Llm.unload(1)
+        Lite.unload(); Llm.unload(1)
         // it ended the app with a photo: that says nothing about answers without one
         Store(app).apply { tried = null; wayAtWork = chip.copy(build = Way.PHOTO_CPU).id; wayCutShort = 1 }
         lateinit var photo: Hub; lateinit var used: Way; inst.runOnMainSync { photo = Hub(app); used = photo.way() }
@@ -236,7 +235,7 @@ class PixelOnPhoneTest {
         until("loading") { photo.model != ModelState.Loading }
         assertEquals(ModelState.Ready, photo.model)
         // Google's engine can't load it any more: the app asks for the other form of Gemma, and answers with that
-        Lite.unload(); Llm.unload(0); Llm.unload(1)
+        Lite.unload(); Llm.unload(1)
         val aside = File(gemma.path + ".aside"); assertTrue(gemma.renameTo(aside))
         try {
             gemma.writeBytes("LITERTLM".toByteArray() + ByteArray(2_000_000))
@@ -261,7 +260,7 @@ class PixelOnPhoneTest {
     /** On every other phone nothing of this is there. */
     @Test fun otherPhonesStayAsTheyWere() {
         Tensor.here = false
-        assertEquals(listOf(Models.GEMMA), Models.big)
+        assertEquals(listOf(Models.GEMMA), Models.all)
         withTheOtherForm {
         val h = hub()
         assertEquals(Models.GEMMA, h.big); assertEquals(ModelState.Ready, h.model); assertFalse(h.comparing); assertFalse(Lite.loaded)

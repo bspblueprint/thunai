@@ -4,39 +4,47 @@
 
 Which AI models answer, how they are kept fast, and how they are tested.
 
-## The two models
+## The model
 
-Thunai answers with two small models, run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the phone's processor (on a Pixel 9 Gemma runs in Google's engine, see [below](#pixel-9-phones)). Both are downloaded once from Hugging Face, loaded in the background when the app opens, and stay loaded. No API keys and no cloud AI.
+Thunai answers with one model, Gemma 4 E2B by Google (4-bit, 2.6 GB, thinking off), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the phone's processor. On a Pixel 9 it runs in Google's engine, see [below](#pixel-9-phones). It is downloaded once from Hugging Face, loaded in the background when the app opens, and stays loaded. No API keys and no cloud AI. If it doesn't fit in the phone's memory, Thunai says so and can try again.
 
-- LFM2.5 350M (Q4_K_M, 229 MB) answers short rewordings.
-- Gemma 4 E2B by Google (4-bit, 2.6 GB, thinking off) answers everything else. If it doesn't fit in the phone's memory, Thunai says so and can try again.
+LFM2.5 350M, a second, small model, did the short rewordings until the end of December 2026. Gemma does them now, see [Short rewordings](#short-rewordings). The app deletes its file (229 MB) by itself.
 
-Qwen3.5 2B, which answered until version 1.0.96, was taken out for now. Someone who has only that is asked to download Gemma once; the old file stays until its owner deletes it, in the chat or in Settings › Models. To bring it back, put its `ModelChoice` from the Git history (`git log -S"val QWEN" -- "*Models.kt"`) into `llm/Models.kt` with `noThink = true`, and add it to `Models.big`: Settings then offers the choice again.
+Qwen3.5 2B, which answered until version 1.0.96, was taken out for now. Someone who has only that is asked to download Gemma once; the old file stays until its owner deletes it, in the chat or in Settings › Models. To bring it back, put its `ModelChoice` from the Git history (`git log -S"val QWEN" -- "*Models.kt"`) into `llm/Models.kt` with `noThink = true`, and add it to `Models.all`: Settings then offers the choice again.
 
-Each model is downloaded over several connections at once (4 or 8), shown as parts in the bar. The download goes on with the screen off, waits when the network is gone, and continues from where it was after the app was closed. The finished file is checked against Hugging Face's checksum.
+The model is downloaded over several connections at once (8), shown as parts in the bar. The download goes on with the screen off, waits when the network is gone, and continues from where it was after the app was closed. The finished file is checked against Hugging Face's checksum.
 
-Each answer shows which one wrote it. Under an answer of LFM2.5, "Ask Gemma 4" asks the big one again.
+Each answer shows which model wrote it, also in chats from the time of the older ones.
 
-## Which model answers
+## What answers
 
-Opening an app, the time, the date and other phone facts are done at once, without a model.
+1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `phone/ProcessorTalk.kt`, `web/WebQuestion.kt`) do apps, time, date, the processor, weather and prices at once, without the model, and `daily/` the small things of a day.
+2. Gemma answers everything else.
 
-1. Plain rules (`phone/AppNames.kt`, `phone/PhoneFacts.kt`, `phone/ProcessorTalk.kt`, `web/WebQuestion.kt`) do apps, time, date, the processor, weather and prices without a model, and `daily/` the small things of a day.
-2. `route/Route.kt` looks whether the request can be a rewording of one short sentence. If not, Gemma answers at once.
-3. If it can, LFM2.5 replies with one label, SIMPLE or COMPLEX. Only a clear SIMPLE is answered by LFM2.5.
+`app/src/test/resources/routes.tsv` holds 184 daily questions with where they belong: RULE, SMALL for one short sentence to correct or reword, or BIG for everything else.
 
-Step 2 is needed because LFM2.5 350M can't sort requests by itself. Eight different instructions were measured on 95 daily requests. The one in use says SIMPLE to all 40 simple requests, but also to 53 of the 55 hard ones; the others lost simple ones or were no better.
+## Short rewordings
 
-`app/src/test/resources/routes.tsv` holds 184 daily questions with where they belong. The phone test sends them through all three steps. In doubt a request goes to Gemma: it can do the small ones too, only slower.
+"Reword this: ...", "Make this shorter: ..." or "Another way to say ..." with one short sentence gets one sentence back, not a list to choose from: `english/Reword.kt` recognises such a request by rules, and one line goes with it that asks for the sentence only. Nothing is looked up for it. "Correct my English: ..." is [checked](learning.md) instead.
+
+Measured on an ARM server with the same model files, 22 requests to choose the line with and 28 kept for the end, judged by reading them:
+
+| | right English, same meaning | of the 28 kept for the end |
+|---|---|---|
+| LFM2.5, as it was in the app | 30 of 50 | 17 of 28 |
+| Gemma, llama.cpp | 48 of 50 | 27 of 28 |
+| Gemma, Google's engine | 49 of 50 | 27 of 28 |
+
+Without that line, Gemma answered 7 to 9 of the 22 with a list or an explanation; with it, none. LFM2.5 turned "I am busy so I will call later" into "I'm available and will call later". What Gemma still got wrong: "You are late again" in a nicer way became an apology. And of 18 short sentences that were right already, like "I will call you tomorrow", 2 or 3 came back unchanged. Lines that forbid that changed the meaning more often, so it stayed as it is.
 
 ## Speed
 
 - **On the processor:** on every phone but a Pixel 9 all answers come from the processor. Nothing looks for a graphics chip there.
-- **Finds its own best speed:** once for each model, while the app is open and idle, Thunai measures the thread counts that fit the phone, with and without tying them to the fast cores, and keeps the fastest for reading and for writing. Settings › Advanced shows the speed before and after. A question ends a measurement at once.
+- **Finds its own best speed:** once, while the app is open and idle, Thunai measures the thread counts that fit the phone, with and without tying them to the fast cores, and keeps the fastest for reading and for writing. Settings › Advanced shows the speed before and after. A question ends a measurement at once.
 - **Arm's routines:** on phones, llama.cpp is built with [KleidiAI](https://github.com/ARM-software/kleidiai), which newer processors use.
 - **Fast cores only:** until it has measured, Thunai answers on as many threads as the phone has fast cores (2 on a Realme X, 4 on a Pixel 9a). Settings › Advanced can change the number.
 - **Quick to start:** the model reads its short instructions once; later starts take that over from a small file. Opening apps, the time and live numbers work while it is still being loaded.
-- **Stays loaded:** a quiet notification keeps the models in memory while another app is in front, so that Android doesn't end Thunai. Its button frees the memory, swiping Thunai away closes it, and it can be switched off in Settings › Models.
+- **Stays loaded:** a quiet notification keeps the model in memory while another app is in front, so that Android doesn't end Thunai. Its button frees the memory, swiping Thunai away closes it, and it can be switched off in Settings › Models.
 
 ## Pixel 9 phones
 
@@ -89,7 +97,7 @@ Every entry was checked against the manual page, the kernel or U-Boot documentat
 
 ## Self-test
 
-Settings › Advanced › Run the self-test asks 115 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
+Settings › Advanced › Run the self-test asks 129 fixed questions through the same code as the chat and writes a report: question, expected answer, answer, online source, seconds to the first word, words per second, the text for the voice, and errors. The voice makes the sound of each sentence without playing it. No app is opened, nothing is set or added, and chats and notes are left out. The report is a text file on the phone, which goes out only when you share it. The questions are in `SelfTest.kt`.
 
 Three questions test hearing: the phone's voice says a sentence into a file, and the app listens to that. They need the Tamil download and the phone's Tamil voice, so they only run on a real phone, and the report says when they were left out. The microphone and a noisy room aren't tested by them. The report also says how much memory was free for the Tamil part.
 

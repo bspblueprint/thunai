@@ -238,7 +238,7 @@ object Practice {
     fun isYes(q: String) = yes.matches(q.trim())
 
     /** What the talk is to end with: how much was right, which mistakes came up most, and sentences to say again. Only counted, so nothing in it is made up. */
-    fun summary(chat: List<Msg>): String {
+    fun summary(chat: List<Msg>, aloud: Boolean = false): String {
         val start = chat.indexOfLast { it.role == "assistant" && it.practice != null && it.practice != WHICH && it.practice != ENDED }
         val said = if (start < 0) emptyList() else chat.drop(start + 1).filter { it.role == "user" && it.right != null && named(it.text) == null && !isTamil(it.text) }
         if (said.isEmpty()) return "OK, we can practise another time."
@@ -248,6 +248,9 @@ object Practice {
         val kinds = wrong.flatMap { it.second.map(Fix::kind) }.filter { it != Kind.Word }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.take(3)
         // first the sentences with the mistakes that came up most
         val again = wrong.sortedByDescending { (_, f) -> f.sumOf { x -> kinds.firstOrNull { it.key == x.kind }?.value ?: 0 } }.map { it.first.right!! }.distinct().take(4)
+        // a voice reads neither lines nor numbers of a list: each part is a sentence
+        if (aloud) return "Good practice! You said ${said.size} ${if (said.size == 1) "thing" else "things"}, and ${if (said.size == wrong.size) "I corrected ${if (said.size == 1) "it" else "all of them"}" else "${said.size - wrong.size} ${if (said.size - wrong.size == 1) "was" else "were"} right"}. " +
+            (if (kinds.isEmpty()) "" else "What came up most was ${kinds.joinToString(", and ") { it.key.aloud }}. ") + "Now say ${if (again.size == 1) "this" else "these"} again.\n" + again.mapIndexed { i, s -> (if (again.size == 1) "" else listOf("First: ", "Second: ", "Third: ", "Fourth: ")[i]) + s.trim().let { if (it.last() in ".!?") it else "$it." } }.joinToString("\n")
         return buildString {
             append("Good practice! You said ${said.size} ${if (said.size == 1) "thing" else "things"}, and ${said.size - wrong.size} ${if (said.size - wrong.size == 1) "was" else "were"} right.")
             if (kinds.isNotEmpty()) append("\n\nThis came up most:\n" + kinds.joinToString("\n") { "- ${it.key.title}: ${times(it.value)}" })

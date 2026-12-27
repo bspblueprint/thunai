@@ -1,6 +1,7 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.commands.Command
+import com.bspblueprint.aihelper.daily.Daily
 import com.bspblueprint.aihelper.llm.Turn
 import com.bspblueprint.aihelper.notes.Hit
 
@@ -9,8 +10,8 @@ object Prompt {
     /** Short on purpose: the model reads this before its first word. What a kind of request needs goes with that request, see [hint]. */
     const val SYSTEM = "You are Thunai, a helpful assistant. Answer briefly, in simple and correct English. If you are not sure, say so. Never invent facts or numbers."
 
-    /** For the small model, which only corrects and rewords. */
-    const val SMALL = "Correct or reword the user's sentence. Reply with the corrected or reworded sentence only."
+    /** Goes with a request to reword one short sentence, see Reword. */
+    const val REWORD = "\n\n(Reply with the reworded sentence only.)"
 
     private val professional = Regex("\\b(?:professional(?:ly)?|formal(?:ly)?|polite(?:ly)?|business)\\b", RegexOption.IGNORE_CASE)
     private val correcting = Regex("\\b(?:correct|grammar|grammer|fix (?:the|my|this) (?:grammar|sentence|english)|mistakes?)\\b", RegexOption.IGNORE_CASE)
@@ -114,7 +115,9 @@ object Prompt {
     /** The same, with the photos. [photoFile] gives the place of a photo by its name. */
     fun turns(history: List<Msg>, newQuestion: String, historyChars: Int = HISTORY_CHARS, system: String = SYSTEM, newPhoto: String? = null, photoFile: (String) -> String? = { null }): List<Turn> {
         // when an answer was asked for again, only the last one counts
-        val last = history.filterIndexed { i, m -> m.role != "assistant" || history.getOrNull(i + 1)?.role != "assistant" }
+        val counts = history.filterIndexed { i, m -> m.role != "assistant" || history.getOrNull(i + 1)?.role != "assistant" }
+        // what came from the calendar, the lists or the contacts stays with the app, and so does its question: with a line in its place, a small model answered the next question with "I have no access to that"
+        val last = counts.filterIndexed { i, m -> !Daily.isPrivate(m.sent) && !(m.role == "user" && Daily.isPrivate(counts.getOrNull(i + 1)?.sent)) }
         // word for word as the model has read or written it, or it would have to read all of it again
         val said = last.map { Turn(it.role, it.sent ?: it.text.trim(), it.photo?.let(photoFile)) }.filter { it.text.isNotBlank() }
         val block = historyChars / 2

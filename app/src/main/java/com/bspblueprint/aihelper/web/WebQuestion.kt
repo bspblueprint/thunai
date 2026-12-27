@@ -4,7 +4,7 @@ package com.bspblueprint.aihelper.web
 sealed interface Lookup {
     val words: String
     /** Numbers that change all the time. They are answered straight from the source: the model never sees or says them. */
-    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine
+    val live get() = this is Weather || this is WhichPlace || this is Money || this is Prices || this is Share || this is NoSource || this is Fund || this is MoneyNews || this is Plan || this is Mine || this is Screen || this is Look || this is Yours
     data class Weather(val place: String) : Lookup { override val words get() = place }
     data class Money(val amount: Double, val from: String, val to: String) : Lookup { override val words get() = "$from to $to" }
     data class News(override val words: String) : Lookup
@@ -20,7 +20,18 @@ sealed interface Lookup {
     /** A number of the day that only the newspapers have. The headlines are shown as they are. */
     data class MoneyNews(override val words: String, val about: String) : Lookup
     /** Which companies to put money into today. Neither the [amount] in rupees nor the [years] it can stay are sent. [without]: symbols that were ruled out. */
-    data class Plan(val amount: Double?, val years: Double? = null, val sectors: Set<Sector> = emptySet(), val without: List<String> = emptyList()) : Lookup { override val words get() = "the names of the companies that were looked at" }
+    data class Plan(val amount: Double?, val years: Double? = null, val sectors: Set<Sector> = emptySet(), val without: List<String> = emptyList(), /** Other companies than before are asked for. */ val other: Boolean = false, /** Symbols of what was picked before, and isn't to be picked again. */ val left: List<String> = emptyList(), /** How often others were asked for: more companies are looked at each time. */ val deep: Int = 0) : Lookup {
+        override val words get() = "the names of the companies that were looked at"
+        /** Another amount, time or trade for the plan before. */
+        var follows = false; internal set
+        /** The same wish, when [last] is the plan that was shown last: with [other], without everything that was picked since the last plain plan. */
+        fun leaving(last: PlanCard?): Plan = when {
+            last == null -> this
+            other -> copy(amount = amount ?: last.amount, left = (last.left + last.picked).distinct(), deep = last.deep + 1, without = (without + last.without).distinct())
+            follows -> copy(left = last.left, deep = last.deep)
+            else -> this
+        }
+    }
     /** The shares that the user owns: those that were [typed] in this message, or those that are known already. Neither how many there are nor what was paid is sent to anyone. */
     data class Mine(val typed: String? = null) : Lookup { override val words get() = "the names of your companies" }
     /** A price that no free source without a key has. */
@@ -98,9 +109,12 @@ object WebQuestion {
     fun of(question: String, earlier: List<String>): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         val l = of(question)
-        if (l is Lookup.Plan || l is Lookup.Mine) return l
+        if (l is Lookup.Plan && !l.other || l is Lookup.Mine || l is Screen || l is Look || l is Yours) return l
         if (!isWriting(q) && !work.containsMatchIn(q)) {
+            // "sort by dividend" or "show more" after a list of shares
+            ScreenQuestion.followUp(q, ScreenQuestion.before(earlier))?.let { return it }
             val plan = InvestQuestion.before(earlier)
+            InvestQuestion.others(q, plan, after = InvestQuestion.wasLast(earlier))?.let { return it }
             InvestQuestion.followUp(q, plan)?.let { return it }
             // the same after a review: "What about ITC?"
             InvestQuestion.company(q, plan ?: if (earlier.takeLast(8).any { MineQuestion.of(it) != null }) Lookup.Plan(null) else null)?.let { return it }
@@ -109,6 +123,7 @@ object WebQuestion {
             MarketQuestion.followUp(q, MarketQuestion.metalBefore(earlier))?.let { return it }
             if (l !is Lookup.Prices && l !is Lookup.Share) StockQuestion.followUp(q, StockQuestion.before(earlier))?.let { return it }
         }
+        if (l is Lookup.Plan) return l
         if (l == null || l.live && !inText.containsMatchIn(q)) return l
         return l.takeUnless { isAboutChat(question, earlier) }
     }
@@ -117,7 +132,7 @@ object WebQuestion {
     fun of(question: String): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         // nothing of such a question is sent, so it may hold any amount
-        if (!isWriting(q)) (MineQuestion.of(q) ?: InvestQuestion.of(q))?.let { return it }
+        if (!isWriting(q)) (TickertapeQuestion.of(q) ?: ScreenQuestion.of(q) ?: MineQuestion.of(q) ?: InvestQuestion.others(q, null) ?: InvestQuestion.of(q))?.let { return it }
         // logs, code and long texts never leave the phone, whatever they hold
         if (q.length !in 3..160 || '\n' in q || "`" in q || "://" in q || '@' in q || Regex("\\d{6,}").containsMatchIn(q)) return null
         if (isWriting(q)) return null

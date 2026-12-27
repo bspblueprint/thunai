@@ -5,12 +5,13 @@ object HeardText {
     private fun r(pattern: String, to: String) = Regex(pattern, RegexOption.IGNORE_CASE) to to
 
     private val fixes = listOf(
-        r("\\b(?:i|eye) (?:two|to|too|2|squared) (?:c|see)\\b", "I2C"),
+        r("\\b(?:i|eye) ?(?:two|to|too|2) ?sierra\\b", "I2C error"),
+        r("\\b(?:i|eye) (?:two|to|too|2|squared) (?:c|see)\\b|\\bi2 (?:c|see)\\b", "I2C"),
         r("\\bu[ -]?boot\\b", "U-Boot"),
         r("\\b(the|my|flash|build|in|from) you boot\\b", "$1 U-Boot"),
         r("\\b(?:u|you) art\\b", "UART"),
         r("\\b(?:d|dee)[ -]?(?:message|mesg)\\b", "dmesg"),
-        r("\\bcolonel(?= (?:panic|log|module|driver|source|version|build|command|message|config|image|crash|space|tree|thread))", "kernel"),
+        r("\\b(?:colonel|kennel)(?= (?:panic|log|module|driver|source|version|build|command|message|config|image|crash|space|tree|thread))", "kernel"),
         r("\\b(linux|the latest) colonel\\b", "$1 kernel"),
         r("\\b(?:the|device) vice (?:tree|three)\\b", "the device tree"),
         r("\\b(?:devised?|device|advice) (?:tree|three|free)\\b", "device tree"),

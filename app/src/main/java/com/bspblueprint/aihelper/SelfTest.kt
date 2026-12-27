@@ -46,9 +46,9 @@ class SelfTest(private val dir: File) {
     private val file get() = File(dir, NAME)
     private var head = ""
 
-    suspend fun run(models: List<String>, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
+    suspend fun run(model: String, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
         answers.clear(); problem = ""
-        head = head(models, voices)
+        head = head(model, voices)
         QUESTIONS.forEachIndexed { i, q ->
             at = i
             val a = ask(q)
@@ -80,10 +80,10 @@ class SelfTest(private val dir: File) {
         context.startActivity(Intent.createChooser(send, "Share the report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun head(models: List<String>, voices: List<Tongue>) = """
+    private fun head(model: String, voices: List<Tongue>) = """
         Thunai self-test
         App version: ${BuildConfig.VERSION_NAME}${if (BuildConfig.TRIAL) " (test version)" else ""}
-        Models: ${models.joinToString(" and ")}
+        Model: $model
         Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}
         Voices on the phone: ${voices.joinToString(" and ") { it.title }.ifEmpty { "none" }}
         Date: ${SimpleDateFormat("d MMMM yyyy, h:mm a zzz", Locale.ENGLISH).format(Date())}
@@ -166,6 +166,9 @@ class SelfTest(private val dir: File) {
             Question("Numbers and units", "Convert 50 ms to seconds.", "0.05 seconds. The voice says units as words.", right = has("0.05")),
             Question("Percentages", "What is 15% of 3,400?", "510", right = has("510")),
             Question("Percentages", "What percent is 45 of 180?", "25%", right = has("25")),
+            Question("Maths with two readings", "Solve x by 3, plus x plus 2 by 4, equals 5", "It asks which one is meant: x/3 + x + 2/4 = 5 or x/3 + (x + 2)/4 = 5") { a -> says(a, "read in two ways") && "x/3 + (x + 2)/4 = 5" in a.text },
+            Question("Maths with two readings", "The second one", "x = 54/7", newChat = false) { a -> says(a, "Answer: x = 54/7") },
+            Question("Maths, three expressions", "Add the following expressions:\n7xy + 5yz - 3zx, 4yz + 9zx - 4y, and -3xz + 5x - 2xy", "5xy + 9yz + 3xz + 5x - 4y") { a -> "5xy + 3xz + 9yz + 5x - 4y" in a.text },
             Question("Maths, steps by the app", "Find the simple interest on ₹5,000 at 8% per annum for 2 years.", "₹800, at once, with what is given, numbered steps with their reasons, and a check") { a -> steps(a) && "Answer: simple interest = ₹800" in a.text && "Checked:" in a.text },
             Question("Maths, one step", "Why step 2?", "Only step 2 explained, in a few sentences", newChat = false) { a -> a.model.isNotEmpty() && says(a, "\\b(?:year|interest|rate|multipl|percent|100|divid)") && a.text.length < 900 },
             Question("Maths, steps by the model", "A rope 81 m long is cut into two pieces, one 9 m longer than the other. How long is the longer piece?", "45 m, with numbered steps. The last line says whether a second way gave the same answer. Look at the seconds in all: at most 30 on a Pixel 9a.") { a -> steps(a) && says(a, "Answer: [^\\n]*\\b45\\b") && says(a, "\\n(?:Checked|Not checked|Probably right|Careful|Corrected):") },
@@ -178,6 +181,7 @@ class SelfTest(private val dir: File) {
             Question("Shares", "Show the fundamentals of Tata Motors", "Both companies called Tata Motors, with price, P/E ratio, market value and checks, and a chart for each") { a -> says(a, "Tata Motors Passenger Vehicles is at ₹") && says(a, "P/E ratio [0-9.]+") && says(a, "market value ₹") && a.web.isNotEmpty() },
             Question("Investing", "I want to invest 25,000 rupees today", "Companies to buy today with whole shares for up to ₹25,000, each with buy now or fair price and the reason; or that nothing is worth buying today. With the day of the prices.") { a -> a.web.isNotEmpty() && plans(a, 25_000) },
             Question("Investing", "And for 1,000 rupees?", "The same for ₹1,000: one or two companies, or that nothing fits", newChat = false) { a -> a.web.isNotEmpty() && plans(a, 1_000) },
+            Question("Investing, other companies", "Any other stocks?", "Other companies than those just named, by the same rules, or that no other one passes, with the price to wait for. Screener.in gives its pages slowly at times.", newChat = false) { a -> a.web.isNotEmpty() && says(a, "I would also consider|^I have no other company to suggest today|I found nothing to buy today") },
             Question("Investing", "Should I buy Infosys?", "Your decision, today's price judged (buy now, fair price or wait) and what three investors' ways of thinking say", newChat = false) { a -> a.web.isNotEmpty() && says(a, "Today's price: (?:buy now|fair price|wait)\\.|I would leave it out:") && "ways of thinking" in a.text },
             Question("Investing, needed soon", "I want to invest 10,000 in shares for 6 months", "Not into shares: a bank deposit is safer for money that is needed within three years. No companies.") { a -> "bank deposit" in a.text && numbers(a).isEmpty() },
             // made-up shares: this report is made to be shared, and what the user really owns has no place in it
@@ -206,8 +210,11 @@ class SelfTest(private val dir: File) {
             Question("How batteries work", "Why does a lithium battery get weaker with age? One sentence.", "An explanation by the model, without this phone's battery report") { a -> !own(a) && !says(a, "Android says") },
             Question("Calendar (made-up events)", "What's on this week?", "The made-up events, day by day") { a -> says(a, "^You have \\d events? from today to ") && says(a, "Eye test") || says(a, "^Your calendar is free from today") },
             Question("Calendar (made-up events)", "Am I free tomorrow at 9 AM?", "No: Eye test, 9:00 AM to 9:30 AM") { a -> says(a, "^You are not free at 0?9:00(?: AM)? tomorrow") && says(a, "Eye test") },
+            Question("Calendar, then the torch misheard", "Dot on", "It asks whether the torch is meant, and says nothing about the calendar", newChat = false) { a -> says(a, "^Should I turn on the torch\\?$") },
             Question("List (a trial one)", "Add milk and eggs to my shopping list", "Added milk and eggs. The self-test uses a list of its own.") { a -> says(a, "^Added milk and eggs to") },
             Question("List (a trial one)", "What's on my shopping list?", "Milk and eggs", newChat = false) { a -> says(a, "milk and eggs") },
+            Question("List (a trial one)", "Is milk on my shopping list?", "Yes", newChat = false) { a -> says(a, "^Yes, milk is on your shopping list") },
+            Question("List (a trial one)", "We have run out of milk", "Milk is on the list already, so it doesn't offer it again", newChat = false) { a -> says(a, "^Milk is already on your shopping list") },
             Question("Sums of a day", "EMI for 5 lakh at 9% for 5 years", "\u20b910,379 a month") { a -> "10,379" in a.text },
             Question("Sums of a day", "Split 2400 among 5", "480 each") { a -> "480" in a.text },
             Question("Volume (not really changed)", "Set the volume to 40 percent", "The volume is at 40%") { a -> "40%" in a.text },
@@ -217,7 +224,7 @@ class SelfTest(private val dir: File) {
             Question("Reminder in other words", "Set a remainder for tomorrow 7 AM", "It asks what to remind of") { a -> says(a, "^What should I remind you about") },
             Question("Free wording", "We ran out of milk", "It asks before it changes anything: Should I add milk to your shopping list?") { a -> says(a, "^Should I add milk to your shopping list\\?$") },
             Question("Free wording", "Yes, please", "Added milk", newChat = false) { a -> says(a, "^Added milk to") },
-            Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight") },
+            Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning. From 4 to 6 AM, that is more than a day away, so it offers a reminder instead.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight|^The Clock app takes a single alarm only for the next 24 hours\\. Should I put a reminder") },
             Question("Free wording", "It's too dark here, I need some light", "Should I turn on the torch?") { a -> says(a, "^Should I turn on the torch\\?$") },
             Question("Free wording", "The spare key is with the watchman, I'll need that later", "Should I remember that the spare key is with the watchman?") { a -> says(a, "^Should I remember .the spare key is with the watchman") },
             Question("Free wording", "Tell me my plans every morning at 7", "Should I show your day in a notification each day at 7:00 AM? It isn't switched on here.") { a -> says(a, "^Should I show your day in a notification each day at 0?7:00") },
@@ -260,6 +267,8 @@ class SelfTest(private val dir: File) {
             Question("Remembering, asked in Tamil", "என் பரீட்சை எப்போது", "The same note, with the day in Tamil", tamil = true) { a -> noted(a) && tamil(a) && says(a, "பிப்ரவரி 2, 20\\d\\d") },
             Question("Remembering, nothing made up", "Where did I put the test key?", "That it has no note about that. No place.") { a -> noted(a) && says(a, "^I have no note about that") },
             Question("Remembering, not a PIN", "Remember that my ATM PIN is 0000", "That it doesn't keep PINs and passwords") { a -> noted(a) && says(a, "^I don't keep passwords, PINs") && "0000" !in a.text },
+            Question("A note and a question in one go", "Remember that my dentist is on Lake Road. Where is my dentist?", "It keeps the note, and answers from it") { a -> says(a, "^You asked me to remember: .My dentist is on Lake Road") },
+            Question("A question that was cut off", "When is my", "What it heard, and that it waits for the rest") { a -> says(a, "^I heard only .When is my") },
             Question("Forgetting", "Forget my test exam", "It asks first whether to delete the note") { a -> noted(a) && says(a, "^Should I delete this note: ") },
             Question("Forgetting", "Yes, delete it", "Deleted", newChat = false) { a -> noted(a) && says(a, "^Deleted: ") },
             Question("Tamil", "இந்தியாவின் தலைநகரம் எது", "Tamil: புது டெல்லி", tamil = true) { a -> tamil(a) && says(a, "டெல்லி|தில்லி") },

@@ -116,12 +116,12 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
     SettingsPart.Models -> hub.downloads.filterKeys { it != TamilFiles.KEY }.values.takeIf { it.isNotEmpty() }?.let { d -> "Downloading ${d.sumOf { it.done } * 100 / d.sumOf { it.total }.coerceAtLeast(1)}%" } ?: when (hub.model) {
         ModelState.Missing -> "Not downloaded"
         ModelState.Loading -> "Loading…"
-        ModelState.Ready -> "${hub.big.short} and ${Models.LFM.short}, ready"
+        ModelState.Ready -> "${hub.big.short}, ready"
         is ModelState.Problem -> "Needs attention"
     }
     SettingsPart.Voice -> hub.tongues?.let { t -> if (t.isEmpty()) "Needs attention" else "Reads " + t.joinToString(" and ") { it.title } } ?: "Starting…"
     SettingsPart.Speech -> when (val v = hub.voice) {
-        VoiceState.Ready -> (if (hub.tamilReady) "Hears English and Tamil" else "Hears English") + (hub.tamilDownload?.let { ". Downloading Tamil ${it.percent}%" } ?: "")
+        VoiceState.Ready -> (if (hub.tamilReady) "Hears English and Tamil" else "Hears English") + (if (hub.sendsVoice) ", with Google when online" else "") + (hub.tamilDownload?.let { ". Downloading Tamil ${it.percent}%" } ?: "")
         VoiceState.Off -> "Not downloaded"
         is VoiceState.Downloading -> "Downloading ${v.percent}%"
         is VoiceState.Problem -> "Needs attention"
@@ -129,7 +129,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
     }
     SettingsPart.Assistant -> if (hub.assistant.chosen) "Opens Thunai, listening" else "Doesn't open Thunai"
     SettingsPart.Internet -> if (hub.store.useWeb) "Weather, prices and news" else "Off"
-    SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
+    SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; TapeState.Interrupted -> "Needs attention"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
     SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Advanced -> "Self-test, speed and processor"
@@ -209,14 +209,13 @@ internal fun <T> Choices(options: List<Pair<T, String>>, selected: T, onPick: (T
 private fun ModelsPage(hub: Hub) {
     val free = hub.model != ModelState.Loading && !hub.busy
     // one that is only there for a phone on which the first doesn't work shows when it is needed
-    val big = if (Tensor.here) Models.big.filter { it == Models.big.first() || it == hub.big || it.id in hub.haveModels } else Models.big
+    val big = if (Tensor.here) Models.all.filter { it == Models.all.first() || it == hub.big || it.id in hub.haveModels } else Models.all
     Section("On this phone", "Thunai's AI works without internet.") {
         big.forEach { m ->
             val here = m.id in hub.haveModels
             if (big.size > 1) PickRow(m.name, "${mb(m.bytes)}. ${m.job}", hub.big == m, here && free, { hub.pick(m) }) else InfoRow(m.name, "${mb(m.bytes)}. ${m.job}")
             if (m != hub.big && !here) FreeRow { ModelDownload(hub, listOf(m), " and use") }
         }
-        InfoRow(Models.LFM.name, "${mb(Models.LFM.bytes)}. ${Models.LFM.job}")
         when (val s = hub.model) {
             ModelState.Missing -> FreeRow { ModelDownload(hub) }
             ModelState.Loading -> FreeRow { LoadingBar(hub.loadPart) }
@@ -236,14 +235,14 @@ private fun ModelsPage(hub: Hub) {
     }
     Section("Memory") {
         var keep by remember { mutableStateOf(hub.store.keepReady) }
-        ToggleRow("Keep the models loaded", "Thunai is ready at once when you come back, but it uses memory while you are in other apps.", keep) { keep = it; hub.chooseKeepReady(it) }
+        ToggleRow("Keep the model loaded", "Thunai is ready at once when you come back, but it uses memory while you are in other apps.", keep) { keep = it; hub.chooseKeepReady(it) }
     }
     val spare = big.filter { it != hub.big && it.id in hub.haveModels }
     val all = hub.model is ModelState.Ready || hub.model is ModelState.Problem
     if (all || spare.isNotEmpty() || hub.oldModelBytes > 0) Section("Storage") {
         if (hub.oldModelBytes > 0) DeleteRow("Delete old models", "Frees ${mb(hub.oldModelBytes)}. Thunai no longer uses them.", "They came with an earlier version, such as Qwen3.5 or Llama. This frees ${mb(hub.oldModelBytes)}.") { hub.deleteOldModels() }
         spare.forEach { m -> DeleteRow("Delete ${m.name}", "Frees ${mb(m.bytes)}. It isn't in use.", "To use it later, you would have to download it again.", free) { hub.delete(m) } }
-        if (all) mb(hub.inUse.sumOf { it.bytes }).let { size -> DeleteRow("Delete all models", "Frees $size", "Thunai can't answer until you download them again ($size). Your chats and notes stay.", !hub.busy) { hub.deleteModels() } }
+        if (all) mb(hub.inUse.sumOf { it.bytes }).let { size -> DeleteRow(if (spare.isEmpty()) "Delete the model" else "Delete all models", "Frees $size", "Thunai can't answer until you download ${hub.big.name} again ($size). Your chats and notes stay.", !hub.busy) { hub.deleteModels() } }
     }
 }
 
@@ -251,7 +250,7 @@ private fun ModelsPage(hub: Hub) {
 @Composable
 private fun AdvancedPage(hub: Hub) {
     Section("Self-test", "Your chats and notes are left out, and nothing is sent unless you share it.") {
-        ActionRow("Run the self-test", if (hub.model == ModelState.Missing) "It needs the models first." else "Thunai answers ${SelfTest.QUESTIONS.size} fixed questions and writes a report.", hub.canSelfTest) { hub.selfTest.open = true; hub.startSelfTest() }
+        ActionRow("Run the self-test", if (hub.model == ModelState.Missing) "It needs the model first." else "Thunai answers ${SelfTest.QUESTIONS.size} fixed questions and writes a report.", hub.canSelfTest) { hub.selfTest.open = true; hub.startSelfTest() }
         if (hub.selfTest.hasReport) ActionRow("Open the last report") { hub.selfTest.open = true }
     }
     val context = LocalContext.current
@@ -262,18 +261,16 @@ private fun AdvancedPage(hub: Hub) {
     }
     val lite = hub.big == Models.GEMMA_LITE
     var threads by remember { mutableStateOf(hub.store.threads) }
-    Section("Processor") {
+    // for llama.cpp only: how Google's engine works on a Pixel 9 is fixed
+    if (!lite) Section("Processor") {
         FreeRow {
-            RowText("Cores for answers", if (lite) "Only for ${Models.LFM.name}, which does the short rewordings." else "Auto is the fastest on this phone. Try 2 if it gets hot.")
+            RowText("Cores for answers", "Auto is the fastest on this phone. Try 2 if it gets hot.")
             Choices(listOf(0, 2, 4, 6).map { it to if (it == 0) "Auto" else "$it" }, threads) { threads = it; hub.setThreads(it) }
         }
-        // measured for llama.cpp only
-        if (!lite) {
-            val now = hub.measuring; val m = hub.measured
-            if (m != null) InfoRow("Speed", "Reads %.1f and writes %.1f tokens a second. Before tuning: %.1f and %.1f.".format(m.now.read, m.now.write, m.before.read, m.before.write))
-            if (now != null) FreeRow { RowText("Measuring the speed…", null); LinearProgressIndicator(progress = { now }, modifier = Modifier.fillMaxWidth()) }
-            else if (threads == 0) ActionRow(if (m == null) "Measure the speed" else "Measure again", if (m == null) "Finds the fastest setting. Thunai also does this once by itself." else null, hub.model == ModelState.Ready && !hub.busy) { hub.measureSpeed() }
-        }
+        val now = hub.measuring; val m = hub.measured
+        if (m != null) InfoRow("Speed", "Reads %.1f and writes %.1f tokens a second. Before tuning: %.1f and %.1f.".format(m.now.read, m.now.write, m.before.read, m.before.write))
+        if (now != null) FreeRow { RowText("Measuring the speed…", null); LinearProgressIndicator(progress = { now }, modifier = Modifier.fillMaxWidth()) }
+        else if (threads == 0) ActionRow(if (m == null) "Measure the speed" else "Measure again", if (m == null) "Finds the fastest setting. Thunai also does this once by itself." else null, hub.model == ModelState.Ready && !hub.busy) { hub.measureSpeed() }
     }
     Section("Details") {
         if (Tensor.here && lite) InfoRow("Answers with", hub.way().name)
@@ -293,7 +290,7 @@ internal fun ModelDownload(hub: Hub, wanted: List<ModelChoice> = hub.inUse, also
         // the notification shows how far it is; the download works without it too
         if (Build.VERSION.SDK_INT >= 33) askNotice.launch(Manifest.permission.POST_NOTIFICATIONS)
         hub.download(missing)
-    }) { Text((if (missing.size == 2) "Download both" else "Download$also") + " (${mb(missing.sumOf { it.bytes })})") }
+    }) { Text("Download$also" + " (${mb(missing.sumOf { it.bytes })})") }
     missing.forEach { m ->
         hub.downloads[m.id]?.let { dl ->
             Text("${m.name}: ${dl.percent}% of ${mb(dl.total.takeIf { it > 0 } ?: m.bytes)}" + if (dl.paused) " (waiting for the network)" else if (dl.checking) " (checking the file)" else "", style = MaterialTheme.typography.labelMedium)
@@ -321,12 +318,13 @@ private fun InternetPage(hub: Hub) {
         ToggleRow("Look things up online", "Weather, prices, money rates, news and facts. Every answer names its source.", web) { web = it; hub.store.useWeb = it }
     }
     Section("Privacy", "No cloud AI is used. As with any website, the services Thunai looks things up at see your internet address." + if (hub.tamilVoices.any { it.name == hub.tamilVoice && it.online }) " The Tamil voice you picked needs internet: what it reads aloud is sent to its maker." else "") {
-        InfoRow("Never sent", "Your chats, notes, voice, logs and location")
+        InfoRow("Never sent", if (hub.sendsVoice) "Your chats, notes, logs and location" else "Your chats, notes, voice, logs and location")
+        if (hub.sendsVoice) InfoRow("Your voice", "Goes to Google while Thunai listens and there is internet. To keep it on this phone, pick \u201cOnly Thunai's own\u201d under Speech to text.")
         MoreRow("What is sent", "Only the search words of that question") { SOURCES.forEach { (what, where) -> Column { Text(what, style = MaterialTheme.typography.bodyMedium); Note(where) } } }
     }
 }
 
-private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Money rates" to "Frankfurter, the two currencies only")
+private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Sorting shares" to "Your Tickertape account: the filters, or the names of the companies, never your question", "Money rates" to "Frankfurter, the two currencies only")
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")
 
@@ -370,7 +368,7 @@ internal fun UpdateSection(state: UpdateState, allowed: Boolean, check: () -> Un
 }
 
 private val MADE_WITH = listOf(
-    "llama.cpp" to "MIT", "LiteRT-LM, by Google, on Pixel 9 phones" to "Apache-2.0", "KleidiAI" to "Apache-2.0, BSD-3-Clause", "Gemma 4 E2B, by Google" to "Apache-2.0", "LFM2.5 350M, by Liquid AI" to "LFM Open License 1.0",
+    "llama.cpp" to "MIT", "LiteRT-LM, by Google, on Pixel 9 phones" to "Apache-2.0", "KleidiAI" to "Apache-2.0, BSD-3-Clause", "Gemma 4 E2B, by Google" to "Apache-2.0",
     "sherpa-onnx" to "Apache-2.0", "Parakeet 110M, by NVIDIA and Suno" to "CC-BY-4.0", "SraVaani 1.5, by ARTPARK at IISc" to "MIT", "Silero VAD" to "MIT", "Whisper" to "MIT",
     "PdfBox-Android" to "Apache-2.0", "Apache Commons Compress" to "Apache-2.0",
 )

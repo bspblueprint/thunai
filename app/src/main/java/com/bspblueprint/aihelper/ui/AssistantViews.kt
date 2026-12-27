@@ -49,9 +49,10 @@ fun LockedScreen(hub: Hub, onUnlock: () -> Unit, onClose: () -> Unit) {
     if (!hub.callOn || !hub.locked) return Message("One moment…") {}
     CallView(
         hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() },
-        speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() }, onAway = null,
+        speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() }, onAway = null, title = liveTitle(hub),
     ) {
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
+        HearsNote(hub)
         Text("The phone is locked. Ask general questions, or unlock it for your chats, notes, apps and alarms.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
         TextButton(onClick = onUnlock) { Text("Unlock") }
     }
@@ -66,7 +67,7 @@ internal fun hurdleText(hub: Hub, h: Hurdle, locked: Boolean = false): String = 
         is VoiceState.Problem -> v.message
         else -> "I can't understand speech yet. That part isn't on this phone (${mb(VoiceFiles.parakeet.bytes)})."
     }
-    Hurdle.Models -> (hub.model as? ModelState.Problem)?.message ?: "I can't answer yet, because the models aren't on this phone." + if (hub.downloads.isNotEmpty()) " They are being downloaded." else ""
+    Hurdle.Models -> (hub.model as? ModelState.Problem)?.message ?: "I can't answer yet, because the model isn't on this phone." + if (hub.downloads.isNotEmpty()) " It is being downloaded." else ""
 }
 
 /** After the assistant button, when the live chat couldn't begin. */

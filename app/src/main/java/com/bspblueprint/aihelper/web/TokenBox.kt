@@ -28,6 +28,8 @@ class LockedFile(context: Context, name: String) {
         return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").apply { init(wish) }.generateKey()
     }
 
+    val there get() = file.isFile
+
     /** Null as well when the file can't be opened any more. */
     fun load(): String? = if (!file.isFile) null else runCatching {
         val all = file.readBytes(); val c = Cipher.getInstance(HOW).apply { init(Cipher.DECRYPT_MODE, lock(), GCMParameterSpec(128, all, 0, 12)) }

@@ -41,7 +41,7 @@ sealed interface Ex {
         is Pow -> a.inBrackets(a !is Var && !(a is Num && a.v.isWhole && a.v.sign >= 0), indian) + raised(n)
         is Root -> (if (n == 3) "∛" else "√") + a.inBrackets(a !is Var && !(a is Num && a.v.isWhole), indian)
         is Two -> when (op) {
-            '+', '-' -> a.show(indian) + " $op " + b.inBrackets(b is Minus || b is Num && b.v.sign < 0 || op == '-' && b is Two && b.op in "+-", indian)
+            '+', '-' -> a.show(indian) + " $op " + b.inBrackets(b is Minus || b is Num && b.v.sign < 0 || op == '-' && b is Two && b.op in "+-" || b is Two && b.show().startsWith("-"), indian)
             '×' -> if (close) a.inBrackets(a is Two && a.op != '×' || a is Num && a.v.sign < 0 && false, indian) + b.inBrackets(b is Two && !(b.op == '×' && b.close) || b is Num || b is Minus, indian)
                 else a.inBrackets(a is Two && a.op in "+-", indian) + " × " + b.inBrackets(b is Two && b.op in "+-÷" || b is Minus || b is Num && b.v.sign < 0, indian)
             '/' -> a.inBrackets(!a.isPlain(), indian) + "/" + b.inBrackets(!b.isPlain() || b is Two, indian)

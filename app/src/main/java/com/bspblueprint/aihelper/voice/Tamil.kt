@@ -47,7 +47,8 @@ interface Ears {
     val detector: SpeechDetector
     /** Whether it is quick enough to show words during the speech. */
     val live: Boolean
-    suspend fun hear(sound: FloatArray, pause: Boolean): String
+    /** With [left], English is left to Google's engine, which hears the same words: null says that it was English. */
+    suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean = false): String?
 }
 
 /**
@@ -64,11 +65,12 @@ class TwoTongues(
     private var isTamil: Boolean? = null
     private var checked = 0
 
-    suspend fun hear(sound: FloatArray, pause: Boolean): String {
+    /** See [Ears.hear]. */
+    suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean = false): String? {
         // a new sentence
         if (sound.size < checked) { isTamil = null; checked = 0 }
         val how = speaks()
-        if (how == Speaks.English) return english(sound)
+        if (how == Speaks.English) return if (left) null else english(sound)
         val look = how == Speaks.Tamil || when (isTamil) {
             true -> true
             null -> pause || sound.size >= checked + FIRST
@@ -86,7 +88,7 @@ class TwoTongues(
         }
         // rather nothing for a moment than English words made of Tamil sounds
         if (isTamil == null && !pause && tamil(false) != null) return ""
-        return english(sound)
+        return if (left) null else english(sound)
     }
 
     companion object {
