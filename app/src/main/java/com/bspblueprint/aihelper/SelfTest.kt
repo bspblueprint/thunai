@@ -133,6 +133,8 @@ class SelfTest(private val dir: File) {
             at >= 0 && wrong.all { w -> a.text.indexOf(w).let { it < 0 || it > at } }
         }
         private fun says(a: Answer, pattern: String) = Regex(pattern, RegexOption.IGNORE_CASE).containsMatchIn(a.text)
+        /** Answered without a model. */
+        private fun own(a: Answer) = a.model.isEmpty() || a.model.startsWith("no model")
         /** Read from the phone, not made up by a model. */
         private fun fromPhone(a: Answer) = a.model.startsWith("no model") && says(a, "^(?:This phone|இந்த போன)")
         /** No signs of a variable, as in "${loadaddr", are left for the voice. */
@@ -197,6 +199,11 @@ class SelfTest(private val dir: File) {
             Question("Alarm (not really set)", "In the evening", "Alarm set for 6:00 PM", newChat = false) { a -> says(a, "^Alarm set for (?:6:00 PM|18:00) ") },
             Question("Timer (not really set)", "Set a timer for 10 minutes", "Timer started for 10 minutes", right = has("Timer started for 10 minutes")),
             Question("Task (not really added)", "Remind me to call the bank tomorrow at 5 PM", "Added to your Google calendar: Call the bank, 5:00 PM tomorrow. The self-test doesn't really add it.") { a -> says(a, "Call the bank\\W+(?:5:00 PM|17:00) tomorrow") },
+            Question("Battery health", "What is my battery health?", "A report read from the phone: condition, level, temperature, and charge cycles where the phone tells them (Pixel). How much it has aged is marked as an estimate, or said to be not told.") { a -> own(a) && says(a, "condition") && says(a, "at \\d+%") && says(a, "estimate|isn't told|when it was new") },
+            Question("Storage and RAM", "What is size and how much free space, how much RAM utilizes", "Used and free storage and RAM in GB, and what Thunai itself uses") { a -> own(a) && says(a, "Storage: .* is free") && says(a, "RAM: .* is used") },
+            Question("Phone status", "Phone status", "Model, Android version, battery, storage, RAM and internet") { a -> own(a) && says(a, "with Android \\d+") && says(a, "storage is free") && says(a, "RAM is free") },
+            Question("Battery in Tamil", "பேட்டரி எவ்வளவு இருக்கு", "The battery's level in Tamil", tamil = true) { a -> own(a) && tamil(a) && says(a, "\\d+%") },
+            Question("How batteries work", "Why does a lithium battery get weaker with age? One sentence.", "An explanation by the model, without this phone's battery report") { a -> !own(a) && !says(a, "Android says") },
             Question("Calendar (made-up events)", "What's on this week?", "The made-up events, day by day") { a -> says(a, "^You have \\d events? from today to ") && says(a, "Eye test") || says(a, "^Your calendar is free from today") },
             Question("Calendar (made-up events)", "Am I free tomorrow at 9 AM?", "No: Eye test, 9:00 AM to 9:30 AM") { a -> says(a, "^You are not free at 0?9:00(?: AM)? tomorrow") && says(a, "Eye test") },
             Question("List (a trial one)", "Add milk and eggs to my shopping list", "Added milk and eggs. The self-test uses a list of its own.") { a -> says(a, "^Added milk and eggs to") },
