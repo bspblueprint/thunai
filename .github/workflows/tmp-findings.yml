@@ -5,7 +5,14 @@ on:
     paths: ["lab/**"]
 permissions: { contents: read }
 jobs:
+  pages:
+    runs-on: ubuntu-latest
+    strategy: { matrix: { wait: ["", "1"] } }
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash lab/pages.sh ${{ matrix.wait }}
   others:
+    if: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:

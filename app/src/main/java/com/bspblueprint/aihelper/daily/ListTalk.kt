@@ -21,6 +21,8 @@ object ListTalk {
         data class Add(val list: String?, val items: List<String>, override val tamil: Boolean) : Do
         data class Remove(val list: String?, val items: List<String>, override val tamil: Boolean) : Do
         data class Read(val list: String?, override val tamil: Boolean) : Do
+        /** Whether something is on it. */
+        data class Has(val list: String?, val items: List<String>, override val tamil: Boolean) : Do
         /** All that is on it. Only after a yes. */
         data class Clear(val list: String?, override val tamil: Boolean, val sure: Boolean = false) : Do
     }
@@ -54,6 +56,21 @@ object ListTalk {
         r("^(?:do i|did i|is there|have i) .{0,40}?(?:on|in) (?:$THE)$NAME$LIST$"),
         r("^(?:my|the) $NAME$LIST(?: please)?$"),
     )
+    private const val IS = "(?:(?:already|also|still|now|there|present|available|even) )*"
+    private const val ASKS = "(?:(?:can you |could you )?(?:check|see|tell me|look|find out|verify|confirm)(?: for me)? (?:if|whether|that)? ?|do you know (?:if|whether) |i think |but |no |hey |are you sure )*"
+    private const val ONLIST = "(?:on|in|to|onto|into|from) $THE$NAME$LIST"
+    /** "Is milk on my list?", "milk is already on my list", "did you add milk to the list?" */
+    private val has = listOf(
+        r("^$POLITE$ASKS(?:is|are) (?:there )?(.+?) ${IS}$ONLIST(?: (?:already|too|also|now|there|or not))*$"),
+        r("^$POLITE${ASKS}(?:do i|do we|did i|did you|did we|have i|have you|have we|has|had i)(?: already| also)? (?:have |has |got |add(?:ed)? |put |write |written |include[d]? |keep |kept )+(.+?) ${IS}$ONLIST(?: (?:already|too|also|now|there|yet|or not))*$"),
+        r("^$POLITE$ASKS(?:already |also )?(.+?) (?:is|are|was|were) (?:not )?${IS}$ONLIST(?: (?:already|too|also|now|there|only|or not))*$"),
+        r("^${POLITE}(?:i|we)(?: have|'ve)? (?:already |also )*(?:have |has |got |added |put |kept |wrote )(.+?) ${IS}$ONLIST(?: (?:already|too|also|now))*$"),
+    )
+    private val nothingNamed = r("^(?:there|it|that|this|what|which|who|how many|how much|anything|something|any ?thing (?:else|new)|everything|things?|items?|stuff|nothing|someone|any|more|all|all the things|any (?:items?|things?|more)|what else|else)(?: .*)?$")
+    /** The same without the word "list", right after the talk was about one. */
+    private val shortHas = listOf(r("^$POLITE$ASKS(?:is|are) (?:there )?(.+?) (?:already |also |still )*(?:there|on it|in it|on there|in there|listed|included|added)(?: already| too| also| or not)*$"), r("^$POLITE${ASKS}(?:did you|have you|did i|have i|do i|do we)(?: already)? (?:add(?:ed)?|put|have|include[d]?|write|written|got) (.+?)(?: (?:already|too|also|yet|there|on it|to it|in it|or not))*$"),
+        r("^$POLITE$ASKS(?:already )?(.+?) (?:is|are) (?:already |also )+(?:there|on it|in it|added|listed|on there)$"))
+    private val tamilHas = r("^(?:என் |என்னோட |என்னுடைய |my )?$TNAME$LIST ?$IN? (.+?) ?(?:ஏற்கனவே |ஏற்கெனவே |already )?(?:இருக்கா|இருக்குதா|இருக்கிறதா|உள்ளதா|உண்டா|இருக்கு|irukka|irukkaa|iruka|sethacha|சேர்த்தாச்சா|சேர்த்தியா|போட்டியா|சேர்த்தாயா|சேத்தியா)$|^(.+?) (?:என் |என்னோட |my )?$TNAME$LIST ?$IN? ?(?:ஏற்கனவே |ஏற்கெனவே |already )?(?:இருக்கா|இருக்குதா|இருக்கிறதா|உள்ளதா|உண்டா|irukka|irukkaa|iruka)$")
     private val clears = r("^$POLITE(?:clear|empty|delete|wipe|erase|reset|remove)(?: (?:everything|all(?: (?:the )?(?:items|things))?)(?: (?:from|on|in|off))?)? (?:$THE)?(?:(?:whole|entire|complete) )?$NAME$LIST(?: please| completely| fully| now)*$")
     private val everything = r("^(?:everything|all|all (?:the )?(?:items|things)|all of it)$")
 
@@ -79,6 +96,7 @@ object ListTalk {
         val q = question.trim().trimEnd('.', '!', '?', ' ').replace('\u2019', '\'').replace(Regex("\\s+"), " ").replace(Regex(" ?, ?(?=(?:please|thunai)$)", RegexOption.IGNORE_CASE), " ")
         if (q.length > 200 || '\n' in question.trim()) return null
         if (!any.containsMatchIn(q)) return if (recent) short(q) else null
+        (if (isTamil(q) || r("$B(?:irukk?aa?|sethacha)$E").containsMatchIn(q)) tamilHas.find(q)?.groupValues?.let { g -> if (g[2].isNotEmpty()) found(g[2], g[1], true, isTamil(q)) else found(g[3], g[4], true, isTamil(q)) } else has(q))?.let { if (!program.containsMatchIn(q)) return it }
         if (notThis.containsMatchIn(q)) return null
         val w = (if (isTamil(q) || r("$B(?:$PUT|$OUT|irukku|enna|pannu)$E").containsMatchIn(q)) tamil(q) else null) ?: english(q) ?: return null
         val named = nameOf(w)
@@ -88,7 +106,27 @@ object ListTalk {
         if (named == null && technical && !r("$B(?:my|என்|என்னோட)$E").containsMatchIn(q)) return null
         return w
     }
-    private fun nameOf(d: Do) = when (d) { is Do.Add -> d.list; is Do.Remove -> d.list; is Do.Read -> d.list; is Do.Clear -> d.list }
+    private val program = r("$B(?:python|java|kotlin|c\\+\\+|code|linked|array|elements?|nodes?|struct|kernel|linux|driver|function|variable|html|excel|sheet|sql|yocto|recipe|config|mail(?:ing)?|play|play-?list|wait(?:ing)?|contacts?|friends?|price|stocks?|watch|apps?|modules?|devices?|to-?do|to do|tasks?|reminders?|guest|wish|bucket|voters?|allow|block|black|white)$E")
+    private fun found(what: String, list: String, tamil: Boolean, ta: Boolean): Do.Has? = items(what, tamil).filterNot { nothingNamed.matches(it) }.takeIf { l -> l.isNotEmpty() && l.all { it.split(' ').size <= 4 } }?.let { Do.Has(name(list), it, ta) }
+    private fun has(q: String): Do.Has? = has.firstNotNullOfOrNull { p -> p.find(q)?.let { m -> found(m.groupValues[1], m.groupValues[2], false, false) } }
+
+    private const val HOME = "(?: (?:at home|in the (?:house|kitchen|fridge|home|store)|now|today|again|already|too|also|as well|completely|please|soon|left))*"
+    private val without = r("$B(?:time|memory|ram|disk|storage|space|room|battery|charge|power|electricity|current|ideas?|patience|luck|money|cash|funds|balance|data|tokens?|breath|words|options?|excuses|fuel|petrol|diesel|gas|control|date|work|jobs?|here|town|office|house|tickets?|seats?|leaves?|holidays?|memory|stack|heap|energy|food for thought|it|that|this|them|things|stock|service|warranty|my mind|bed|network|credits?|quota)$E")
+    private val ranOut = listOf(
+        r("^(?:(?:hey|hi|oh|oops|ok|okay|so|and|also|but|thunai|i think|looks like|it (?:seems|looks like)|now|sorry)[ ,]+)*(?:we|i|you|they)?(?:'ve|'re|'m| have| are| am| has)?(?: (?:just|almost|nearly|all|completely|totally|already|about|going|to))* ?(?:(?:ran|run|running) (?:out of|low on|low in|short of)|out of) (.+?)${HOME}$"),
+        r("^(?:(?:hey|oh|ok|okay|so|and|also|but|thunai)[ ,]+)*(?:there(?:'s| is| are| isn't| aren't) (?:no|not any|any|hardly any|only a little|very little)(?: more)?|no more|we (?:have no|don't have(?: any)?|have only a little|need more)) (.+?)(?: left| remaining|${HOME})${HOME}$"),
+        r("^(?:(?:hey|oh|ok|okay|so|and|also|but|thunai)[ ,]+)*(?:the |our )?(.+?) (?:has |have |is |are )?(?:just |almost |nearly |all )*(?:run|ran|running) (?:out|low)${HOME}$"),
+    )
+    private val ranOutTamil = r("^(?:வீட்டுல |வீட்டில் |நம்ம |அட |ஐயோ )*(.+?) ?(?:எல்லாம் |சுத்தமா |முழுசா )?(?:தீர்ந்|தீந்)$W(?: $W){0,2}$")
+    /** "We ran out of milk": what one will want on the shopping list. Null for time, ideas and the battery. */
+    fun ranOut(question: String): Do.Add? {
+        val q = question.trim().trimEnd('.', '!', ' ').replace('\u2019', '\'').replace(Regex("\\s+"), " ")
+        if (q.length > 100 || '\n' in question.trim() || '?' in q || notThis.containsMatchIn(q) || program.containsMatchIn(q)) return null
+        val ta = isTamil(q)
+        val what = if (ta) ranOutTamil.find(q)?.groupValues?.get(1) else ranOut.firstNotNullOfOrNull { it.find(q) }?.groupValues?.get(1)
+        return items(what ?: return null, ta).takeIf { l -> l.isNotEmpty() && l.all { it.split(' ').size <= 3 && !without.containsMatchIn(it) && it.none(Char::isDigit) } }?.let { Do.Add(null, it, ta) }
+    }
+    private fun nameOf(d: Do) = when (d) { is Do.Add -> d.list; is Do.Remove -> d.list; is Do.Read -> d.list; is Do.Clear -> d.list; is Do.Has -> d.list }
 
     private val noName = r("^(?:new|whole|entire|same|other|full|current|today'?s|item|items|things?|everything|all|on|in|of|is|it|me|to|please|and|what|which|one|ஒரு|அந்த|இந்த|the|my|our)$")
     /** The words before "list", without those that name nothing. */
@@ -117,9 +155,10 @@ object ListTalk {
     }
 
     private fun short(q: String): Do? {
+        if (q.length <= 80 && !isTamil(q) && !program.containsMatchIn(q)) shortHas.firstNotNullOfOrNull { p -> p.find(q)?.let { m -> found(m.groupValues[1], "", false, false) } }?.let { return it }
         if (q.length > 80 || r("\\?|$B(?:what|why|how|when|where|who|which|is|are|do|does|can|open|call|set|remind|tell|show|send|play|search|it is|time|kernel|module|line|code|driver|file|package|branch|commit|with|\\d+ and \\d+)$E").containsMatchIn(q)) return null
         val ta = isTamil(q)
-        if (ta) { r("^(.+?) ?$OUT$").find(q)?.let { m -> return Do.Remove(null, items(m.groupValues[1], true), true) }; r("^(.+?)(?:யும்|வும்|உம்)? ?$PUT$").find(q)?.let { m -> return Do.Add(null, items(m.groupValues[1], true), true) }; return null }
+        if (ta) { r("^(.+?) ?(?:ஏற்கனவே |ஏற்கெனவே |already )?(?:இருக்கா|இருக்குதா|இருக்கிறதா|உள்ளதா|சேர்த்தாச்சா|சேர்த்தியா|சேத்தியா)$").find(q)?.let { m -> found(m.groupValues[1], "", true, true)?.let { return it } }; r("^(.+?) ?$OUT$").find(q)?.let { m -> return Do.Remove(null, items(m.groupValues[1], true), true) }; r("^(.+?)(?:யும்|வும்|உம்)? ?$PUT$").find(q)?.let { m -> return Do.Add(null, items(m.groupValues[1], true), true) }; return null }
         shortRemove.find(q)?.let { m -> return items(m.groupValues[1]).takeIf { it.isNotEmpty() && it.all { i -> i.split(' ').size <= 5 } }?.let { Do.Remove(null, it, false) } }
         shortAdd.find(q)?.let { m -> return items(m.groupValues[1]).takeIf { it.isNotEmpty() && it.all { i -> i.split(' ').size <= 5 } }?.let { Do.Add(null, it, false) } }
         return null
@@ -180,6 +219,16 @@ object ListTalk {
     } else listOfNotNull(
         if (gone.isNotEmpty()) "Took ${joined(gone.map(::low))} off ${title(name, false)}." else null,
         if (missing.isNotEmpty()) "I don't see ${joined(missing.map(::low))} on ${if (gone.isEmpty()) title(name, false) else "it"}." else null,
+    ).joinToString(" ")
+
+    /** [on], [bought] and [missing] are what was asked about; [name] is the list, or null when there is none. */
+    fun has(name: String, on: List<String>, bought: List<String>, missing: List<String>, tamil: Boolean): String = if (tamil) listOfNotNull(
+        if (on.isNotEmpty()) "ஆம், ${joined(on, true)} ${inside(name)} இருக்கிறது." else null, if (bought.isNotEmpty()) "${joined(bought, true)} ${inside(name)} வாங்கியாச்சு என்று குறிக்கப்பட்டுள்ளது." else null,
+        if (missing.isNotEmpty()) "${if (on.isEmpty() && bought.isEmpty()) "இல்லை, " else ""}${joined(missing, true)} ${inside(name)} இல்லை. \u201c${missing[0]} சேர்\u201d என்று சொன்னால் சேர்க்கிறேன்." else null).joinToString(" ")
+    else listOfNotNull(
+        if (on.isNotEmpty()) "Yes, ${joined(on.map(::low))} ${if (on.size == 1) "is" else "are"} on ${title(name, false)}." else null,
+        if (bought.isNotEmpty()) "${joined(bought.map(::low)).replaceFirstChar(Char::uppercase)} ${if (bought.size == 1) "is" else "are"} on ${title(name, false)}, ticked as bought." else null,
+        if (missing.isNotEmpty()) (if (on.isEmpty() && bought.isEmpty()) "No, " else "") + joined(missing.map(::low)).let { if (on.isEmpty() && bought.isEmpty()) it else it.replaceFirstChar(Char::uppercase) } + " ${if (missing.size == 1) "isn't" else "aren't"} on ${if (on.isEmpty() && bought.isEmpty()) title(name, false) else "it"}. Say \u201cadd ${low(missing[0])}\u201d, and I'll put it there." else null,
     ).joinToString(" ")
 
     fun which(asked: String, found: List<String>, tamil: Boolean) = if (tamil) "எதை எடுக்க வேண்டும்: ${joined(found, true)}?" else "Which one should I take off: ${found.dropLast(1).joinToString(", ") { low(it) }} or ${low(found.last())}?"

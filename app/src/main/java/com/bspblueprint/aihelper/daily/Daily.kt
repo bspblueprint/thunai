@@ -55,21 +55,40 @@ class Daily(private val app: Context) {
     suspend fun run(w: CallTalk.Wish, here: Here) = call(w, here)
     suspend fun run(d: PhoneTalk.Do, here: Here) = control(d, here)
 
+    /** Before "Should I add milk?": what of [d] isn't on the list yet, and what to say about the rest, or null. */
+    fun unlisted(d: ListTalk.Do.Add, here: Here): Pair<ListTalk.Do.Add?, Said?> {
+        val lists = lists(here); val name = d.list?.let { ListTalk.find(it, lists.names()) ?: it } ?: usual(lists, here)
+        val l = lists.find(name) ?: return d to null
+        val (had, new) = d.items.partition { i -> ListTalk.matches(i, l).any { !it.done } }
+        if (had.isEmpty()) return d to null
+        lastList = l.name
+        return new.takeIf { it.isNotEmpty() }?.let { d.copy(items = it) } to list(ListTalk.added(l.name, emptyList(), had, false, d.tamil))
+    }
+    /** "My list" is the one the talk was about, or else the only one. */
+    private fun usual(lists: Lists, here: Here) = lastList?.takeIf { here.sent == LISTS && it in lists.names() } ?: lists.names().singleOrNull() ?: ListTalk.SHOPPING
+
     private fun okay(tamil: Boolean) = if (tamil) "சரி, எதையும் மாற்றவில்லை." else "Okay, I left it as it is."
     private fun list(text: String) = Said(text, LISTS)
 
     private fun list(d: ListTalk.Do, lists: Lists, here: Here): Said {
         val ta = d.tamil
-        val named = when (d) { is ListTalk.Do.Add -> d.list; is ListTalk.Do.Remove -> d.list; is ListTalk.Do.Read -> d.list; is ListTalk.Do.Clear -> d.list }
+        val named = when (d) { is ListTalk.Do.Add -> d.list; is ListTalk.Do.Remove -> d.list; is ListTalk.Do.Read -> d.list; is ListTalk.Do.Clear -> d.list; is ListTalk.Do.Has -> d.list }
         val known = named?.let { ListTalk.find(it, lists.names()) }
-        // "my list" is the one the talk was about, or else the only one
-        val usual = lastList?.takeIf { here.sent == LISTS && it in lists.names() } ?: lists.names().singleOrNull() ?: ListTalk.SHOPPING
-        val name = known ?: named ?: usual
+        val name = known ?: named ?: usual(lists, here)
         if (named != null && known == null && d !is ListTalk.Do.Add) return list(if (lists.names().isEmpty()) ListTalk.read(emptyList(), ta) else ListTalk.noList(named, ta))
         lastList = name
         return list(when (d) {
             is ListTalk.Do.Add -> { val isNew = lists.find(name) == null; val (new, had) = lists.add(name, d.items); ListTalk.added(name, new, had, isNew, ta) }
             is ListTalk.Do.Read -> if (named == null && lists.names().size > 1) ListTalk.read(lists.all.filter { it.open.isNotEmpty() }.ifEmpty { lists.all.take(1) }, ta) else ListTalk.read(listOfNotNull(lists.find(name)), ta)
+            is ListTalk.Do.Has -> {
+                // without a name, the list that has it
+                val l = lists.find(name).takeIf { l -> named != null || l != null && d.items.any { ListTalk.matches(it, l).isNotEmpty() } } ?: lists.all.firstOrNull { x -> d.items.any { ListTalk.matches(it, x).isNotEmpty() } } ?: lists.find(name)
+                if (l == null) ListTalk.read(emptyList(), ta) else {
+                    lastList = l.name
+                    val there = d.items.associateWith { ListTalk.matches(it, l) }
+                    ListTalk.has(l.name, there.filter { (_, f) -> f.any { !it.done } }.keys.toList(), there.filter { (_, f) -> f.isNotEmpty() && f.all { it.done } }.keys.toList(), there.filter { it.value.isEmpty() }.keys.toList(), ta)
+                }
+            }
             is ListTalk.Do.Clear -> { val l = lists.find(name)
                 if (l == null || l.items.isEmpty()) ListTalk.read(listOfNotNull(l), ta) else if (d.sure) { lists.clear(name); ListTalk.cleared(name, ta) } else ListTalk.askClear(l, ta).also { clearing = name; asked = it } }
             is ListTalk.Do.Remove -> {

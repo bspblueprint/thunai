@@ -5,6 +5,7 @@ import com.bspblueprint.aihelper.daily.DailySums
 import com.bspblueprint.aihelper.daily.DayTalk
 import com.bspblueprint.aihelper.daily.ListTalk
 import com.bspblueprint.aihelper.daily.PhoneTalk
+import com.bspblueprint.aihelper.notes.NoteTalk
 import com.bspblueprint.aihelper.phone.AppNames
 import com.bspblueprint.aihelper.phone.CalendarTalk
 import com.bspblueprint.aihelper.phone.ClockTalk
@@ -19,7 +20,7 @@ object Jobs {
     private val between = r(",? (?:and then|and also|and|then|also|plus)(?: please)? |[,;.] ?(?:and |then |also )?(?=\\p{L})|(?<=[\\p{L}\\p{M}]),? (?:அப்புறம்|அப்படியே|பிறகு|மற்றும்) ")
     /** "Remind me to buy milk and call Ravi" is one reminder. After such a text, the second part has to begin as a request of its own. */
     private val open = r("$B(?:remind|remainder|reminder|task|list|to-?do)|நினைவூட்|ஞாபக|லிஸ்ட்")
-    private val begins = r("^(?:please |kindly |can you |could you )*(?:set|remind me|tell me|what|what's|show me|read|turn|switch|open|wake me|start|am i|do i|is there|torch|mute|add .* list)\\b|(?:வை|சொல்லு|பண்ணு|படி|இருக்கு)[ .!?]*$")
+    private val begins = r("^(?:please |kindly |can you |could you )*(?:set|remind me|tell me|what|what's|show me|read|turn|switch|open|wake me|start|remember|am i|do i|is there|torch|mute|add .* list)\\b|(?:வை|சொல்லு|பண்ணு|படி|இருக்கு)[ .!?]*$")
 
     /** Cheap, for every question. */
     fun mayBe(q: String) = q.length in 12..200 && '\n' !in q && between.containsMatchIn(q.trim())
@@ -30,7 +31,7 @@ object Jobs {
         for (m in between.findAll(q)) {
             val a = q.substring(0, m.range.first).trim(' ', ',', '.'); val b = q.substring(m.range.last + 1).trim()
             if (a.split(' ').size < 2 || b.split(' ').size < 2 || open.containsMatchIn(a) && !begins.containsMatchIn(b)) continue
-            if (known(a, now, lists) && known(b, now, lists)) return listOf(a, b.replaceFirstChar(Char::uppercase))
+            if (known(a, now, lists) && (known(b, now, lists) || NoteTalk.wish(b) is NoteTalk.Wish.Save)) return listOf(a, b.replaceFirstChar(Char::uppercase))
         }
         return null
     }
