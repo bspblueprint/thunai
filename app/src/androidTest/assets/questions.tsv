@@ -339,7 +339,7 @@ status	battery health	app	battery
 status	how much storage is free	app	GB
 status	how much ram is there in this phone	app	GB
 status	what is my phone model	app
-status	Which android version is this	app	11
+status	Which android version is this	app
 status	am I connected to wifi?	app	Wi-Fi
 status	phone status	app	GB
 status	why is my battery draining fast	model
