@@ -1,0 +1,17 @@
+name: Findings lab (temporary)
+on:
+  push:
+    branches: [claude/test-findings-dec27-5a0dj9]
+    paths: ["lab/**"]
+permissions: { contents: read }
+jobs:
+  lab:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [check lite free hint, check gemma free hint, chat lite, chat gemma]
+    steps:
+      - uses: actions/checkout@v5
+      - run: bash lab/lab.sh ${{ matrix.run }}
