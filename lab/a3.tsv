@@ -178,3 +178,16 @@ brief	Good morning, what's my day?	app	free|event
 two	turn on the torch and set volume to 50	app	torch[\s\S]*50|50
 two	what's the time and how much battery do I have	any	\d:\d\d[\s\S]*%|%[\s\S]*\d:\d\d
 two	set an alarm for 6 AM and remind me to drink water at 11 AM	any	6:00[\s\S]*11:00|11:00
+screen	Top 10 stocks by ROE	any	Tickertape
+screen	show me IT stocks sorted by PE ratio	any	Tickertape
+screen	sort bank stocks by dividend yield	any	Tickertape
+screen	which stocks have PE below 15 and ROE above 20	any	Tickertape
+screen	give me the best pharma stocks by profit growth	any	Tickertape
+screen	Debt free large cap stocks	any	Tickertape
+screen	top gainers today	any	Tickertape
+screen	stocks near 52 week low	any	Tickertape
+screen	sort my stocks by gain	any	Tickertape|don't know yet
+screen	red flags in my portfolio	any	Tickertape|don't know yet
+screen	peers of Infosys	any	Tickertape
+notscreen	How do I sort a list of numbers in C?	model	qsort|bubble|for	Tickertape
+notscreen	Sort these names alphabetically: Ravi, Arun, Meena	model	Arun[\s\S]*Meena[\s\S]*Ravi	Tickertape

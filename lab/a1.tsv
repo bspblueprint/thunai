@@ -1,18 +1,18 @@
 # feature	question ("> " same chat, "^" new chat but same memory, "@" spoken in Tamil in the live chat)	who answers	must be there	must not be there
-maths	Add the following expressions:\n7xy + 5yz - 3zx, 4yz + 9zx - 4y, and -3xz + 5x - 2xy	app	5xy ?\+ ?9yz ?\+ ?3(?:zx|xz)
-maths	Add 3x + 2y, 4x - 5y and x + y	app	8x ?[-−–] ?2y
-maths	Add: 2a + 3b, 5a - b, a + 4b	app	8a ?\+ ?6b
-maths	add 5m - 7n, 3n - 4m + 2 and 2m - 3mn - 5	app	3m ?[-−] ?4n ?[-−] ?3mn ?[-−] ?3
-maths	Subtract 4a - 7ab + 3b + 12 from 12a - 9ab + 5b - 3	app	8a ?[-−] ?2ab ?\+ ?2b ?[-−] ?15
-maths	Subtract 3xy + 5yz - 7zx from 5xy - 2yz - 2zx + 10xyz	app	2xy ?[-−] ?7yz ?\+ ?5(?:zx|xz) ?\+ ?10xyz
-maths	what should be added to 3a + 2b to get 5a - b	any	2a ?[-−] ?3b
-maths	Simplify 3(2x - 4) - 2(x + 5)	app	4x ?[-−] ?22
-maths	Simplify (2x + 3) + (4x - 5) + (x + 1)	app	7x ?[-−] ?1
-maths	Multiply (2x + 5) and (4x - 3)	app	8x² ?\+ ?14x ?[-−] ?15
-maths	expand (a + 7)(a - 2)	app	a² ?\+ ?5a ?[-−] ?14
+maths	Add the following expressions:\n7xy + 5yz - 3zx, 4yz + 9zx - 4y, and -3xz + 5x - 2xy	app	poly:5xy+9yz+3zx-4y+5x
+maths	Add 3x + 2y, 4x - 5y and x + y	app	poly:8x-2y
+maths	Add: 2a + 3b, 5a - b, a + 4b	app	poly:8a+6b
+maths	add 5m - 7n, 3n - 4m + 2 and 2m - 3mn - 5	app	poly:3m-4n-3mn-3
+maths	Subtract 4a - 7ab + 3b + 12 from 12a - 9ab + 5b - 3	app	poly:8a-2ab+2b-15
+maths	Subtract 3xy + 5yz - 7zx from 5xy - 2yz - 2zx + 10xyz	app	poly:2xy-7yz+5zx+10xyz
+maths	what should be added to 3a + 2b to get 5a - b	any	poly:2a-3b
+maths	Simplify 3(2x - 4) - 2(x + 5)	app	poly:4x-22
+maths	Simplify (2x + 3) + (4x - 5) + (x + 1)	app	poly:7x-1
+maths	Multiply (2x + 5) and (4x - 3)	app	poly:8x²+14x-15
+maths	expand (a + 7)(a - 2)	app	poly:a²+5a-14
 maths	Find the product of 4p and 0	any	\b0\b
 maths	Use identity to find (x + 3)^2	app	x² ?\+ ?6x ?\+ ?9
-maths	(2y+5)(2y+5) simplify	app	4y² ?\+ ?20y ?\+ ?25
+maths	(2y+5)(2y+5) simplify	app	poly:4y²+20y+25
 maths	what is 103 squared using identity	any	10,?609
 maths	evaluate 98^2	app	9,?604
 maths	Factorise x^2 + 5x + 6	app	\(x ?\+ ?[23]\)\(x ?\+ ?[23]\)
@@ -91,7 +91,7 @@ maths	2x + 3 = 11 explain step by step	app	x = 4\b
 maths	x plus 5 equals 12, what is x	any	x = 7\b
 maths	three x minus 4 equals 11 find x	any	x = 5\b
 maths	x square plus 7 x plus 12 factorise	any	\(x ?\+ ?[34]\)\(x ?\+ ?[34]\)
-maths	Divide 6x³ + 3x² by 3x	any	2x² ?\+ ?x
+maths	Divide 6x³ + 3x² by 3x	any	poly:2x²+x
 maths	Find the value of 3x + 4 when x = 5	any	\b19\b
 maths	if a = 2 and b = 3 find a² + b² + 2ab	any	\b25\b
 maths	What is sin 30?	any	1/2|0\.5

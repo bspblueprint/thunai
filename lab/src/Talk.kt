@@ -24,7 +24,7 @@ import java.net.*
 object Net { val asked = java.util.Collections.synchronizedList(mutableListOf<String>()) }
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [30], manifest = Config.NONE)
+@Config(sdk = [30], manifest = Config.NONE, application = AiApp::class)
 @org.robolectric.annotation.SQLiteMode(org.robolectric.annotation.SQLiteMode.Mode.LEGACY)
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.LEGACY)
 class Talk {
@@ -55,12 +55,12 @@ class Talk {
         val dir = Fetcher(app).dir
         for (m in Models.all) RandomAccessFile(File(dir, m.file), "rw").use { f -> f.write((if (m.file.endsWith("litertlm")) "LITERTLM" else "GGUF").toByteArray()); f.setLength(m.bytes) }
         app.applicationInfo.nativeLibraryDir = "/tmp"
-        val hub = Hub(app)
+        val hub = (app as AiApp).hub
         pump(GlobalScope.async { while (hub.model != ModelState.Ready) { if (hub.model is ModelState.Problem) error("${hub.model}"); delay(50) } })
         Hub::class.java.getDeclaredField("agentRead").apply { isAccessible = true }.setBoolean(hub, true)
         Hub::class.java.getDeclaredField("commands\$delegate").apply { isAccessible = true }.set(hub, lazyOf(File(System.getenv("COMMANDS") ?: "/home/claude/thunai/app/src/main/assets/commands.tsv").bufferedReader().useLines { com.bspblueprint.aihelper.commands.CommandList(it) }))
         val keeper = Hub::class.java.getDeclaredField("testKeeper").apply { isAccessible = true }.get(hub)
-        val asl = File(System.getenv("ASK") ?: "ask.tsv"); val out = PrintWriter(FileWriter(System.getenv("OUT") ?: "/home/claude/lab/out.jsonl"), true)
+        val asl = File(System.getenv("ASK") ?: "/home/claude/lab/ask.tsv"); val out = PrintWriter(FileWriter(System.getenv("OUT") ?: "/home/claude/lab/out.jsonl"), true)
         val part = System.getenv("PART")?.takeIf { it.isNotEmpty() }?.split("/")?.map { it.toInt() }
         var scene = -1
         fun clear() { val notes = keeper.javaClass.methods.first { it.name == "getNotes" }.invoke(keeper); notes.javaClass.getMethod("clear").invoke(notes) }

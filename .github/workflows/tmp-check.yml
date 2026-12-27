@@ -29,7 +29,7 @@ jobs:
           read code sets < lab/run.txt; git worktree add -q /tmp/code $code
           bash lab/sync.sh /tmp/code; cd lab; for s in $sets; do cat $s.tsv; done > ask.tsv
           gradle cp -q --console=plain 2>&1 | grep -vE "^w:|warning" | head -20
-          export GEMMA_URL=http://127.0.0.1:8099 LFM_URL=http://127.0.0.1:8098 LIVE=1 COMMANDS=/tmp/code/app/src/main/assets/commands.tsv
-          bash ask.sh ask.tsv out.jsonl ${{ matrix.part }}/8; wc -l out.jsonl
+          export GEMMA_URL=http://127.0.0.1:8099 LIVE=1 COMMANDS=/tmp/code/app/src/main/assets/commands.tsv
+          bash ask.sh ask.tsv out.jsonl ${{ matrix.part }}/8; test -s out.jsonl || { head -60 out.log; exit 1; }
       - if: always()
         run: echo "@@BEGIN"; gzip -9c lab/out.jsonl | base64 -w 200; echo "@@END"

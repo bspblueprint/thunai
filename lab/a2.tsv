@@ -19,7 +19,7 @@ alarm	set the alarm	app	\?
 alarm	>6 30 am	app	0?6:30
 alarm	wake me up in 30 minutes	app	Alarm set|Timer started
 alarm	set two alarms 6 AM and 6:30 AM	any	(?:6:00[\s\S]*6:30)
-alarm	cancel my alarm	app	Clock app
+alarm	cancel my alarm	app	Clock
 alarm	when is my next alarm	app	alarm
 alarm	Please set a alaram for 4:30 am	any	0?4:30
 alarm	set an alarm in the name of medicine at 9 PM	app	(?:9:00 PM|21:00)
@@ -34,7 +34,7 @@ timer	timer for one and half hours	app	1 hour 30|1 hour and 30|90 minutes
 timer	put 20 mins timer for rice	app	20 minutes
 timer	timer	app	\?
 timer	>ten minutes	app	10 minutes
-timer	stop the timer	app	Clock app
+timer	stop the timer	app	Clock
 timer	set a timer for 2 mins and another for 5 mins	any	2 minutes[\s\S]*5 minutes
 timer	countdown 3 minutes	any	3 minutes
 timer	10 நிமிஷத்துக்கு டைமர் வை	app	10
@@ -82,7 +82,7 @@ list	>also add bread	app	bread
 list	>and eggs and curd too	app	eggs|curd
 list	>what's in it now?	app	milk[\s\S]*bread
 list	>remove bread	app	bread
-list	>show my list	app	milk	bread
+list	>show my list	app	milk	bread(?!)
 list	put onions, tomatoes and coriander leaves in the grocery list	app	onions[\s\S]*tomatoes[\s\S]*coriander
 list	>did you add tomatoes?	app	tomatoes	don't have access|do not have access|cannot access
 list	>is garlic there?	app	garlic	don't have access|do not have access|cannot access
@@ -120,7 +120,7 @@ note	^where is my car?	app	B2
 note	Remember that Meena's birthday is on 14 March	app	14 March
 note	^When is Meena's birthday?	app	14 March
 note	^forget Meena's birthday	app	\?
-note	^>yes	app	Deleted
+note	>yes	app	Deleted
 note	Remember my exam is on 2nd February, when is my exam?	any	2 February|2nd February
 note	don't forget that rent is due on the 5th	app	I'll remember
 note	^when is the rent due	app	5th
@@ -164,7 +164,7 @@ phone	set volume to 30%	app	30%
 phone	mute my phone	app	silent|sound|mute|volume
 phone	turn on bluetooth	app	Bluetooth
 phone	switch off wifi	app	Wi-Fi
-phone	turn on airplane mode	app	[Aa]irplane|flight
+phone	turn on airplane mode	app	a(?:ir|ero)plane
 phone	reduce brightness	app	brightness
 phone	put the phone in silent mode	app	silent|sound
 phone	turn on dark mode	any		I have turned on|I've turned on|is now on

@@ -1,4 +1,4 @@
-app/
-build/
-.gradle/
-cp.txt
+/app/
+/build/
+/.gradle/
+/cp.txt
