@@ -129,7 +129,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
     }
     SettingsPart.Assistant -> if (hub.assistant.chosen) "Opens Thunai, listening" else "Doesn't open Thunai"
     SettingsPart.Internet -> if (hub.store.useWeb) "Weather, prices and news" else "Off"
-    SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
+    SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; TapeState.Interrupted -> "Needs attention"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
     SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Advanced -> "Self-test, speed and processor"

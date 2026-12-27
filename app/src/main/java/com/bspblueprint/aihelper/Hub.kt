@@ -1,7 +1,6 @@
 package com.bspblueprint.aihelper
 
 import android.app.Application
-import android.content.Intent
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -102,10 +101,7 @@ import com.bspblueprint.aihelper.web.LockedFile
 import com.bspblueprint.aihelper.web.MineQuestion
 import com.bspblueprint.aihelper.web.ReviewAnswers
 import com.bspblueprint.aihelper.web.ReviewCard
-import com.bspblueprint.aihelper.web.SignIn
 import com.bspblueprint.aihelper.web.StockCard
-import com.bspblueprint.aihelper.web.Tickertape
-import com.bspblueprint.aihelper.web.TokenBox
 import com.bspblueprint.aihelper.web.Web
 import com.bspblueprint.aihelper.web.WebAnswers
 import com.bspblueprint.aihelper.web.WebQuestion
@@ -147,14 +143,6 @@ sealed interface VoiceState {
     data object Loading : VoiceState
     data object Ready : VoiceState
     data class Problem(val message: String) : VoiceState
-}
-
-sealed interface TapeState {
-    data object Off : TapeState
-    /** Tickertape's page is open in the browser. */
-    data object Signing : TapeState
-    data object On : TapeState
-    data class Problem(val message: String) : TapeState
 }
 
 /** Everything the screens show, kept for as long as the app runs. */
@@ -1170,7 +1158,7 @@ class Hub(private val app: Application) {
         val wait = if (long && aloud) scope.launch { sayAloud(PhoneVoice.sentences(if (l is Lookup.Mine) (if (tamil) "உங்கள் பங்குகள் ஒவ்வொன்றையும் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at each share you own. This takes a moment.") else if (tamil) "நிறுவனங்களின் கணக்குகளைப் பார்க்கிறேன். கொஞ்சம் நேரம் ஆகும்." else "I'm looking at the companies' numbers and today's prices. This takes a moment.")) }.also { speakJob = it } else null
         Web.planStep = { main.post { if (checking) checkingWhat = it } }
         val f = try { Web.find(l, brief = long && callOn, zone = now.zone, clock24 = now.clock24) } finally { checking = false; checkingWhat = "" }
-        if (long) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
+        if (long) tapeLink.look()
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
         if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
@@ -1179,8 +1167,9 @@ class Hub(private val app: Application) {
 
     // ---------- the owner's Tickertape account ----------
 
-    private val tickertape = Tickertape(TokenBox(app)).also { Web.tickertape = it }
-    var tape by mutableStateOf(if (tickertape.connected) TapeState.On else TapeState.Off); private set
+    val tapeLink = (app as AiApp).tape
+    private val tickertape = tapeLink.account.also { Web.tickertape = it }
+    val tape get() = tapeLink.state
     /** Whether Tickertape may tell which shares the user owns. */
     val tapeSeesMine get() = tape == TapeState.On && tickertape.seesMine
     private val sharesFile = LockedFile(app, "shares")
@@ -1188,38 +1177,6 @@ class Hub(private val app: Application) {
     var typedShares by mutableStateOf(sharesFile.load().orEmpty()); private set
     init { Web.typedShares = { typedShares } }
     fun keepShares(text: String) { typedShares = text.trim(); val t = typedShares; scope.launch(Dispatchers.IO) { runCatching { sharesFile.save(t.ifEmpty { null }) } } }
-    private var tapeDoor: java.net.ServerSocket? = null
-    @Volatile private var tapeStopped = false
-
-    /** Opens Tickertape's own sign-in page in the browser, and waits for it to come back. Thunai never sees the password. */
-    fun connectTape(mine: Boolean) {
-        if (tape == TapeState.Signing) return
-        tape = TapeState.Signing; tapeStopped = false
-        scope.launch {
-            val problem = withContext(Dispatchers.IO) {
-                try {
-                    SignIn.door().use { door ->
-                        tapeDoor = door; door.soTimeout = 10 * 60_000
-                        tickertape.connect(door, mine) { page -> app.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    }
-                    null
-                } catch (e: Exception) {
-                    // the message can be shown and holds no key; the error itself isn't written down
-                    when (e) {
-                        is java.net.SocketTimeoutException -> "Nobody signed in, or Tickertape didn't answer in time."
-                        is java.net.SocketException, is java.net.UnknownHostException -> if (tapeStopped) "" else "Tickertape can't be reached. Is the phone online?"
-                        is android.content.ActivityNotFoundException -> "This phone has no browser to sign in with."
-                        is IOException -> "Tickertape wasn't connected: ${e.message ?: "something went wrong"}."
-                        else -> "Tickertape wasn't connected: its answer couldn't be read."
-                    }
-                } finally { tapeDoor = null }
-            }
-            // what was allowed before stays, also when more was asked for and wasn't given
-            tape = if (problem == null || tickertape.connected) TapeState.On else if (problem.isEmpty()) TapeState.Off else TapeState.Problem(problem)
-        }
-    }
-    fun stopTape() { tapeStopped = true; runCatching { tapeDoor?.close() }; if (tape != TapeState.On) tape = if (tickertape.connected) TapeState.On else TapeState.Off }
-    fun disconnectTape() { tickertape.disconnect(); tape = TapeState.Off }
 
     private fun from(f: Found) = f.from.joinToString(", ") + ". Sent: \u201c${f.sent}\u201d"
 

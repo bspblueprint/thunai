@@ -1,6 +1,7 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.web.Access
+import com.bspblueprint.aihelper.web.Begun
 import com.bspblueprint.aihelper.web.Http
 import com.bspblueprint.aihelper.web.KeyBox
 import com.bspblueprint.aihelper.web.Sector
@@ -17,11 +18,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.IOException
+import java.net.ConnectException
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
 import java.net.URL
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
 
 /** Signs in at a small server that behaves as the MCP and OAuth standards say, and reads from it. The real Tickertape isn't asked, and all numbers are made up. */
 class TickertapeTest {
@@ -43,16 +47,19 @@ class TickertapeTest {
         fun stop() = door.close()
     }
 
-    private var challenge = ""; private var token = "key-1"; private var renewed = 0; private var refuse = false; private var events = true; private val asked = mutableListOf<String>(); private var scopes = ""; private var back = ""
+    private var challenge = ""; private var token = "key-1"; private var renewed = 0; private var refuse = false; private var events = true; private val asked = mutableListOf<String>(); private var scopes = ""; private var back = ""; private var cuts = 0; private var password: String? = null
     private val server = Server().apply {
         fun fields(s: String) = s.split('&').associate { it.substringBefore('=') to java.net.URLDecoder.decode(it.substringAfter('='), "UTF-8") }
         val me = "http://127.0.0.1:$port"
         page("/.well-known/oauth-protected-resource") { it.say(200, """{"resource":"$me","authorization_servers":["$me/"],"scopes_supported":["market_data","portfolio","trade"]}""") }
         page("/.well-known/oauth-authorization-server") { it.say(200, """{"authorization_endpoint":"$me/authorize","token_endpoint":"$me/token","registration_endpoint":"$me/register"}""") }
-        page("/register") { x -> val o = JSONObject(x.body); assertEquals("none", o.getString("token_endpoint_auth_method")); back = o.getJSONArray("redirect_uris").getString(0); x.say(201, """{"client_id":"thunai-1"}""") }
+        page("/register") { x -> val o = JSONObject(x.body); assertEquals("none", o.getString("token_endpoint_auth_method")); back = o.getJSONArray("redirect_uris").getString(0); x.say(201, if (password == null) """{"client_id":"thunai-1"}""" else """{"client_id":"thunai-1","client_secret":"$password","token_endpoint_auth_method":"client_secret_post"}""") }
         page("/authorize") { x -> val f = fields(x.uri.rawQuery); challenge = f.getValue("code_challenge"); scopes = f.getValue("scope"); assertEquals(back, f["redirect_uri"]); x.say(200, f.getValue("state"), "text/plain") }
         page("/token") { x ->
+            // no internet: the connection breaks off without an answer
+            if (cuts > 0) { cuts--; return@page }
             val f = fields(x.body)
+            if (password != null && f["client_secret"] != password) return@page x.say(401, """{"error":"invalid_client"}""")
             if (f["grant_type"] == "refresh_token") { if (f["refresh_token"] != "again") x.say(400, """{"error":"invalid_grant"}""") else { renewed++; token = "key-2"; x.say(200, """{"access_token":"key-2","expires_in":3600}""") } }
             else if (f["code"] == "abc" && SignIn.challenge(f.getValue("code_verifier")) == challenge && f["resource"] == me) x.say(200, """{"access_token":"key-1","refresh_token":"again","expires_in":3600}""")
             else x.say(400, """{"error":"invalid_grant"}""")
@@ -72,14 +79,17 @@ class TickertapeTest {
         start()
     }
     private val box = Box()
-    private fun tape(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }) = Tickertape(box, "http://127.0.0.1:${server.port}/mcp", ours)
+    private fun tape(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }) = Tickertape(box, "http://127.0.0.1:${server.port}/mcp", "intent://open", ours)
     @After fun stop() = server.stop()
 
-    /** The phone's browser: opens the page, and comes back with [code]. */
+    /** The phone's browser: opens the page, and comes back with [code]. What it shows then is in [shown]. */
     private fun browser(page: String, code: String = "code=abc", state: String? = null) {
-        Thread { val s = Http.get(page).body; runCatching { Http.get("$back".replace("localhost", "127.0.0.1").replace("/callback", "/favicon.ico")) }; Http.get("${back.replace("localhost", "127.0.0.1")}?$code&state=${state ?: s}") }.start()
+        Thread { val s = Http.get(page).body; runCatching { Http.get("$back".replace("localhost", "127.0.0.1").replace("/callback", "/favicon.ico")) }; shown.put(runCatching { Http.get("${back.replace("localhost", "127.0.0.1")}?$code&state=${state ?: s}").body }.getOrDefault("nothing")) }.start()
     }
-    private fun signedIn(mine: Boolean = false) = tape().also { t -> SignIn.door().use { d -> d.soTimeout = 10_000; t.connect(d, mine) { browser(it) } } }
+    private val shown = LinkedBlockingQueue<String>()
+    private fun page() = shown.poll(5, TimeUnit.SECONDS).orEmpty()
+    private fun Tickertape.connect(d: ServerSocket, mine: Boolean = false, wait: Long = 10_000, open: (String) -> Unit) { val (b, page) = begin(d.localPort, mine, wait); open(page); finish(d, b) }
+    private fun signedIn(mine: Boolean = false) = tape().also { t -> SignIn.door().use { d -> t.connect(d, mine) { browser(it) } } }
 
     private fun answer(tool: String, a: JSONObject) = when (tool) {
         "pf_stocks_holdings_read" -> """{"securities":[{"sid":"INFY","name":"Infosys Limited","ticker":"INFY","exchange":"NSE","sector":"Information Technology","subSector":"IT Services & Consulting","marketCap":"Largecap","quantity":12,"averagePrice":1234.5},{"sid":"XY","name":"XY Bank Ltd","ticker":"XYBANK","exchange":"NSE","sector":"Financials","subSector":"Private Banks","marketCap":"Smallcap","quantity":3,"averagePrice":50}]}"""
@@ -127,9 +137,59 @@ class TickertapeTest {
     }
 
     @Test fun aSignInThatGoesWrongConnectsNothing() {
-        fun tries(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }, open: (String) -> Unit): String = tape(ours).let { t -> SignIn.door().use { d -> d.soTimeout = 1500; try { t.connect(d, open = open); fail(); "" } catch (e: IOException) { assertFalse(t.connected); assertNull(box.kept); e.message.orEmpty() } } }
-        assertEquals("it wasn't allowed", tries { browser(it, "error=access_denied") }); assertTrue(tries { browser(it, "code=wrong") }.startsWith("the sign-in wasn't completed"))
-        tries { browser(it, state = "someone else's") } // is ignored, and nobody else comes
+        fun tries(ours: (URL) -> Boolean = { it.host == "127.0.0.1" }, open: (String) -> Unit): String = tape(ours).let { t -> SignIn.door().use { d -> try { t.connect(d, wait = 1500, open = open); fail(); "" } catch (e: IOException) { assertFalse(t.connected); assertNull(box.kept); e.message.orEmpty() } } }
+        assertEquals("it wasn't allowed", tries { browser(it, "error=access_denied") }); assertTrue("wasn't connected" in page())
+        assertTrue(tries { browser(it, "code=wrong") }.startsWith("the sign-in wasn't completed")); page().let { assertTrue(it, "wasn't connected" in it); assertFalse("the page can't say that all is well before the key is here", "is connected" in it) }
+        tries { browser(it, state = "someone else's") }; assertTrue("Nothing is here" in page()) // is ignored, and nobody else comes
         assertEquals("the sign-in led to another site", tries({ false }) { fail("no page is opened") })
+    }
+
+    @Test fun thePageSaysConnectedOnlyWithTheKey() {
+        val t = signedIn(); assertTrue(t.connected)
+        page().let { assertTrue(it, "Tickertape is connected" in it && "intent://open" in it && "replaceState" in it); assertFalse("the code isn't shown", "abc" in it) }
+    }
+
+    /** What Android 15 does to an app behind the browser: the browser reaches it, but it reaches nobody. */
+    @Test fun withoutInternetTheKeyIsFetchedLater() {
+        // OkHttp-like clients try once more by themselves, so more than twice
+        cuts = 12
+        val t = signedIn(); assertTrue(t.connected); assertEquals(0, cuts)
+        page().let { assertTrue(it, "Go back to Thunai now, and it finishes there" in it); assertFalse("is connected" in it) }
+    }
+
+    @Test fun aSignInGoesOnAfterTheAppWasEnded() {
+        // the first app: begins, is ended, and leaves only the locked file
+        val (kept, page) = SignIn.door().use { d -> tape().begin(d.localPort, true).let { (b, p) -> b.toJson().toString() to p } }
+        assertFalse(box.kept.orEmpty().contains("key"))
+        val b = Begun.fromJson(JSONObject(kept)); val t = tape(); assertFalse(t.connected)
+        // the browser finds nobody at first; its page is loaded once more when the app is back
+        val state = Http.get(page).body; val address = "http://127.0.0.1:${b.port}/callback?code=abc&state=$state"
+        try { Http.get(address); fail() } catch (e: ConnectException) { }
+        SignIn.door(b.port).use { d -> Thread { shown.put(Http.get(address).body) }.start(); t.finish(d, b) }
+        assertTrue(t.connected); assertTrue(t.seesMine); assertTrue("is connected" in page())
+    }
+
+    @Test fun connectionsThatBringNothingHoldNobodyUp() {
+        val t = tape(); val idle = mutableListOf<Socket>(); val began = System.nanoTime()
+        SignIn.door().use { d -> t.connect(d) { page -> repeat(4) { idle += Socket("127.0.0.1", d.localPort) }; idle[0].getOutputStream().write("GET /callback?code=%zz&state=% HTTP/1.1\r\n\r\n".toByteArray()); browser(page) } }
+        idle.forEach { it.close() }
+        assertTrue(t.connected); assertTrue("browsers open connections that they don't use", System.nanoTime() - began < 4_000_000_000)
+    }
+
+    @Test fun onlyTheAnswerToThisSignInCounts() {
+        assertEquals("x y", SignIn.answerOf("GET /callback?code=x%20y&state=s HTTP/1.1", "s")!!["code"])
+        for (r in listOf("GET /callback?code=x&state=t HTTP/1.1", "GET /callback?code=x HTTP/1.1", "GET /callbacks?code=x&state=s HTTP/1.1", "POST /callback?code=x&state=s HTTP/1.1", "GET /callback?code=%zz&state=s HTTP/1.1", "GET /callback HTTP/1.1", "", "GET")) assertNull(r, SignIn.answerOf(r, "s"))
+    }
+
+    @Test fun cancelledWhileTheKeyIsFetched() {
+        val t = tape(); cuts = 1000; val d = SignIn.door()
+        try { t.connect(d) { browser(it); Thread { Thread.sleep(1500); d.close() }.start() }; fail() } catch (e: IOException) { }
+        assertFalse(t.connected); assertNull(box.kept)
+    }
+
+    /** Some servers give each app a password of its own, though it asked for none. */
+    @Test fun anAppPasswordIsSentWhenTheServerGaveOne() {
+        password = "app-password"; val t = signedIn(); assertTrue(t.connected)
+        token = "key-2"; assertEquals(2, t.search(Sector.It, null).size); assertEquals("also for a new key", 1, renewed)
     }
 }
