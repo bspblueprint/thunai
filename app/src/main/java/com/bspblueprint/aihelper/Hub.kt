@@ -60,6 +60,8 @@ import com.bspblueprint.aihelper.phone.DayCalendar
 import com.bspblueprint.aihelper.phone.DayRead
 import com.bspblueprint.aihelper.phone.Phone
 import com.bspblueprint.aihelper.phone.PhoneFacts
+import com.bspblueprint.aihelper.phone.StatusCard
+import com.bspblueprint.aihelper.phone.StatusTalk
 import com.bspblueprint.aihelper.phone.PhoneNow
 import com.bspblueprint.aihelper.phone.CpuTest
 import com.bspblueprint.aihelper.phone.ProcessorTalk
@@ -149,6 +151,7 @@ class Hub(private val app: Application) {
     val fetcher = Fetcher(app)
     val notes = Notes(app)
     val phone = Phone(app)
+    val batteryWarning = BatteryWarning(app, store) { onScreen }
     val apps = Apps(app)
     private val clock = Clock(app)
     private val calendar = TaskCalendar(app)
@@ -837,7 +840,8 @@ class Hub(private val app: Application) {
         if (shares?.typed != null) { live(q, shares, aloud); return true }
         if (remember(q, aloud)) return true
         // two requests in one: both must be ones that the app knows
-        if (Jobs.mayBe(q) && clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text } == null && !WebQuestion.isWriting(q)) {
+        // "how much battery and how much RAM is left" is one question
+        if (Jobs.mayBe(q) && StatusTalk.asks(q, phone.names).isEmpty() && clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text } == null && !WebQuestion.isWriting(q)) {
             val now = withContext(Dispatchers.IO) { phone.now() }
             // what still has to be asked comes last, so that the next words can answer it
             Jobs.split(q, now, daily.lists.names())?.sortedBy { ClockTalk.step(it, now) is ClockTalk.Step.Ask }?.let { (first, second) -> if (act(first, aloud)) { speakJob?.join(); act(second, aloud); return true } }
@@ -847,6 +851,7 @@ class Hub(private val app: Application) {
         if (!asked && tellDay(q, aloud) || setClock(q, aloud) || asked && tellDay(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
+        if (aboutPhone(q, aloud)) return true
         if (aboutProcessor(q, aloud)) return true
         val town = whichTown; whichTown = false
         if (everyday(q, aloud)) return true
@@ -936,6 +941,17 @@ class Hub(private val app: Application) {
         // the first time, Android asks
         !onScreen || askForCalendar == null -> ClockTalk.Result.Behind
         else -> { val yes = CompletableDeferred<Boolean>(); askForCalendar?.invoke { yes.complete(it) }; if (yes.await()) withContext(Dispatchers.IO) { calendar.add(act) } else ClockTalk.Result.NotAllowed }
+    }
+
+    /** The battery, the storage and the memory of this phone, or all about it: read now, and put into words without a model. */
+    private suspend fun aboutPhone(q: String, aloud: Boolean): Boolean {
+        val asks = StatusTalk.asks(q, phone.names)
+        if (asks.isEmpty()) return false
+        val tamil = WhichTongue.isTamil(q)
+        val now = withContext(Dispatchers.IO) { phone.status() }
+        whichApp = null; whichTown = false
+        reply(q, StatusTalk.text(asks, now, tamil), aloud, status = StatusTalk.card(asks, now, tamil))
+        return true
     }
 
     // ---------- the small things of a day ----------
@@ -1194,8 +1210,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths).also { it.practice = practice }
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null, status: StatusCard? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths, status = status).also { it.practice = practice }
         keepChat()
         if (aloud) sayReply(says ?: text, maths = maths)
     }
@@ -1753,6 +1769,8 @@ class Hub(private val app: Application) {
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) return false
         // "my phone's processor" is on its box
         if (aboutProcessor(q, aloud = true)) return true
+        // so is how full the battery is on the lock screen
+        if (aboutPhone(q, aloud = true)) return true
         Sums.direct(q)?.let { reply(q, it, aloud = true); return true }
         val now = withContext(Dispatchers.IO) { phone.now() }
         if (tamil) TamilTalk.clock(q, now)?.let { reply(q, it, aloud = true); return true }
@@ -2296,6 +2314,7 @@ class Hub(private val app: Application) {
     // last, so that every property above is set before it runs
     init {
         // nothing slow happens here: this runs while the screen is being drawn
+        batteryWarning.start()
         Models.all.forEach { m -> store.downloadId(m.id).takeIf { it >= 0 }?.let { downloads[m.id] = Fetching(0, m.bytes, false, null, false); watch(m, it) } }
         // the app ended in the middle of an answer, twice in a row: most likely the way it worked, and not whoever closed it
         store.wayAtWork?.let { id ->

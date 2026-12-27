@@ -18,6 +18,7 @@ import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.bspblueprint.aihelper.phone.ClockTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -103,6 +104,13 @@ class ClockOnPhoneTest {
         inst.runOnMainSync { h.shown(true); h.newChat() }
     }
 
+    /** Between midnight and 4 AM Thunai first asks which day "tomorrow" is (see ClockTalkTest), so then the day has its name here. The test phone's clock is in UTC. */
+    private fun tomorrow(word: String = "tomorrow"): String {
+        if (Calendar.getInstance().get(Calendar.HOUR_OF_DAY) >= 4) return word
+        val day = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1) }
+        return if (word == "tomorrow") "on " + SimpleDateFormat("EEEE", Locale.ENGLISH).format(day.time) else ClockTalk.TAMIL_DAYS[day.get(Calendar.DAY_OF_WEEK) - 1]
+    }
+
     /** Presses a button of Android's own question. */
     private fun press(id: String, text: String) {
         val ui = inst.uiAutomation
@@ -133,13 +141,13 @@ class ClockOnPhoneTest {
         inst.runOnMainSync { h.newChat() }
         // Android asks the first time, and a no is taken as a no
         if (TaskCalendar.NEEDED.any { app.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }) {
-            ask(h, "Remind me to call the bank tomorrow at 5 PM") { press("permission_deny_button", "Don\u2019t allow") }.let { assertTrue(it, it.startsWith("I can add it only if you allow the calendar")) }
+            ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM") { press("permission_deny_button", "Don\u2019t allow") }.let { assertTrue(it, it.startsWith("I can add it only if you allow the calendar")) }
             Thread.sleep(500)
-            ask(h, "Remind me to call the bank tomorrow at 5 PM") { press("permission_allow_button", "Allow") }.let { assertTrue(it, "nothing is added" in it) }
+            ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM") { press("permission_allow_button", "Allow") }.let { assertTrue(it, "nothing is added" in it) }
         }
         // a calendar that is only on the phone doesn't count: Karuna's phone had no Google calendar, and the task would have seemed lost
         calendar("Phone", CalendarContract.ACCOUNT_TYPE_LOCAL)
-        ask(h, "Remind me to call the bank tomorrow at 5 PM").let { assertTrue(it, "no Google calendar on this phone, so nothing is added" in it) }
+        ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM").let { assertTrue(it, "no Google calendar on this phone, so nothing is added" in it) }
         // the test phone may not have Google's app
         val there = app.packageManager.getLaunchIntentForPackage("com.google.android.calendar") != null
         ask(h, "Yes").let { assertTrue(it, it.startsWith(if (there) "Opening Google Calendar." else "I couldn't open the Google Calendar app")) }
@@ -151,13 +159,13 @@ class ClockOnPhoneTest {
         calendar(me, "com.google", "holidays", Calendars.CAL_ACCESS_READ); calendar(me, "com.google", "birthdays", Calendars.CAL_ACCESS_READ); calendar(me, "com.google", "family"); calendar(me, "com.google", "team", Calendars.CAL_ACCESS_EDITOR)
         val google = calendar(me, "com.google")
         val at = Calendar.getInstance().apply { add(Calendar.DAY_OF_MONTH, 1); set(Calendar.HOUR_OF_DAY, 17); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0) }.timeInMillis
-        ask(h, "Remind me to call the bank tomorrow at 5 PM").let { assertTrue(it, it.startsWith("Added to the Google calendar on this phone: \u201cCall the bank\u201d, 5:00 PM tomorrow, ") && "sync is off" in it) }
+        ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM").let { assertTrue(it, it.startsWith("Added to the Google calendar on this phone: \u201cCall the bank\u201d, 5:00 PM tomorrow, ") && "sync is off" in it) }
         ask(h, "yes").let { assertTrue(it, it.startsWith("Opening the sync settings.")) }
         Thread.sleep(2500); front().let { log("calendar: after yes at the front: ${it.trim()}"); assertTrue(it, "settings" in it.lowercase()) }
         back()
         ask(h, "Add a task to buy milk tomorrow")
         ask(h, "Remind me every weekday at 9 AM to drink water").let { assertTrue(it, "9:00 AM every weekday" in it) }
-        ask(h, "நாளை காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு").let { assertTrue(it, "“பால் வாங்க”" in it) }
+        ask(h, "${tomorrow("நாளை")} காலை 9 மணிக்கு பால் வாங்க நினைவூட்டு").let { assertTrue(it, "“பால் வாங்க”" in it) }
 
         val events = mutableMapOf<String, List<String?>>()
         app.contentResolver.query(Events.CONTENT_URI, arrayOf(Events.TITLE, Events.CALENDAR_ID, Events.DTSTART, Events.ALL_DAY, Events.RRULE, Events._ID), "${Events.DELETED} = 0", null, null)!!.use { c -> while (c.moveToNext()) events[c.getString(0)] = (1..5).map { c.getString(it) } }

@@ -98,6 +98,7 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/report_paths" />
         </provider>
         <receiver android:name=".update.UpdateReceiver" android:exported="false" />
+        <receiver android:name=".BatteryWarningOff" android:exported="false" />
         <!-- The morning brief: its time, and what may have lost that time. Android itself can call it, other apps can't. -->
         <receiver android:name=".MorningReceiver" android:exported="false">
             <intent-filter>

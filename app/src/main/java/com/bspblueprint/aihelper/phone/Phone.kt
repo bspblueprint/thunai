@@ -2,6 +2,7 @@ package com.bspblueprint.aihelper.phone
 
 import android.app.ActivityManager
 import android.app.AlarmManager
+import android.app.usage.StorageStatsManager
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
@@ -10,8 +11,10 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Debug
 import android.os.Environment
 import android.os.StatFs
+import android.os.storage.StorageManager
 import android.text.format.DateFormat
 import java.util.Locale
 import java.util.TimeZone
@@ -21,11 +24,14 @@ class Phone(private val context: Context) {
     fun now(): PhoneNow {
         val battery = context.getSystemService(BatteryManager::class.java)
         val disk = runCatching { StatFs(Environment.getDataDirectory().path) }.getOrNull()
+        // these are the numbers of the phone's own Settings: the size the phone was sold with, and what is free or would be made free
+        val files = context.getSystemService(StorageStatsManager::class.java)
+        fun ofFiles(what: (StorageStatsManager) -> Long) = runCatching { what(files) }.getOrNull()?.takeIf { it > 0 }
         val memory = memory()
         return PhoneNow(
             time = System.currentTimeMillis(), zone = TimeZone.getDefault(), clock24 = DateFormat.is24HourFormat(context),
             battery = battery?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }, charging = battery?.isCharging == true,
-            freeStorage = disk?.availableBytes, storage = disk?.totalBytes, freeMemory = memory.availMem, memory = memory.totalMem,
+            freeStorage = ofFiles { it.getFreeBytes(StorageManager.UUID_DEFAULT) } ?: disk?.availableBytes, storage = ofFiles { it.getTotalBytes(StorageManager.UUID_DEFAULT) } ?: disk?.totalBytes, freeMemory = memory.availMem, memory = memory.totalMem,
             network = network(),
             model = if (Build.MODEL.startsWith(Build.MANUFACTURER, true)) Build.MODEL else "${Build.MANUFACTURER} ${Build.MODEL}",
             android = Build.VERSION.RELEASE, language = Locale.getDefault().getDisplayName(Locale.ENGLISH),
@@ -53,6 +59,9 @@ class Phone(private val context: Context) {
 
     /** True in Android's battery saver, which slows the processor. */
     fun savesPower(): Boolean = context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode
+
+    /** All that [StatusTalk] puts into words. */
+    fun status(): StatusNow = StatusNow(now(), Battery.read(context), Debug.getPss() * 1024, processor.chip.name ?: processor.chip.code)
 
     /** True during a phone call, and while another app plays a video, music or a game that the microphone hears too. With headphones it doesn't. */
     fun othersAreHeard(): Boolean {
