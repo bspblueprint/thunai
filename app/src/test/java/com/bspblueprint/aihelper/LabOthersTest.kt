@@ -13,7 +13,7 @@ class LabOthersTest {
                     val l = WebQuestion.of(q, earlier) as Lookup.Plan; val t = System.currentTimeMillis()
                     val f = Web.find(l.leaving(last)); earlier += q
                     out.append("> $q   $l  ${(System.currentTimeMillis() - t) / 1000.0} s\n${if ('ப' in q || 'ஷ' in q) f?.tamil else f?.text}\n${f?.plan?.toJson()?.let { "left ${it.get("left")} deep ${it.get("deep")} wait ${it.getJSONArray("wait").length()} out ${it.getJSONArray("out").length()} ${it.getJSONArray("notes")}" }}\n\n")
-                    if (f?.plan != null) last = f.plan
+                    if (f?.plan != null) last = f.plan; kotlinx.coroutines.delay(45_000)
                 }
             }
         }

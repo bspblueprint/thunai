@@ -329,7 +329,7 @@ internal class SolveSigns(private val say: Say) {
     fun simplify(e: Ex, first: Step? = null, given: String = e.show(), find: String? = null): Solution? {
         val p = Poly.of(e) ?: return null
         val all = terms(e).flatMap { (plus, t) -> (Poly.of(t) ?: return null).terms.map { (k, v) -> k to if (plus) v else -v } }
-        if (all.size > 12) return null
+        if (all.size > 32) return null
         val steps = listOfNotNull(first).toMutableList()
         val opened = all.joinToString("") { (k, v) -> (if (v.sign < 0) " - " else " + ") + Poly.term(k, v.abs()) }.removePrefix(" + ").let { if (it.startsWith(" - ")) "-" + it.drop(3) else it }
         if (opened != e.show()) steps += Step(say("Open the brackets. A minus before a bracket changes every sign inside it", "அடைப்புக்குறிகளை நீக்குக. அடைப்புக்கு முன் கழித்தல் குறி இருந்தால், உள்ளே உள்ள எல்லாக் குறிகளும் மாறும்"), opened)
@@ -338,6 +338,28 @@ internal class SolveSigns(private val say: Say) {
         if (sorted.any { k -> all.count { it.first == k } > 1 }) steps += Step(say("Put the like terms together: only terms with the same letters and powers can be added", "ஒத்த உறுப்புகளை ஒன்றாக எழுதுக: ஒரே எழுத்தும் அடுக்கும் உள்ளவற்றை மட்டுமே கூட்ட முடியும்"), together)
         steps += Step(say("Add the numbers in front of the letters", "எழுத்துகளுக்கு முன் உள்ள எண்களைக் கூட்டுக"), p.show())
         return Solution(say, given, find ?: say("the simplest form", "எளிய வடிவம்"), steps, p.show(), tried(e, p))
+    }
+
+    /** Three expressions and more, put together. */
+    fun sum(l: List<Ex>): Solution? = simplify(l.reduce { a, b -> Ex.Two('+', a, b) }, Step(say("To add expressions, write them all in one line", "கோவைகளைக் கூட்ட, எல்லாவற்றையும் ஒரே வரியில் எழுதுக"), l.joinToString(" + ") { x -> x.show().let { if (x is Ex.Two && x.op in "+-" || it.startsWith("-")) "($it)" else it } }), list(l.map { it.show() }), say("their sum", "இவற்றின் கூடுதல்"))
+
+    /** Several expressions multiplied, one after the other. */
+    fun product(l: List<Ex>): Solution? {
+        val p = l.map { Poly.of(it) ?: return null }; if (p.any { it.terms.isEmpty() }) return null
+        val all = p.reduce { a, b -> a * b }; if (all.degree > 9 || all.terms.size > 12) return null
+        fun b(q: Poly) = q.show().let { if (q.terms.size > 1 || it.startsWith("-")) "($it)" else it }
+        val steps = mutableListOf<Step>()
+        if (p.all { it.terms.size == 1 }) {
+            val n = p.map { it.terms.values.first() }; val k = p.map { it.terms.keys.first() }.filter { it.isNotEmpty() }
+            steps += Step(say("Multiply the numbers in front of the letters", "எழுத்துகளுக்கு முன் உள்ள எண்களைப் பெருக்குக"), n.joinToString(" × ") { v -> v.show().let { if (v.sign < 0) "($it)" else it } } + " = " + n.reduce { a, v -> a * v }.show())
+            steps += Step(say("Multiply the letters. The same letter several times is a power", "எழுத்துகளைப் பெருக்குக. ஒரே எழுத்து பல முறை வந்தால் அது அடுக்கு"), k.joinToString(" × ") { Poly.letters(it) } + " = " + Poly.letters(k.joinToString("").toList().sorted().joinToString("")))
+            steps += Step(say("Put both together", "இரண்டையும் சேர்த்து எழுதுக"), all.show())
+        } else {
+            var now = p[0]
+            for (i in 1 until p.size) { val next = now * p[i]; steps += Step(if (i == 1) say("Multiply the first two: every term of one by every term of the other", "முதல் இரண்டையும் பெருக்குக: ஒன்றின் ஒவ்வோர் உறுப்பையும் மற்றதன் ஒவ்வோர் உறுப்பாலும்") else say("Multiply that by the next one", "அதை அடுத்ததால் பெருக்குக"), "${b(now)} × ${b(p[i])} = ${next.show()}"); now = next }
+        }
+        val e = l.reduce { a, x -> Ex.Two('×', a, x) }
+        return Solution(say, list(l.map { it.show() }), say("their product", "இவற்றின் பெருக்கற்பலன்"), steps, all.show(), tried(e, all))
     }
 
     /** "Subtract A from B" is B - A. */
