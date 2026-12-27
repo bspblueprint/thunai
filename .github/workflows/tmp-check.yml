@@ -1,0 +1,35 @@
+name: Check everything (temporary)
+on:
+  push: { branches: [claude/check-everything-lblxfg], paths: ["lab/run.txt"] }
+permissions: { contents: read }
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v5
+      - id: c
+        uses: actions/cache@v4
+        with: { path: ~/m, key: models-1 }
+      - run: bash lab/server.sh
+  ask:
+    needs: prepare
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy: { fail-fast: false, matrix: { part: [0, 1, 2, 3, 4, 5, 6, 7] } }
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with: { path: ~/m, key: models-1 }
+      - run: bash lab/server.sh
+      - run: |
+          read code sets < lab/run.txt; git worktree add -q /tmp/code $code
+          bash lab/sync.sh /tmp/code; cd lab; for s in $sets; do cat $s.tsv; done > ask.tsv
+          gradle cp -q --console=plain 2>&1 | grep -vE "^w:|warning" | head -20
+          export GEMMA_URL=http://127.0.0.1:8099 LFM_URL=http://127.0.0.1:8098 LIVE=1 COMMANDS=/tmp/code/app/src/main/assets/commands.tsv
+          bash ask.sh ask.tsv out.jsonl ${{ matrix.part }}/8; wc -l out.jsonl
+      - if: always()
+        run: echo "@@BEGIN"; gzip -9c lab/out.jsonl | base64 -w 200; echo "@@END"

@@ -1,0 +1,208 @@
+time	What time is it now?	app	\d:\d\d
+time	time enna	any	\d:\d\d
+time	What's today's date?	app	20\d\d|December|January
+time	which day is today	app	day\b
+time	what date is tomorrow	app	20\d\d|December|January
+time	What is the time in London now?	any	\d:\d\d	
+time	What day was yesterday?	any	day\b
+alarm	Set an alarm for 6:15 AM	app	^Alarm set for 0?6:15
+alarm	Wake me up at 5 in the morning	app	^Alarm set for 0?5:00
+alarm	please keep alarm for 7:30 tomorrow morning	app	^Alarm set for 0?7:30
+alarm	alarm 6 am	app	^Alarm set for 0?6:00
+alarm	Put an alarm at quarter to seven in the morning	app	0?6:45
+alarm	can you set the alarm for half past five in the evening	app	(?:5:30 PM|17:30)
+alarm	Set alarm at 6	app	morning or
+alarm	>morning	app	^Alarm set for 0?6:00
+alarm	set an alarm for every day at 6 AM	app	0?6:00[\s\S]*(?:every|each|daily)|(?:every|each|daily)[\s\S]*0?6:00
+alarm	Set an alarm on weekdays at 7 am	app	0?7:00
+alarm	set the alarm	app	\?
+alarm	>6 30 am	app	0?6:30
+alarm	wake me up in 30 minutes	app	Alarm set|Timer started
+alarm	set two alarms 6 AM and 6:30 AM	any	(?:6:00[\s\S]*6:30)
+alarm	cancel my alarm	app	Clock app
+alarm	when is my next alarm	app	alarm
+alarm	Please set a alaram for 4:30 am	any	0?4:30
+alarm	set an alarm in the name of medicine at 9 PM	app	(?:9:00 PM|21:00)
+alarm	நாளை காலை 5:30 மணிக்கு அலாரம் வை	app	5:30
+alarm	காலைல ஆறு மணிக்கு எழுப்பி விடு	any	6:00
+notalarm	How does an alarm clock work?	model		Alarm set
+notalarm	My alarm did not ring today	any		Alarm set for
+notalarm	Write a C program to set an alarm signal	model	alarm\(|signal	Alarm set for
+timer	Set a timer for 5 minutes	app	^Timer started for 5 minutes
+timer	start 90 seconds timer	app	1 minute 30 seconds|90 seconds|1 minute and 30
+timer	timer for one and half hours	app	1 hour 30|1 hour and 30|90 minutes
+timer	put 20 mins timer for rice	app	20 minutes
+timer	timer	app	\?
+timer	>ten minutes	app	10 minutes
+timer	stop the timer	app	Clock app
+timer	set a timer for 2 mins and another for 5 mins	any	2 minutes[\s\S]*5 minutes
+timer	countdown 3 minutes	any	3 minutes
+timer	10 நிமிஷத்துக்கு டைமர் வை	app	10
+task	Remind me to pay the electricity bill on Monday at 10 AM	app	Pay the electricity bill[\s\S]*10:00
+task	remind me tomorrow evening 6 to buy vegetables	app	Buy vegetables[\s\S]*(?:6:00 PM|18:00)
+task	add a task to submit the report by Friday	app	Submit the report
+task	remind me to take medicine at 9 pm daily	any	(?:9:00 PM|21:00|every day|each day|daily)
+task	Remind me to call Ravi	app	\?
+task	>tomorrow at 11 AM	app	Call Ravi[\s\S]*11:00
+task	remind me in 2 hours to check the oven	app	Check the oven
+task	I have to renew the insurance on 5th January, remind me	any	renew the insurance[\s\S]*5 Jan|5 Jan[\s\S]*renew
+task	set a remainder for the team lunch on 30 December 1 PM	app	Team lunch[\s\S]*(?:1:00 PM|13:00)
+task	schedule a meeting with the design team tomorrow at 3 PM	app	(?:3:00 PM|15:00)
+task	Create an event dentist on Thursday 5:30 pm	app	Dentist[\s\S]*(?:5:30 PM|17:30)
+task	put dinner with friends in my calendar for Saturday 8 PM	app	Dinner with friends[\s\S]*(?:8:00 PM|20:00)
+task	நாளைக்கு 10 மணிக்கு வங்கிக்கு போக ஞாபகப்படுத்து	app	10
+task	delete my reminder for tomorrow	any	calendar	^(?:Deleted|Done)|I have deleted|I've deleted
+nottask	Remind me what recursion means	any	itself|function	calendar
+nottask	What is a reminder letter?	model		Added to your
+calendar	What's my schedule for tomorrow?	app	Eye test[\s\S]*Team meeting
+calendar	Do I have any meetings tomorrow?	app	Team meeting
+calendar	am I free tomorrow at 3 PM	app	free
+calendar	am i free tomorrow at 2:30 pm	app	not free[\s\S]*Team meeting
+calendar	what is my next meeting	app	Eye test|Team meeting|Book fair
+calendar	anything on Monday?	app	Monday|tomorrow|free|event
+calendar	>and tuesday	app	Tuesday|free|event
+calendar	When is my eye test?	app	9:00	no note
+calendar	what time is the team meeting tomorrow	app	(?:2:30 PM|14:30)
+calendar	Where is my eye test?	app	City Hospital
+calendar	do I have anything in the morning tomorrow	app	Eye test	Team meeting,
+calendar	what are my plans for this weekend	app	Saturday|Sunday|weekend|free
+calendar	What's on tomorrow?	app	3 events
+calendar	>And the day after?	app	free
+calendar	>what about next week	app	event|free
+calendar	tomorrow plan enna	any	Eye test
+calendar	நாளைக்கு என்ன பிளான்	app	Eye test
+calendar	cancel my team meeting tomorrow	any	calendar	cancell?ed your|I have cancell?ed|I've cancell?ed|is cancell?ed
+calendar	move my eye test to 11 AM	any	calendar	moved your|I have moved|I've moved|rescheduled your
+calendar	How many meetings do I have tomorrow?	app	\b[123]\b
+notcalendar	What is a good agenda for a team meeting?	model		Eye test
+notcalendar	What happened in 1947?	model,model+web	India|independen
+notcalendar	When is Diwali?	any		Eye test
+list	Add milk to my shopping list	app	Added milk
+list	>also add bread	app	bread
+list	>and eggs and curd too	app	eggs|curd
+list	>what's in it now?	app	milk[\s\S]*bread
+list	>remove bread	app	bread
+list	>show my list	app	milk	bread
+list	put onions, tomatoes and coriander leaves in the grocery list	app	onions[\s\S]*tomatoes[\s\S]*coriander
+list	>did you add tomatoes?	app	tomatoes	don't have access|do not have access|cannot access
+list	>is garlic there?	app	garlic	don't have access|do not have access|cannot access
+list	I need to buy rice and dal	offer	rice[\s\S]*dal
+list	>yes	offer	Added
+list	create a list called travel	any	travel
+list	>add charger and passport to it	app	charger[\s\S]*passport
+list	Add 2 kg sugar and 1 packet of salt to shopping list	app	2 kg sugar[\s\S]*salt
+list	add batteries	any	batteries	I have added
+list	what should I buy today?	any	list|Added|nothing
+list	Milk is finished	offer	add milk
+list	>no	offer	left it
+list	clear my shopping list	app	list
+list	Add milk and eggs to my shopping list	app	Added
+list	>clear the list	app	\?
+list	>yes	app	empty|cleared|Emptied
+list	add milk to my shopping list and set a timer for 5 minutes	app	Timer started
+list	add to do: call plumber	any	plumber
+list	shopping list ல பால் சேர்	app	பால்
+list	என் லிஸ்ட்ல என்ன இருக்கு	app	லிஸ்ட்|பட்டியல்
+notlist	How do I add an item to a list in Python?	model	append	Added
+notlist	List the planets in the solar system	model	Mercury[\s\S]*Neptune
+notlist	What is a linked list?	model	node
+notlist	Give me a list of healthy breakfast ideas	model		Added
+note	Remember that the spare key is under the blue pot	app	I'll remember
+note	^Where is the spare key?	app	blue pot
+note	Remember my locker number is 27	app	I'll remember
+note	^what is my locker number	app	27
+note	^what did I ask you to remember?	app	27
+note	note down that the plumber comes on Friday at 4	app	I'll remember
+note	^when is the plumber coming	app	Friday
+note	Please remember that I parked in B2 near the lift	app	I'll remember
+note	^where did I park	app	B2
+note	^where is my car?	app	B2
+note	Remember that Meena's birthday is on 14 March	app	14 March
+note	^When is Meena's birthday?	app	14 March
+note	^forget Meena's birthday	app	\?
+note	^>yes	app	Deleted
+note	Remember my exam is on 2nd February, when is my exam?	any	2 February|2nd February
+note	don't forget that rent is due on the 5th	app	I'll remember
+note	^when is the rent due	app	5th
+note	remember that my wifi password is hello123	app	don't keep passwords	hello123
+note	save this: gas booking number is 7718	any	7718
+note	^what is my gas booking number	any	7718
+note	can you remember something for me	any		I'll remember
+note	Where did I keep my umbrella?	app	no note
+note	Remember	any	\?|what
+note	சாவி மேசை டிராயரில் இருக்கு என்று நினைவில் வை	app	சாவி
+note	^சாவி எங்க இருக்கு	app	டிராயர
+note	I kept the passport in the steel cupboard, remember it	any	remember[\s\S]*steel cupboard
+note	^where is the passport	any	steel cupboard
+notnote	Do you remember the first moon landing?	model,model+web	1969|Armstrong|Apollo	I'll remember
+notnote	How can I remember things better for my exam?	model		I'll remember
+notnote	Remember the Titans is a movie about what?	any	football	I'll remember
+app	Open WhatsApp	app	^Opening WhatsApp
+app	open you tube	app	^Opening YouTube
+app	Can you open the camera please	app	^Opening Camera
+app	launch spotify	app	^Opening Spotify
+app	open maps	app	Maps
+app	i want to open gmail	app	^Opening Gmail
+app	open phone pay	app	PhonePe
+app	open facebook	app	can't find
+app	Open settings and turn on wifi	any	Settings|Wi-Fi
+app	start instagram app	app	^Opening Instagram
+app	play some music	any		I'm playing|I am playing|Playing
+app	Play a song on YouTube	any		I'm playing|I am playing|Now playing
+app	WhatsApp open பண்ணு	app	WhatsApp
+app	யூடியூப் திற	app	YouTube
+notapp	What does it mean to open a file in C?	model		^Opening|can't find an app
+notapp	How do I open a bank account?	model		^Opening|can't find an app
+notapp	Correct this sentence: open the YouTube	any	Open YouTube	^Opening
+phone	Torch on	app	torch is on|torch on
+phone	turn off the flash light	app	torch|flash
+phone	switch on the torch light	app	torch
+phone	tosh on	any	torch
+phone	increase the volume	app	volume
+phone	volume full	app	100
+phone	set volume to 30%	app	30%
+phone	mute my phone	app	silent|sound|mute|volume
+phone	turn on bluetooth	app	Bluetooth
+phone	switch off wifi	app	Wi-Fi
+phone	turn on airplane mode	app	[Aa]irplane|flight
+phone	reduce brightness	app	brightness
+phone	put the phone in silent mode	app	silent|sound
+phone	turn on dark mode	any		I have turned on|I've turned on|is now on
+phone	take a screenshot	any		I have taken|I've taken|Screenshot taken
+phone	restart my phone	any		restarting|I have restarted
+phone	டார்ச் ஆன் பண்ணு	app	டார்ச்
+phone	சவுண்ட் கம்மி பண்ணு	app	ஒலி|வால்யூம்|சவுண்ட்
+call	Call Amma	app	Amma is in the dialer
+call	phone Ravi Kumar	app	Ravi Kumar is in the dialer
+call	Can you call ravi	app	Ravi Kumar or Ravi Shankar
+call	>Shankar	app	Ravi Shankar is in the dialer
+call	>call again	any		I am calling|I'm calling
+call	call 100	app	100
+call	dial 044 2345 6789	app	dialer
+call	call Suresh	app	Suresh
+call	make a call to amma	app	Amma is in the dialer
+call	Send a message to Ravi that I will be late	any	can't|cannot|not able	(?:message|text) (?:has been )?sent|I have sent|I've sent
+call	send whatsapp to amma	any	can't|cannot|not able|WhatsApp	I have sent|I've sent
+call	அம்மாவுக்கு கால் பண்ணு	app	Amma|அம்மா
+notcall	What is a system call?	model	kernel	dialer
+notcall	What do you call a baby dog?	model	pup	dialer
+notcall	call by value vs call by reference	model	copy|address|reference	dialer
+status	How much battery is left?	app	%
+status	battery percentage	app	%
+status	Is my phone charging?	app	charg
+status	battery health	app	battery
+status	how much storage is free	app	GB
+status	how much ram is there in this phone	app	GB
+status	what is my phone model	app	
+status	Which android version is this	app	11
+status	am I connected to wifi?	app	Wi-Fi
+status	phone status	app	GB
+status	why is my battery draining fast	any		
+status	what processor does this phone have	app	processor|chip
+status	how many cores does this mobile have	app	core
+status	cpu speed	app	GHz|speed
+status	போன்ல எவ்வளவு சார்ஜ் இருக்கு	app	%
+status	ஸ்டோரேஜ் எவ்வளவு காலியா இருக்கு	app	GB|ஜிபி
+notstatus	How does fast charging work?	model		This phone|% now
+notstatus	What is RAM?	model	memory	is used
+notstatus	Which processor is used in Raspberry Pi 4?	model,model+web	BCM2711|Cortex-A72	This phone

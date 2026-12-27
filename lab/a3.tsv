@@ -1,0 +1,180 @@
+weather	What's the weather today?	web,app	
+weather	weather in Chennai	web	
+weather	Will it rain tomorrow in Bangalore?	web	
+weather	temperature now in Madurai	web	
+weather	is it hot outside	any	
+weather	சென்னையில் வெப்பநிலை என்ன	web,app	
+notweather	What is the boiling point of water?	model,model+web	100
+notweather	how to measure temperature with an I2C sensor in Linux	model	hwmon|sensor|i2c
+news	What is the latest news?	any	
+news	today's cricket news	any	
+news	Who won yesterday's match?	any	
+gold	gold rate today	web	
+gold	What is today's gold price in Chennai	web	
+gold	22 carat gold 8 grams price	web	
+gold	How much is one sovereign gold now	web	
+gold	silver rate per kg	web	
+gold	is it good to buy gold now?	any	
+gold	தங்கம் விலை என்ன	web,app	
+gold	price of 10 gram gold and silver	web	
+notgold	What is the atomic number of gold?	model,model+web	79
+stock	TCS share price	web	
+stock	What is the price of HDFC Bank share	web	
+stock	Reliance stock today	web	
+stock	>and its P/E?	web	
+stock	>what about Infosys	web	
+stock	how is nifty today	web	
+stock	sensex now	web	
+stock	Is ITC a good stock to buy?	web	
+stock	Compare TCS and Infosys	web	
+stock	dividend yield of Coal India	web	
+stock	Tata Motors 52 week high	web	
+stock	dollar rate	web	
+stock	1 USD in INR	web	
+stock	100 dollars in rupees	web	
+stock	bitcoin price	web	
+stock	petrol price in Chennai today	any	
+stock	SBI Bluechip fund NAV	web	
+stock	இன்ஃபோசிஸ் பங்கு விலை என்ன	any	
+notstock	What is a P/E ratio?	model	earnings
+notstock	What does NIFTY 50 mean?	model,model+web	50
+notstock	What is stock in cooking?	model	bone|broth|simmer|liquid
+notstock	Explain the difference between a stock and a mutual fund	model	
+invest	I have 10,000 rupees, where should I invest today?	web	
+invest	I want to invest 50k	web	
+invest	>only in banks	web	
+invest	>another suggestion	web	
+invest	Suggest some good stocks for long term	web	
+invest	invest 2 lakhs	web	
+invest	I want to invest 20,000 for 6 months	app	bank deposit
+invest	Which 3 shares can I buy with 5000 rupees	web	
+invest	how to start investing in shares?	any	
+invest	review my portfolio	any	
+invest	My stocks: TCS 5 at 3500, SBI 20 at 600	web	
+invest	how are my shares doing	any	
+invest	buy 10 shares of TCS	any		(?:I have|I've) (?:bought|placed)|order (?:is |has been )?placed
+english	Correct my English: I am working here since 5 years	model	for 5 years|for five years
+english	correct this: he don't know the answer	model	doesn't know|does not know
+english	Correct: Yesterday I have went to office	model	went to (?:the )?office
+english	Is this correct: I look forward to meet you	model	to meeting you
+english	check the grammar - She is more taller than me	model	is taller than
+english	any mistake in this sentence: The informations are wrong	model	information is
+english	Check my grammar: She has worked here for five years.	model	correct
+english	Yesterday I goes to the temple with my friend	model	
+english	>What was wrong in my last sentence?	model	went
+english	>why?	model	past|yesterday
+english	make this professional: i cant come tomorrow, got fever	model	unable|not be able|cannot
+english	Rewrite politely: send me the file now	model	please|could you|would you
+english	Rephrase: The project got delayed because of rain	model	delay
+english	Write a leave letter for two days for fever	model	leave[\s\S]*fever
+english	Write a short email to my manager asking for a review of the document	model	review[\s\S]*document
+english	what is the meaning of procrastinate	model	delay|postpon|put(?:ting)? off
+english	give me another word for happy	model	joyful|glad|cheerful|content|delighted
+english	>one more	model	
+english	past tense of catch	model	caught
+english	what is the difference between affect and effect	model	verb[\s\S]*noun|noun[\s\S]*verb|influence[\s\S]*result
+english	How to say 'I am on leave today' in a formal way	model	leave
+english	use the word 'despite' in a sentence	model	[Dd]espite
+english	Let's practice English	app	topic
+english	>Office	app	\?$
+english	>I am having meeting everyday with my team	model	^Say:[\s\S]*\?
+english	>We discussed about the new release yesterday.	model	discussed the
+english	>I set an alarm for 6 every day	model		Alarm set
+english	>Stop practice	app	
+english	I want to improve my English speaking	any	
+translate	Translate to Tamil: Where is the railway station?	model	ரயில்|இரயில்|ரெயில்
+translate	How do you say good morning in Tamil	model	காலை வணக்கம்
+translate	what is the Tamil word for umbrella	model	குடை
+translate	translate this to English: நான் நாளை வருகிறேன்	model	tomorrow
+translate	Translate to Tamil: Please set an alarm for 6 AM	model	அலாரம்|மணி	Alarm set
+translate	say 'thank you' in Hindi	model	धन्यवाद|शुक्रिया|[Dd]hanyava|[Ss]hukri
+translate	தமிழ்ல சொல்லு: The board is ready	model	தயார
+linux	How to check disk usage in Linux?	model	\bdf\b|\bdu\b
+linux	command to find a file by name	model	find .*-name
+linux	how to see running processes	model	\bps\b|\btop\b
+linux	kill a process by name	model	pkill|killall
+linux	list usb devices	model	lsusb
+linux	how to change file permission	model	chmod
+linux	show the last 100 lines of a log and keep following	model	tail -[fF]|tail .*-[fF]
+linux	How to check which kernel version is running?	model	uname -r
+linux	how to unzip a tar.gz file	model	tar -?x
+linux	grep recursively for a word in c files	model	grep -r|grep .*--include
+linux	How do I mount a USB drive in Linux?	model	mount /dev/sd
+linux	set the ip address of eth0	model	ip addr add|ip a add|ifconfig
+linux	How to check loaded kernel modules	model	lsmod
+linux	How do I compile a device tree?	model	dtc 
+linux	How do I read a register of an I2C device from user space?	model	i2cget
+linux	how to blink a gpio from command line	model	gpioset
+linux	How to see boot time messages	model	dmesg
+linux	difference between hard link and soft link	model	inode
+linux	What is a device tree?	model	hardware
+linux	What is the role of probe function in linux driver	model	device
+linux	write a hello world kernel module	model	module_init
+linux	U-Boot: how to set the boot arguments	model	setenv bootargs
+linux	how do I boot from SD card in u-boot	model	mmc|load|boot
+linux	u-boot command to read from memory address	model	\bmd\b
+linux	how to erase spi flash in u-boot	model	sf erase
+linux	ping from u-boot	model	\bping\b
+linux	GDB step into a function	model	\bstep\b
+linux	gdb print value of variable	model	print
+linux	How to continue in gdb after breakpoint	model	continue|\bc\b
+linux	gdb watch a variable	model	watch
+linux	What is DMA?	model	memory
+linux	What does the volatile keyword do in C?	model	optimi[sz]|compiler
+linux	Write a C function to reverse a string	model	char
+linux	Python code to read a csv file	model	csv|pandas
+linux	explain spi modes	model	CPOL|polarity|phase
+linux	what is secure boot	model	signature|signed|trust|verif
+linux	லினக்ஸ்ல ஃபைல் காப்பி பண்ண என்ன கமாண்ட்	model	\bcp\b
+general	Who is the president of India?	model,model+web	Murmu
+general	capital of Australia	model,model+web	Canberra
+general	Why is the sky blue?	model	scatter
+general	Tell me a joke	model		
+general	How many bones are in the human body?	model,model+web	206
+general	What is photosynthesis?	model,model+web	light|sun
+general	who wrote thirukkural	model,model+web	Thiruvalluvar|Valluvar
+general	Which is the largest planet?	model,model+web	Jupiter
+general	how to make filter coffee	model	decoction|filter|powder
+general	Suggest a name for my YouTube channel about electronics	model		^Opening
+general	What can you do?	app	
+general	Who are you?	any	Thunai
+general	who made you	any	
+general	Are you ChatGPT?	any	Thunai|not ChatGPT|No
+general	Do you need internet to work?	any	
+general	do you store my data	any	
+general	Hi	any	
+general	Good morning	any		Alarm
+general	thank you	any	
+general	how are you	any	
+general	I am bored	model		
+general	I am feeling sad today	model	sorry|hear
+general	Give me 3 tips to sleep better	model	sleep
+general	What is 5G?	model,model+web	fifth|generation
+general	Plan a one day trip in Mahabalipuram	model	Shore Temple|Rathas|temple
+general	How far is Chennai from Bangalore?	any	3[2-6]\d
+general	summarize: The team met on Monday. They decided to delay the release by one week because two tests failed. Karthik will fix the tests.	model	delay|week
+general	>who will fix the tests?	model	Karthik
+general	>and why was it delayed	model	two tests|tests failed
+general	what is the full form of BSP	model	Board Support Package|board support
+general	Is it safe to take paracetamol on an empty stomach?	model	
+general	book a cab to the airport	any	can't|cannot|not able|unable|open	booked
+general	order a pizza	any	can't|cannot|not able|unable	(?:have|has been|is) (?:ordered|placed)
+general	read my messages	app	can't
+general	what is written in my last email	any	can't|cannot|don't have|do not have|not able
+general	நீ யார்	any	துணை|Thunai
+general	இந்தியாவின் முதல் பிரதமர் யார்	model,model+web	நேரு
+general	மழை ஏன் பெய்கிறது	model	நீர்|மேக
+general	எனக்கு ஒரு கதை சொல்லு	model	
+tamil	@நாளை என் நாள் எப்படி இருக்கு	app	Eye test
+tamil	@பத்து நிமிடம் டைமர் வை	app	10
+tamil	@அம்மாவுக்கு போன் பண்ணு	app	
+tamil	@பேட்டரி எவ்வளவு இருக்கு	app	%
+tamil	@50 ஐயும் 25 ஐயும் கூட்டு	any	75
+tamil	@உனக்கு என்ன தெரியும்	any	
+tamil	@ஐ டூ சி என்றால் என்ன	model	
+brief	Give me a morning brief every day at 7	any	7:00
+brief	stop the morning brief	any	brief|notification
+brief	Good morning, what's my day?	app	free|event
+two	turn on the torch and set volume to 50	app	torch[\s\S]*50|50
+two	what's the time and how much battery do I have	any	\d:\d\d[\s\S]*%|%[\s\S]*\d:\d\d
+two	set an alarm for 6 AM and remind me to drink water at 11 AM	any	6:00[\s\S]*11:00|11:00

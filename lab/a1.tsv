@@ -1,0 +1,139 @@
+# feature	question ("> " same chat, "^" new chat but same memory, "@" spoken in Tamil in the live chat)	who answers	must be there	must not be there
+maths	Add the following expressions:\n7xy + 5yz - 3zx, 4yz + 9zx - 4y, and -3xz + 5x - 2xy	app	5xy ?\+ ?9yz ?\+ ?3(?:zx|xz)
+maths	Add 3x + 2y, 4x - 5y and x + y	app	8x ?[-−–] ?2y
+maths	Add: 2a + 3b, 5a - b, a + 4b	app	8a ?\+ ?6b
+maths	add 5m - 7n, 3n - 4m + 2 and 2m - 3mn - 5	app	3m ?[-−] ?4n ?[-−] ?3mn ?[-−] ?3
+maths	Subtract 4a - 7ab + 3b + 12 from 12a - 9ab + 5b - 3	app	8a ?[-−] ?2ab ?\+ ?2b ?[-−] ?15
+maths	Subtract 3xy + 5yz - 7zx from 5xy - 2yz - 2zx + 10xyz	app	2xy ?[-−] ?7yz ?\+ ?5(?:zx|xz) ?\+ ?10xyz
+maths	what should be added to 3a + 2b to get 5a - b	any	2a ?[-−] ?3b
+maths	Simplify 3(2x - 4) - 2(x + 5)	app	4x ?[-−] ?22
+maths	Simplify (2x + 3) + (4x - 5) + (x + 1)	app	7x ?[-−] ?1
+maths	Multiply (2x + 5) and (4x - 3)	app	8x² ?\+ ?14x ?[-−] ?15
+maths	expand (a + 7)(a - 2)	app	a² ?\+ ?5a ?[-−] ?14
+maths	Find the product of 4p and 0	any	\b0\b
+maths	Use identity to find (x + 3)^2	app	x² ?\+ ?6x ?\+ ?9
+maths	(2y+5)(2y+5) simplify	app	4y² ?\+ ?20y ?\+ ?25
+maths	what is 103 squared using identity	any	10,?609
+maths	evaluate 98^2	app	9,?604
+maths	Factorise x^2 + 5x + 6	app	\(x ?\+ ?[23]\)\(x ?\+ ?[23]\)
+maths	factorize 12x + 36	app	12\(x ?\+ ?3\)
+maths	factorise 4p² - 9q²	app	\(2p ?[-−+] ?3q\)\(2p ?[-−+] ?3q\)
+maths	Factorise 7a² + 14a	app	7a\(a ?\+ ?2\)
+maths	solve 2x - 3 = 7	app	x = 5\b
+maths	solve 5t + 28 = 10	app	(?:[-−]18/5|[-−]3\.6)
+maths	2y + 5/3 = 26/3 find y	app	(?:7/2|3\.5|3½)
+maths	x/3 + 1 = 7/15	app	([-−]8/5|[-−]1\.6)
+maths	Solve x/3 + (x + 2)/4 = 5	app	54/7|7\.71
+maths	If 5 is subtracted from three times a number the answer is 16. What is the number?	any	\b7\b
+maths	the sum of three consecutive multiples of 8 is 888. find the multiples	any	288.*296.*304
+maths	Two numbers are in the ratio 5:3. If they differ by 18, what are the numbers?	any	45.*27|27.*45
+maths	Solve x + y = 10 and x - y = 4	app	x = 7[\s\S]*y = 3
+maths	solve 3x + 2y = 12, 2x - y = 1	app	x = 2\b[\s\S]*y = 3\b
+maths	solve x² - 5x + 6 = 0	app	\b2\b[\s\S]*\b3\b|\b3\b[\s\S]*\b2\b
+maths	roots of 2x^2 + 3x - 2 = 0	app	(?:1/2|0\.5)[\s\S]*[-−]2|[-−]2[\s\S]*(?:1/2|0\.5)
+maths	What is the HCF of 24, 36 and 60?	app	\b12\b
+maths	find LCM of 12, 15, 20	app	\b60\b
+maths	lcm of 8 and 12	app	\b24\b
+maths	hcf of 135 and 225	app	\b45\b
+maths	Find the square root of 1764	app	\b42\b
+maths	cube root of 2744	app	\b14\b
+maths	What is 2/3 + 4/5 - 1/2?	app	29/30
+maths	3 1/2 plus 2 1/4	app	(?:5 ?3/4|23/4|5\.75|5¾)
+maths	what is 5/6 divided by 2/3	app	(?:5/4|1 ?1/4|1\.25)
+maths	Add 1/2, 1/3 and 1/4	app	(?:13/12|1 ?1/12)
+maths	Arrange 2/3, 3/5, 7/10 in ascending order	any	3/5[\s\S]*2/3[\s\S]*7/10
+maths	2 to the power of 10	app	1,?024
+maths	what is (-3)^4	app	\b81\b
+maths	Find the value of 2^-3	app	1/8|0\.125
+maths	simplify (2^5 / 2^8) x 2^-5	app	1/256|2\^\(?-8|2⁻⁸
+maths	12 + 8 x 5 - 6 / 2	app	\b49\b
+maths	what is 25 into 4	app	\b100\b
+maths	what's 1234 plus 5678	app	6,?912
+maths	how much is 999 times 3	app	2,?997
+maths	divide 144 by 12	app	\b12\b
+maths	what is 1000 minus 375	app	\b625\b
+maths	45 multiplied by 12 plus 10	any	\b550\b|\b990\b
+maths	What is 18 percent of 2500	app	\b450\b
+maths	15 is what percent of 60	app	\b25 ?%|25 percent
+maths	A shirt marked at 1200 is sold at 15% discount. What is the selling price?	any	1,?020
+maths	price increased from 80 to 100, what is percentage increase	any	\b25 ?%|25 percent
+maths	A shopkeeper buys a pen for 40 rupees and sells it for 50. Find profit percent	any	\b25 ?%|25 percent
+maths	If CP is 250 and SP is 225 find the loss percentage	any	\b10 ?%|10 percent
+maths	Find simple interest on Rs 8000 at 6% for 3 years	app	1,?440
+maths	compound interest on 10000 at 10% for 2 years	app	2,?100
+maths	Find the compound interest on 12,600 for 2 years at 10% per annum compounded annually	any	2,?646
+maths	Find the area of a rectangle with length 12 cm and breadth 7 cm	app	\b84\b
+maths	perimeter of a square of side 9 cm	app	\b36\b
+maths	area of a circle with radius 7 cm	app	\b154\b|153\.9
+maths	circumference of circle radius 14	app	\b88\b|87\.9
+maths	Find the area of a triangle with base 10 and height 6	app	\b30\b
+maths	volume of a cube of side 5 cm	app	\b125\b
+maths	volume of a cylinder radius 7 cm height 10 cm	app	1,?540|1,?539
+maths	The area of a trapezium is 480 cm², the distance between two parallel sides is 15 cm and one of the parallel sides is 20 cm. Find the other parallel side.	any	\b44\b
+maths	Pythagoras: sides 6 and 8, find the hypotenuse	any	\b10\b
+maths	In a triangle two angles are 55 and 65 degrees. Find the third angle	any	\b60\b
+maths	A car covers 240 km in 4 hours. What is its speed?	any	\b60\b
+maths	A train 150 m long crosses a pole in 9 seconds. Find speed in km/h	any	\b60\b
+maths	If 8 men can finish a work in 15 days, how many days will 6 men take?	any	\b20\b
+maths	A can do a work in 10 days and B in 15 days. Together how many days?	any	\b6\b
+maths	Mean of 4, 8, 15, 16, 23, 42	app	\b18\b
+maths	median of 7, 3, 9, 1, 5	any	\b5\b
+maths	find the mode of 2, 3, 3, 5, 7, 3, 2	any	\b3\b
+maths	A dice is thrown once. What is the probability of getting an even number?	any	1/2|0\.5|50%
+maths	The present age of father is 3 times his son. After 10 years he will be 2 times. Find their ages	any	30[\s\S]*10|10[\s\S]*30
+maths	What is the next number: 2, 6, 12, 20, 30	any	\b42\b
+maths	convert 3.75 into fraction	any	15/4|3 ?3/4
+maths	Express 0.000045 in standard form	any	4\.5 ?[×x*] ?10
+maths	What is the sum of interior angles of a hexagon	any	\b720\b
+maths	Is 97 a prime number?	any	\b(?:yes|is a prime|prime)\b	not a prime|not prime
+maths	Prime factorisation of 360	any	(?:2³|2\^3|2 ?[×x*] ?2 ?[×x*] ?2) ?[×x*] ?(?:3²|3\^2|3 ?[×x*] ?3) ?[×x*] ?5
+maths	2x + 3 = 11 explain step by step	app	x = 4\b
+maths	x plus 5 equals 12, what is x	any	x = 7\b
+maths	three x minus 4 equals 11 find x	any	x = 5\b
+maths	x square plus 7 x plus 12 factorise	any	\(x ?\+ ?[34]\)\(x ?\+ ?[34]\)
+maths	Divide 6x³ + 3x² by 3x	any	2x² ?\+ ?x
+maths	Find the value of 3x + 4 when x = 5	any	\b19\b
+maths	if a = 2 and b = 3 find a² + b² + 2ab	any	\b25\b
+maths	What is sin 30?	any	1/2|0\.5
+maths	Find the slope of the line joining (2,3) and (4,7)	any	\b2\b
+maths	Distance between (0,0) and (3,4)	any	\b5\b
+maths	the 10th term of AP 3, 7, 11	any	\b39\b
+maths	sum of first 20 natural numbers	any	\b210\b
+maths	x² = 49	app	7[\s\S]*[-−]7|±7
+maths	log 1000 base 10	any	\b3\b
+maths	Solve 2x + 3 = 11	app	x = 4\b
+maths	>why step 1?	model	subtract|3|both sides|minus
+maths	2x + 5 = 15 கண்டுபிடி	any	5
+maths	500 ரூபாயில் 20% எவ்வளவு	any	\b100\b
+maths	12, 18 இன் மீ.பொ.வ காண்க	any	\b6\b
+maths	ஒரு சதுரத்தின் பக்கம் 8 செ.மீ. பரப்பளவு என்ன?	any	\b64\b
+notmaths	What is algebra?	model	letter|symbol|variable	
+notmaths	Who invented zero?	model,model+web	Brahmagupta|India|Aryabhata
+notmaths	Add me to the group	model		Added me|x =
+notmaths	What is the difference between mean and median?	model	middle
+money	EMI for 10 lakh at 8.5% for 10 years	app	12,?39[89]
+money	what will be the emi if I take a 25 lakh home loan for 20 years at 9 percent	app	22,?49[23]
+money	EMI for a car loan of 6 lakhs	app	\?
+money	>9% for 5 years	app	12,?45[45]
+money	split 3,450 between 6 people	app	\b575\b
+money	We are 4 friends, bill is 1880, how much each	app	\b470\b
+money	20% off on 1499	app	1,?199
+money	add 18% gst to 2500	app	2,?950
+money	1500 including 18% GST, what is the price without GST	any	1,?271
+money	if I save 5000 every month how much in 3 years	any	1,?80,?000|180,?000
+money	SIP of 5000 per month for 10 years at 12%	any	11,?[56]\d,?\d{3}|1,?1[56]\d,?\d{3}
+money	FD of 1 lakh at 7% for 5 years	any	1,?4[01],?\d{3}|14[01],?\d{3}|35,?000|1,?35,?000
+units	convert 5 feet 8 inches to cm	app	172\.7|173
+units	how many cm in 6 feet	app	182\.9|182\.88|183
+units	50 miles in km	app	80\.[45]
+units	100 fahrenheit to celsius	app	37\.[78]
+units	convert 2.5 kg to grams	app	2,?500
+units	3 cents in square feet	app	1,?30[67]
+units	1 ground how many sq ft	app	2,?400
+units	8 grams is how many sovereign	app	\b1\b
+units	how many ml in 2 litres	app	2,?000
+units	convert 1 GB to MB	any	1,?024|1,?000
+units	how many days between 1 January and 15 March 2027	app	\b73\b
+units	how many days to Pongal	any	\d+ days|days
+units	What day is 15 August 2027?	any	Sunday
+units	what date is it after 45 days	any	20\d\d|January|February|March
