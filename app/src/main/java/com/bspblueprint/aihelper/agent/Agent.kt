@@ -178,12 +178,13 @@ object Agent {
     /** "Our cat is called Mimi" is only told; "I'll need that later" asks for more. */
     private val keep = r("$B(?:later|again|afterwards|some ?day|one day|some ?where|(?:need|have|keep|store|save|lose|hold on to|hold of|find|remember|note|forget|track of) (?:it|this|that|them)|keep|track of|lose it|good to (?:know|have)|in mind|handy|for (?:me|the record))$E|அப்புறம்|பிறகு|தேவை|மறந்|மறக்க|ஞாபக|நினைவ")
     /** "I run every morning" isn't about the brief, and "a joke every morning" isn't either. */
+    private val briefAsked = r("$B(?:morning|daily) (?:brief(?:ing)?|summary)$E")
     private val routine = r("^(?=.*(?:$B(?:mornings?|daily|every ?day|each day|brief(?:ing)?)$E|காலை|தினம|தினசரி)).*(?:$B(?:(?:my|the|our) (?:day|plans?|schedule|agenda|calendar|meetings?|appointments?|diary)|what(?:'s| is| do i have) on|(?:morning|daily) (?:[a-z]+ )?(?:brief(?:ing)?|summary|updates?|messages?|notifications?|notice|reminder|thing)|brief(?:ing)?|(?:message|notification|update|summary)s? (?:each|every|in the) (?:morning|day))$E|அறிவிப்|சுருக்க|என் நாள|என் காலண்டர|என்ன (?:வேலை|பிளான்|மீட்டிங்|இருக்கு))")
     private fun on(of: String, q: String, tamil: Boolean, now: PhoneNow) = Job.Brief(true, time(of, q, true, now).clock?.let { (it.hour % 12 + if (it.half == Times.Half.PM || it.half == null && it.hour > 12) 12 else 0) * 60 + it.minute }, tamil)
     private val always = r("$B(?:(?:every|each) (?:morning|day)|every ?day|daily)$E|தினம|தினசரி")
     private val stops = r("$B(?:stop|no|not|don'?t|off|never|cancel|without)$E|வேண்டாம்|வேணாம்|நிறுத்")
     /** "Tell me my plans every morning at 7" needs no model: the calendar's rules know what it is about, but they only read one day or a week. */
-    fun eachMorning(question: String, now: PhoneNow): Job.Brief? = question.trim().replace('\u2019', '\'').let { q -> if (!always.containsMatchIn(q) || !routine.containsMatchIn(q) || stops.containsMatchIn(q) || other.containsMatchIn(q) && !eachDay.containsMatchIn(q)) null else on("", q, q.any { it in '\u0B80'..'\u0BFF' }, now) }
+    fun eachMorning(question: String, now: PhoneNow): Job.Brief? = question.trim().replace('\u2019', '\'').let { q -> if (!always.containsMatchIn(q) || !routine.containsMatchIn(q) || stops.containsMatchIn(q) || other.containsMatchIn(q) && !eachDay.containsMatchIn(q) && !briefAsked.containsMatchIn(q) || r("$B(?:news|weather|market)$E").containsMatchIn(q) && !eachDay.containsMatchIn(q)) null else on("", q, q.any { it in '\u0B80'..'\u0BFF' }, now) }
     /** What is kept has to be the user's own words: the piece that the model picked if it stands in the sentence like that, and else all of it. A left out "not" would turn it around. */
     private fun note(of: String, q: String): String? {
         if (words(of).size < 2 || !said(of, q) || !keep.containsMatchIn(q) || NoteTalk.isSecret(q)) return null

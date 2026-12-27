@@ -52,10 +52,11 @@ object MathText {
     }
 
     private val sayings = listOf(
+        "\\bdivide ([0-9]+/[0-9]+) by ([0-9]+(?:/[0-9]+)?)\\b" to "($1) ÷ ($2)", "\\bdivide ([0-9.]+) by ([0-9.]+)\\b" to "$1 ÷ $2", "\\bmultiply ([0-9.]+) (?:by|with|and) ([0-9.]+)\\b" to "$1 × $2", "\\b(?:raised )?to the ([0-9]+)(?:st|nd|rd|th) power\\b" to "^$1", "\\braised to (?:the power (?:of )?)?(-?[0-9]+)\\b" to "^$1",
         "\\bto the power (?:of )?(-?[0-9]+)\\b" to "^$1", "\\bwhole squared?\\b" to "^2", "\\bsquared\\b" to "^2", "\\bcubed\\b" to "^3", "(?<=\\b[a-z])\\s+(?:square|sq)\\b(?!\\s*root)" to "^2", "(?<=\\b[a-z])\\s+cube\\b(?!\\s*root)" to "^3",
         "\\bplus\\b" to "+", "\\bminus\\b" to "-", "\\b(?:multiplied by|times|into)\\b" to "×", "\\bdivided by\\b" to "÷", "(?<=[0-9a-z)])\\s+(?:by|over|upon)\\s+(?=[0-9]+\\b|[a-z]\\b)" to "/", "\\b(?:is )?equals?(?: to)?\\b" to "=", "\\bper ?cent\\b" to "%", "\\bopen brackets?\\b" to "(", "\\bclose brackets?\\b" to ")",
     ).map { r(it.first) to it.second }
-    private val heard = r("\\b(?:plus|minus|squared|cubed|equals?|(?:multiplied|divided) by|times|into|by|over|upon|square|cube)\\b")
+    private val heard = r("\\b(?:plus|minus|squared|cubed|equals?|(?:multiplied|divided) by|times|into|by|over|upon|square|cube|power|raised)\\b")
 
     /** Numbers in words as digits, for finding them. Single ones stay words where they can be a word like another: "one of them". */
     fun digits(q: String) = q.replace(numberWords) { m ->
@@ -75,6 +76,8 @@ object MathText {
             for ((a, b) in sayings) t = t.replace(a, b)
             t = t.replace(Regex("(?<![A-Za-z0-9.])([0-9]+)\\s+(?=[a-z](?![A-Za-z])(?!\\s*[0-9]))")) { it.groupValues[1] }.replace(Regex("\\s+(?=\\^)"), "")
         }
+        // "(2^5 / 2^8) x 2^-5": between two numbers it is the sign, and not a letter
+        t = t.replace(Regex("(?<=[0-9)²³⁴⁵⁶⁷⁸⁹⁰¹])\\s+[xX*]\\s+(?=[(0-9]|-[0-9])"), " × ")
         return t.replace(r("\\bsquare root of\\s+(?=[0-9(])"), "√").replace(r("\\bcube root of\\s+(?=[0-9(])"), "∛")
     }
 }

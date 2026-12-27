@@ -63,6 +63,10 @@ object DayTalk {
     private val between = r("$B(?:between|from) ($CLOCK) ?(?:and|to|till|until|-|–) ?($CLOCK)(?![\\d:])")
     private val afterTime = r("$B(after|from|before|until|till)$E(?= \\d)")
 
+    private val dayAfter = r("^(?:(?:and|what|how|about|is|on|for|then|also|show me|tell me)[ ,]+)*(?:the )?(?:day after(?: that)?|(?:next|following) day|after that|(?:அடுத்த|அதற்கு அடுத்த|மறு) ?நாள்(?:ுக்கு)?)(?: (?:என்ன|எப்படி))?[ ?.!]*$")
+    /** "And the day after?" right after [last] was read out. */
+    fun dayAfter(q: String, last: LocalDate): CalendarTalk.Ask.OnDay? = if (dayAfter.matches(q.trim())) CalendarTalk.Ask.OnDay(last.plusDays(1), q.any { it in '\u0B80'..'\u0BFF' }) else null
+
     private val howTo = r("\\b(?:how (?:do|to|can|should)|should i|plan my|help me)\\b")
 
     private fun date(at: Long, now: PhoneNow) = Instant.ofEpochMilli(at).atZone(now.zone.toZoneId()).toLocalDate()
@@ -178,6 +182,16 @@ object DayTalk {
         return lines
     }
     private fun startsOn(e: DayEvent, d: LocalDate) = Instant.ofEpochMilli(e.begin).atZone(ZoneOffset.UTC).toLocalDate() == d
+
+    /** What is said for "When is my eye test?": the next events that are called so, or null when there is none in [read]. */
+    fun named(read: DayRead, ask: EventTalk.Ask, now: PhoneNow): String? {
+        val all = EventTalk.named((read as? DayRead.Events ?: return null).all, ask).ifEmpty { return null }
+        val today = DayBrief.today(now)
+        val l = one(all, today, today.plusDays(EventTalk.AHEAD), now).filter { (d, e) -> if (e.allDay) d == today || startsOn(e, d) else e.end > now.time }.ifEmpty { return null }
+        fun line(d: LocalDate, e: DayEvent) = if (ask.tamil) "${name(e, true)}: ${near(d, now, true)}, ${if (e.allDay) "நாள் முழுவதும்" else at(e.begin, now, true)}${DayBrief.at(e, true)}." else "${name(e, false)} is ${near(d, now, false)}, ${if (e.allDay) "all day" else at(e.begin, now, false)}${DayBrief.at(e, false)}."
+        // of one that comes every week, only the next
+        return l.distinctBy { it.second.title.lowercase() }.take(3).joinToString("\n") { (d, e) -> line(d, e) }
+    }
 
     private const val A_DAY = 4
     private fun days(all: List<DayEvent>, ask: Ask.Days, now: PhoneNow): List<String> {

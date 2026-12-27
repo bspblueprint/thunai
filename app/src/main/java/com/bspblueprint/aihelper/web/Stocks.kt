@@ -42,6 +42,9 @@ object StockQuestion {
     /** Then the question is what a word means, or about companies in general. */
     private val general = r("\\b(?:what does|meaning|means?|definition|define|explain|formula|calculated?|calculation|difference|ideal|average|normal|companies|industry|sector|high or low|why is it called|how (?:do|to)|which (?:stock|share|company)|best|top)\\b")
 
+    private val COMPARE = setOf("compare", "comparison", "between", "vs", "versus", "better", "with")
+    private val compares = r("\\b(?:compare|comparison|vs|versus)\\b|\\bbetter\\b.*\\bor\\b")
+
     private class Read(val facts: List<StockFact>, val companies: List<Companies.Mention>, val stock: Boolean, /** What is left without the companies, the facts and small words. */ val rest: List<String>, /** The same, but only without the facts and stock words, in one piece. */ val name: String)
 
     private fun words(s: String) = s.lowercase().replace('’', '\'').split(Regex("[^\\p{L}\\p{N}'&]+")).map { it.trim('\'') }.filter { it.isNotEmpty() }
@@ -63,10 +66,15 @@ object StockQuestion {
 
     private fun share(m: List<Companies.Mention>, facts: List<StockFact>) = Lookup.Share(m[0].name, facts.ifEmpty { listOf(StockFact.Price) }, m.drop(1).map { it.name }.distinct().take(2))
 
+    /** "What does NIFTY 50 mean?" */
+    fun asksMeaning(q: String) = r("\\b(?:meaning|means?|full form|stands? for|definition|define|explain|abbreviation)\\b").containsMatchIn(q)
+
     fun of(question: String): Lookup.Share? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         if (q.length > 110) return null
         val x = read(q)
+        // "Compare TCS and Infosys", "TCS vs Infosys": what one looks at first
+        if (x.companies.count { c -> c.of.none { it.index } } == x.companies.size && x.companies.size >= 2 && x.facts.isEmpty() && !x.stock && compares.containsMatchIn(q) && x.rest.all { it in COMPARE }) return share(x.companies, listOf(StockFact.Price, StockFact.MarketCap, StockFact.Pe, StockFact.Roe))
         val sureFact = x.facts.any { it in sure } || basic.containsMatchIn(q)
         if (x.companies.isNotEmpty()) {
             if (x.companies.all { m -> m.of.all { it.index } }) return if (x.rest.isEmpty() && x.facts.any { it != StockFact.Price && it != StockFact.Advice && it != StockFact.Everything } || basic.containsMatchIn(q)) share(x.companies, x.facts) else null

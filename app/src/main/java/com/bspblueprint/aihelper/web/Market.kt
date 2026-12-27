@@ -53,7 +53,7 @@ object MarketQuestion {
         StockQuestion.headlines(question)?.let { return it }
         val q = GoldRate.digits(question.trim().trimEnd('?', '.', '!', ' '))
         StockQuestion.of(question)?.let { return it }
-        if (q.length > 90) return null
+        if (q.length > 90 || StockQuestion.asksMeaning(q)) return null
         // "1 gram of gold" asks for its price, without saying so
         val grams = if (metal.containsMatchIn(q)) Weight.all(q) else emptyList()
         if ((grams.isNotEmpty() || metal.containsMatchIn(q) && GoldRate.carat(q) != null) && onlyWeights(q)) return metals(things.filter { (p, i) -> i in metalOf && p.containsMatchIn(q) }.map { it.second }, q, grams)

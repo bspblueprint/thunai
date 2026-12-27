@@ -69,10 +69,13 @@ object PhoneFacts {
     /** These make it a question about how something works. */
     private val notFacts = Regex("\\b(?:how do|how to|how can|how does|why|command|linux|kernel|driver|code|script|function|program|board|best|should|explain|save|saving|improve|last longer|drain|difference|mean|good|(?:is|are) an?)\\b", RegexOption.IGNORE_CASE)
 
+    /** "What is RAM?" asks for the word, and not for how much of it is free. */
+    private val meaning = Regex("^(?:(?:please|tell me|hey|ok|okay|and|so)\\s+)*(?:(?:what is|what's|whats|what are|define)\\s+(?:an? |the )?(?:ram|storage|internal storage|disk space|wi-?fi|internet|the internet|network|networks|mobile data|alarm|charging|charger)|.*\\b(?:needs?|require|requires|necessary|necessity)\\b.*)$", RegexOption.IGNORE_CASE)
+
     /** Whether [question] only asks for the time, the date or another fact that the phone knows. A plain rule: no model is needed for it. */
     fun asks(question: String): Boolean {
         val q = question.trim().trimEnd('?', '.', '!', ' ').replace(Regex("[,’]"), " ").replace(Regex("\\s+"), " ")
-        if (q.length > 70 || notFacts.containsMatchIn(q)) return false
+        if (q.length > 70 || notFacts.containsMatchIn(q) || meaning.matches(q)) return false
         if (simple.any { it.matches(q) }) return true
         return about(q).any { it != About.Phone || Regex("\\b(?:version|model|details|name|which|what)\\b", RegexOption.IGNORE_CASE).containsMatchIn(q) } && aboutPhone.matches(q)
     }

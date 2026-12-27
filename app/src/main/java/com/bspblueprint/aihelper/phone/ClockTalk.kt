@@ -118,13 +118,14 @@ object ClockTalk {
         val noun = r("$B(?:${if (timer) "(?:count ?down )?$TIMER|count ?down" else ALARM})$E(?: ?clock)?")
         val hasNoun = noun.containsMatchIn(s)
         if (!wakes && !hasNoun) return null
-        val framed = wakes || begun != null || put.containsMatchIn(s)
+        // "Timer", and nothing else
+        val framed = wakes || begun != null || put.containsMatchIn(s) || r("^(?:$ALARM|$TIMER)$").matches(q.replace(r("^$POLITE"), ""))
         val lead = noun.find(s)?.let { s.substring(0, it.range.first) }.orEmpty()
         s = noun.replaceFirst(s, if (begun != null && lead.isBlank()) "alarm" else " alarm ").replace(r("$B(?:எனக்கு|என்னை|எனக்காக|தயவு செய்து|தயவுசெய்து|ப்ளீஸ்|enakku|ennai|for me|for myself)$E"), " ")
         s = put.replace(s, " ").replace(Regex("\\s+"), " ").trim()
         val heard = Times.find(s, now.clock24, timer = timer)
         val (label, known) = label(heard.rest, wakes)
-        val many = heard.several || r("$B(?:two|three|four|five|both|few|[2-9]|இரண்டு|ரெண்டு|மூன்று) (?:$ALARM|$TIMER)$E").containsMatchIn(q)
+        val many = heard.several || !timer && r("$B(?:between|from) \\d.{0,12} (?:and|to) \\d").containsMatchIn(q) || r("$B(?:two|three|four|five|both|few|[2-9]|இரண்டு|ரெண்டு|மூன்று) (?:$ALARM|$TIMER)$E").containsMatchIn(q)
         // "for 6 to 7" and "10 minutes before 6"
         val unclear = heard.unclear || label.isNotEmpty() && label.none { it.isLetter() }
         val timed = heard.clock != null || heard.seconds != null

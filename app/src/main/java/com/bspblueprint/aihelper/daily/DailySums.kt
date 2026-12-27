@@ -105,7 +105,13 @@ object DailySums {
         r("$START$MONEY (?:split|divided|shared)(?: equally)? (?:between|among|amongst|by|for|across|into|in) $N(?: $PEOPLE)?$END"),
         r("^$MONEY ?(?:ஐ|யை)? ?$N ?$PEOPLE ?(?:ஆ|ஆக|க்கு)? ?(?:பிரி$W|சமமா$W பிரி$W|பங்கு$W|split $W|share $W|divide $W|ஸ்பிளிட் $W)(?: $W){0,4}$"),
     )
-    private fun split(q: String, ta: Boolean): String? {
+    /** "We are 4 friends, bill is 1880, how much each": the same said as a story. */
+    private val story = listOf(
+        r("^(?:hey |ok |so )?(?:we (?:are|were) |there (?:are|were) |for |among )?$N $PEOPLE[,.;]?(?: (?:and|had|have|ate|got|went to|lunch|dinner|a))* ?(?:the |our |total |hotel |restaurant |food |dinner |lunch |breakfast |party |trip |a |today's )*(?:bill|total|cost|amount|rent|it)(?: (?:amount|is|was|came to|comes to|of|for|total|:))* $MONEY[,.;]?(?: (?:so|then|and))*(?: (?:how much|what)(?: (?:does|do|should|is|for|will))*(?: (?:each|every|per)(?: (?:one|person|head|of us|friend|share))*| share)(?: (?:pay|give|owe|to pay|share|has to pay|have to pay))*)$") to true,
+        r("^(?:the |our |my |total |hotel |restaurant |food |dinner |lunch |breakfast |party |trip |a |today's )*(?:bill|total|cost|amount|rent)(?: (?:amount|is|was|came to|comes to|of|for|:))* $MONEY[,.;]?(?: (?:and|for|we are|we were|there are))* $N $PEOPLE[,.;]?(?: (?:so|then|and))*(?: (?:how much|what)(?: (?:does|do|should|is|for|will))*(?: (?:each|every|per)(?: (?:one|person|head|of us|friend|share))*| share)(?: (?:pay|give|owe|to pay|share|has to pay|have to pay))*)$") to false,
+    )
+    private fun split(said: String, ta: Boolean): String? {
+        val q = story.firstNotNullOfOrNull { (p, peopleFirst) -> p.find(said)?.let { m -> val (a, b) = m.destructured; if (peopleFirst) "split the bill of rs $b between $a people" else "split the bill of rs $a between $b people" } } ?: said
         val m = splits.firstNotNullOfOrNull { it.find(q) } ?: return null
         val sum = num(m.groupValues[1]); val n = num(m.groupValues[2]); val tip = m.groupValues.getOrNull(3)?.toDoubleOrNull() ?: 0.0
         if (n < 1 || n != Math.floor(n)) return null

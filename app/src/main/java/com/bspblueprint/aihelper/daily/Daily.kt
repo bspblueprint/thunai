@@ -74,13 +74,14 @@ class Daily(private val app: Context) {
 
     private fun list(d: ListTalk.Do, lists: Lists, here: Here): Said {
         val ta = d.tamil
-        val named = when (d) { is ListTalk.Do.Add -> d.list; is ListTalk.Do.Remove -> d.list; is ListTalk.Do.Read -> d.list; is ListTalk.Do.Clear -> d.list; is ListTalk.Do.Has -> d.list }
+        val named = when (d) { is ListTalk.Do.Add -> d.list; is ListTalk.Do.Remove -> d.list; is ListTalk.Do.Read -> d.list; is ListTalk.Do.Clear -> d.list; is ListTalk.Do.Has -> d.list; is ListTalk.Do.New -> d.list }
         val known = named?.let { ListTalk.find(it, lists.names()) }
         val name = known ?: named ?: usual(lists, here)
-        if (named != null && known == null && d !is ListTalk.Do.Add) return list(if (lists.names().isEmpty()) ListTalk.read(emptyList(), ta) else ListTalk.noList(named, ta))
-        lastList = name
+        if (named != null && known == null && d !is ListTalk.Do.Add && d !is ListTalk.Do.New) return list(if (lists.names().isEmpty()) ListTalk.read(emptyList(), ta) else ListTalk.noList(named, ta))
+        if (name.isNotEmpty()) lastList = name
         return list(when (d) {
             is ListTalk.Do.Add -> { val isNew = lists.find(name) == null; val (new, had) = lists.add(name, d.items); ListTalk.added(name, new, had, isNew, ta) }
+            is ListTalk.Do.New -> { val there = lists.find(name) != null; if (!there && name.isNotEmpty()) lists.add(name, emptyList()); ListTalk.made(name, there) }
             is ListTalk.Do.Read -> if (named == null && lists.names().size > 1) ListTalk.read(lists.all.filter { it.open.isNotEmpty() }.ifEmpty { lists.all.take(1) }, ta) else ListTalk.read(listOfNotNull(lists.find(name)), ta)
             is ListTalk.Do.Has -> {
                 // without a name, the list that has it

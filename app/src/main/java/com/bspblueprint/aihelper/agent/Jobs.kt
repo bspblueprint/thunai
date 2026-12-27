@@ -28,12 +28,33 @@ object Jobs {
     fun split(question: String, now: PhoneNow, lists: List<String>): List<String>? {
         val q = question.trim()
         if (!mayBe(q)) return null
+        twoTimes(q, now)?.let { return it }
         for (m in between.findAll(q)) {
             val a = q.substring(0, m.range.first).trim(' ', ',', '.'); val b = q.substring(m.range.last + 1).trim()
             if (a.split(' ').size < 2 || b.split(' ').size < 2 || open.containsMatchIn(a) && !begins.containsMatchIn(b)) continue
             if (known(a, now, lists) && (known(b, now, lists) || NoteTalk.wish(b) is NoteTalk.Wish.Save)) return listOf(a, b.replaceFirstChar(Char::uppercase))
         }
         return null
+    }
+
+    private const val TIME = "(?:\\d{1,2}(?:[:. ][0-5]\\d)?(?: ?[ap]\\.?m\\b\\.?)?)"
+    private const val LONG = "(?:(?:\\d+|an?|half an|\\p{L}+) ?(?:seconds?|secs?|minutes?|mins?|hours?|hrs?))"
+    private const val JOIN = "(?:,? and|,| &)(?: (?:then )?(?:another|one more|one|a second)(?: (?:alarm|timer|one))?)?(?: (?:for|at|of))? "
+    private val alarms = r("^(.*$B(?:alarms?|wake me(?: up)?)\\b.*?)($TIME)($JOIN)($TIME)((?: .*)?)$")
+    private val timers = r("^(.*$B(?:timers?)\\b.*?)($LONG)($JOIN)($LONG)((?: .*)?)$")
+    /** "Set two alarms, 6 AM and 6:30 AM": the same request once for each time. Null when one of the two would still need a question. */
+    private fun twoTimes(q: String, now: PhoneNow): List<String>? {
+        val alarm = alarms.find(q); val m = alarm ?: timers.find(q) ?: return null
+        val (lead, one, join, two, tail) = m.destructured
+        if (r("\\b(?:between|from)\\b").containsMatchIn(lead)) return null
+        val several = r("\\b(?:alarms|timers)\\b").containsMatchIn(lead)
+        // "a timer for 1 hour and 30 minutes" is one
+        if (alarm == null && !several && !r("another|more|second|one").containsMatchIn(join)) return null
+        val half = r(" ?[ap]\\.?m\\b\\.?$"); val first = if (alarm != null && !half.containsMatchIn(one)) one + (half.find(two)?.value ?: "") else one
+        // "an alarm for 6 and 7 AM" may be a slip of the tongue: then it is asked
+        if (alarm != null && !several && !r("another|more|second|one").containsMatchIn(join) && !(half.containsMatchIn(one) && half.containsMatchIn(two))) return null
+        val frame = lead.replace(r("$B(?:two|2|both|a couple of) (?=alarms|timers)"), "an ").replace(r("$B(?:alarms)\\b"), "alarm").replace(r("$B(?:timers)\\b"), "timer")
+        return listOf(first, two).map { (frame + it + tail).trim() }.takeIf { l -> l.all { ClockTalk.step(it, now) is ClockTalk.Step.Do } }
     }
 
     /** Whether one of the app's rules knows [q]. */
