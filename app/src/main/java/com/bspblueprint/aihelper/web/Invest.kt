@@ -77,7 +77,7 @@ object InvestQuestion {
     private val share = r("\\b(?:stocks?|shares?|compan(?:y|ies)|equit(?:y|ies))\\b|பங்கு|ஷேர்|ஸ்டாக்|நிறுவன|கம்பெனி")
     private val surelyShare = r("\\b(?:stocks?|shares?)\\b|பங்கு|ஷேர்|ஸ்டாக்")
     /** The words that ask for others, or that say that it is always the same. */
-    private val elseWord = r("\\b(?:others?|another|different|differently|else|alternatives?|alternatively|besides|apart from|vera|veru|verey?|innoru)\\b|\\b(?:next|new|more|fresh) (?:\\w+ )?(?:stocks?|shares?|compan(?:y|ies)|suggestions?|options?|names?|picks?|ideas?|choices?|ones?|recommendations?)\\b|\\b(?:one|two|three|some|any|few) more\\b|\\bmore (?:please|of them)\\b|" +
+    private val elseWord = r("\\b(?:others?|another|different|differently|else|alternatives?|alternatively|besides|apart from|vera|veru|verey?|innoru)\\b|\\b(?:next|new|more|fresh) (?:\\w+ )?(?:stocks?|shares?|compan(?:y|ies)|suggestions?|options?|names?|picks?|ideas?|choices?|ones?|recommendations?)\\b|\\b(?:one|two|three|some|any|few) more\\b(?! (?:days?|weeks?|months?|years?|times?|minutes?|hours?|things?)\\b)|\\bmore (?:please|of them)\\b|" +
         "\\b(?:same|only (?:one|these|those|that|this)|always (?:\\w+ )?(?:one|this|that|these|those)|not (?:these|those|this|that|the same)|(?:don't|do not) (?:want|like|need) (?:these|those|this|that|them|it))\\b|" +
         "(?<!\\p{L})(?:வேற|வேறு|வேறெ|வேறொரு|இன்னொரு|இன்னும்|மற்ற|மத்த|மாற்று|புதிய|புதுசா|அதே|ஒரே|தவிர|தவிர்த்து|இல்லாம)")
     /** Without a plan before it, only this says that shares are to be suggested. */

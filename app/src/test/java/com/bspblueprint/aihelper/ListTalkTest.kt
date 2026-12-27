@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListTalkTest {
-    private fun told(d: Do?) = when (d) { null -> null; is Do.Add -> "add ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Remove -> "off ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Read -> "read ${d.list ?: "-"}"; is Do.Clear -> "clear ${d.list ?: "-"}" }
+    private fun told(d: Do?) = when (d) { null -> null; is Do.Add -> "add ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Remove -> "off ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Read -> "read ${d.list ?: "-"}"; is Do.Has -> "has ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Clear -> "clear ${d.list ?: "-"}" }
     private fun all(vararg l: Pair<String, String?>, names: List<String> = emptyList(), recent: Boolean = false, technical: Boolean = false) {
         val wrong = l.mapNotNull { (q, w) -> val g = told(ListTalk.wish(q, names, recent, technical)); if (g == w) null else "$q\n   wanted $w\n   got    $g" }
         assertTrue(wrong.joinToString("\n", "${wrong.size} wrong:\n"), wrong.isEmpty())
@@ -24,7 +24,7 @@ class ListTalkTest {
 
     @Test fun readingAndRemoving() = all(
         "What's on my shopping list?" to "read Shopping", "What is on my list" to "read -", "whats in my shopping list" to "read Shopping", "read my shopping list" to "read Shopping", "Show me my list" to "read -", "show my shopping list please" to "read Shopping", "read out my grocery list" to "read Shopping", "what is there in my shopping list" to "read Shopping", "my shopping list" to "read Shopping", "What do I have on my trip list" to "read Trip", "show my lists" to "read -",
-        "Is there milk on my shopping list?" to "read Shopping",
+        "Is there milk on my shopping list?" to "has Shopping: Milk",
         "Take milk off my shopping list" to "off Shopping: Milk", "remove milk from my shopping list" to "off Shopping: Milk", "delete the eggs from the list" to "off -: Eggs", "remove milk and eggs from my list" to "off -: Milk|Eggs", "cross off bread from my shopping list" to "off Shopping: Bread",
         "clear my shopping list" to "clear Shopping", "empty the shopping list" to "clear Shopping", "delete my trip list" to "clear Trip", "remove everything from my shopping list" to "clear Shopping", "clear the whole list" to "clear -",
     )

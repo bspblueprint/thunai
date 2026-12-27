@@ -1,8 +1,8 @@
 package com.bspblueprint.aihelper.english
 
 /** What a mistake is about. [title] and [tamil] name it in the summary of a practice talk. */
-enum class Kind(val title: String, val tamil: String) {
-    Ing("am, is or are with -ing", "am, is, are உடன் -ing"),
+enum class Kind(val title: String, val tamil: String, /** For the voice, when the title has signs in it. */ private val said: String? = null) {
+    Ing("am, is or are with -ing", "am, is, are உடன் -ing", "verbs that end in ing"),
     Tense("the time of the verb", "வினைச்சொல்லின் காலம்"),
     Plain("the plain verb after did, can or to", "did, can, to பிறகு வரும் வினைச்சொல்"),
     Agree("the verb for he, she, it or many", "he, she, it அல்லது பன்மைக்கு ஏற்ற வினைச்சொல்"),
@@ -12,9 +12,10 @@ enum class Kind(val title: String, val tamil: String) {
     Order("the order of the words", "சொற்களின் வரிசை"),
     Plural("one or many", "ஒருமை, பன்மை"),
     VerbForm("the form of a second verb", "இரண்டாவது வினைச்சொல்லின் வடிவம்"),
-    Comparing("comparing with more and -er", "more, -er வைத்து ஒப்பிடுவது"),
+    Comparing("comparing with more and -er", "more, -er வைத்து ஒப்பிடுவது", "comparing two things"),
     Twice("saying a thing twice", "ஒன்றை இருமுறை சொல்வது"),
-    Word("another word", "வேறு சொல்"),
+    Word("another word", "வேறு சொல்");
+    val aloud get() = said ?: title
 }
 
 /** One difference between what was said and the right sentence. [from] or [to] can be empty. [next] is the word before which something is missing. [why] and [tamil] are the reason, when there is a rule that certainly fits, and else empty. */
