@@ -35,7 +35,7 @@ Measured on an ARM server with the same model files, 22 requests to choose the l
 | Gemma, llama.cpp | 48 of 50 | 27 of 28 |
 | Gemma, Google's engine | 49 of 50 | 27 of 28 |
 
-Without that line, Gemma answered 7 to 9 of the 22 with a list or an explanation; with it, none. LFM2.5 turned "I am busy so I will call later" into "I'm available and will call later". What Gemma still got wrong: "You are late again" in a nicer way became an apology.
+Without that line, Gemma answered 7 to 9 of the 22 with a list or an explanation; with it, none. LFM2.5 turned "I am busy so I will call later" into "I'm available and will call later". What Gemma still got wrong: "You are late again" in a nicer way became an apology. And of 18 short sentences that were right already, like "I will call you tomorrow", 2 or 3 came back unchanged. Lines that forbid that changed the meaning more often, so it stayed as it is.
 
 ## Speed
 
