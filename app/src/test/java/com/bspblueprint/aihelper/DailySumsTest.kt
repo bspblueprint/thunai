@@ -63,7 +63,7 @@ class DailySumsTest {
         "How many days since 12 September 1989?" to "13,619 days, since Tuesday, 12 September 1989.", "what date is 45 days from today" to "Tuesday, 9 February 2027.", "What date is 3 weeks from now?" to "Saturday, 16 January 2027.", "what day is 14 January 2027" to "Thursday, 14 January 2027.", "which day is Feb 9" to "Tuesday, 9 February 2027.",
         "date after 90 days" to "Friday, 26 March 2027.", "how many days from 01/01/2027 to 31/03/2027" to "89 days, from Friday, 1 January 2027 to Wednesday, 31 March 2027.", "what day was 15 August 1947" to "Friday, 15 August 1947.", "what is the date next Friday" to null, "what date is next Friday" to "Friday, 1 January 2027.",
         "ஜனவரி 14 க்கு இன்னும் எத்தனை நாள் இருக்கு" to "இன்னும் 19 நாட்கள். ஜனவரி 14, 2027, வியாழக்கிழமை.", "How many days until 24 December?" to "363 days*", "how many days until 24 December 2026" to "That day is over: Thursday, 24 December 2026 was 2 days ago.",
-        "what is the date today" to null, "What day is it" to null, "what day is tomorrow" to null, "How many days to learn Yocto" to null, "how many days are there in February" to null, "what is the time" to null, "When is Diwali" to null,
+        "what is the date today" to null, "What day is it" to null, "what day is tomorrow" to null, "How many days to learn Yocto" to null, "how many days are there in February" to null, "what is the time" to null, "When is Diwali" to "Thursday, 28 October 2027.", "When is Diwali 2030" to null,
     )
 
     @Test fun leavesTheRestAlone() = all(*listOf(

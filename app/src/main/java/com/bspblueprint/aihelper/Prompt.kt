@@ -73,6 +73,13 @@ object Prompt {
     private val board = Regex("\\b(?:driver|probe|kernel|board|i2c|spi|uart|gpio|dma|irq|interrupt|u-boot|linux|gdb|device tree|overlay|module|register|sensor|firmware|yocto|bsp|clock|mmc|emmc|ack|dts|dtb)s?\\b", RegexOption.IGNORE_CASE)
     fun spokenTamil(q: String) = (if (board.containsMatchIn(q)) "\n\n(This is about embedded Linux.)" else "") + SPOKEN_TAMIL
 
+    /** A question that was typed in Tamil letters is answered in Tamil. An English one that follows it is answered in English again: the model would go on in the language of its last answer, [before]. */
+    fun typedIn(q: String, before: String?): String = when {
+        q.count { it in '\u0B80'..'\u0BFF' } * 2 > q.count { it.isLetter() || it in '\u0B80'..'\u0BFF' } && !Regex("english|இங்கிலீஷ்|ஆங்கில", RegexOption.IGNORE_CASE).containsMatchIn(q) -> "\n\n(Answer in Tamil, in short and simple sentences. Technical words and commands stay in English letters. If you are not sure of a fact, say so.)"
+        q.none { it in '\u0B80'..'\u0BFF' } && before != null && before.count { it in '\u0B80'..'\u0BFF' } > 20 -> "\n\n(Answer in English.)"
+        else -> ""
+    }
+
     /** Leaves out what is neither Tamil nor English: the model mixes in a Hindi or Korean word now and then, which the voice can't read. */
     fun onlyTamil(text: String) = text.filter { c ->
         val s = Character.UnicodeScript.of(c.code)

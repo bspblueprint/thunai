@@ -39,8 +39,10 @@ object TamilTalk {
         "தூத்துக்குடி" to "Thoothukudi", "நாகர்கோவி" to "Nagercoil", "திருப்பூ" to "Tiruppur", "ஊட்டி" to "Ooty", "கொடைக்கான" to "Kodaikanal", "புதுச்சேரி" to "Puducherry", "பாண்டிச்சேரி" to "Puducherry", "காஞ்சிபுர" to "Kanchipuram", "பெங்களூ" to "Bengaluru", "ஹைதராபா" to "Hyderabad", "மும்பை" to "Mumbai", "டெல்லி" to "Delhi", "கொச்சி" to "Kochi")
     private val priced = listOf("தங்க|\\bgold\\b" to "gold price today", "வெள்ளி(?! ?கிழமை)|\\bsilver\\b" to "silver price today", "பெட்ரோல்|\\bpetrol\\b" to "petrol price", "டீசல்|\\bdiesel\\b" to "diesel price", "டாலர்|\\bdollars?\\b" to "dollar rate today",
         "\\bnifty\\b|நிஃப்டி" to "nifty today", "\\bsensex\\b|சென்செக்ஸ்" to "sensex today", "\\bbitcoin\\b|பிட்காயின்" to "bitcoin price today").map { (p, e) -> Regex(p, RegexOption.IGNORE_CASE) to e }
+    private val shares = mapOf("இன்ஃபோசி" to "Infosys", "இன்போசி" to "Infosys", "டிசிஎஸ்" to "TCS", "டி.சி.எஸ்" to "TCS", "ரிலையன்ஸ்" to "Reliance", "ஐடிசி" to "ITC", "ஐ.டி.சி" to "ITC", "எஸ்பிஐ" to "SBI", "எஸ்.பி.ஐ" to "SBI", "ஹெச்டிஎஃப்சி" to "HDFC Bank", "எச்டிஎஃப்சி" to "HDFC Bank", "ஐசிஐசிஐ" to "ICICI Bank", "விப்ரோ" to "Wipro", "டைட்டன்" to "Titan", "ஏர்டெல்" to "Bharti Airtel")
     /** The same question in the English that the app can look up, for a typed question of [wantsLive]. Null when it names a thing or a town that isn't known here. */
     fun inEnglish(q: String): String? {
+        if (Regex("பங்கு|ஷேர்|\\bshares?\\b|\\bstocks?\\b", RegexOption.IGNORE_CASE).containsMatchIn(q)) return (shares.entries.firstOrNull { it.key in q }?.value ?: Regex("[A-Za-z&]{2,}").findAll(q).map { it.value }.firstOrNull { !goods.containsMatchIn(it) && !price.containsMatchIn(it) })?.let { "$it share price" }
         if (price.containsMatchIn(q)) return priced.firstOrNull { it.first.containsMatchIn(q) }?.second
         if (!sky.containsMatchIn(q)) return null
         val at = towns.entries.firstOrNull { it.key in q }?.value ?: Regex("[A-Za-z]{4,}").findAll(q).map { it.value }.firstOrNull { !sky.containsMatchIn(it) }

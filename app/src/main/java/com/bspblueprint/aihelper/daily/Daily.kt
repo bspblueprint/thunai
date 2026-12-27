@@ -150,7 +150,7 @@ class Daily(private val app: Context) {
         private val YES = r("^(?:yes|yeah|yep|ok|okay|sure|do it|please do|yes please|clear it|ஆமா|ஆமாம்|ஆம்|சரி|ஓகே)[ .!,]*(?:please|clear it|do it)?[ .!]*$")
         private val NO = r("^(?:no|nope|don't|do not|cancel|stop|leave it|never ?mind|வேண்டாம்|இல்லை|இல்ல|விடு)[ .!,]*(?:thanks|thank you|leave it|don't)?[ .!]*$")
         /** Cheap, for every question: a sum has a number, or asks how many. */
-        private val SUM = r("\\d|\\b(?:emi|how many|split|convert|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakhs?|crores?|christmas|days?)\\b|[\u0B80-\u0BFF]")
+        private val SUM = r("\\d|\\b(?:emi|how many|split|convert|half|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\\w+teen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|lakhs?|crores?|christmas|days?|when is|${DailySums.feastNames})\\b|[\u0B80-\u0BFF]")
         private val CODE = r("\\b(?:linux|kernel|code|python|java|kotlin|c\\+\\+|function|driver|array|struct|class|pointer|loop|script|variable|algorithm|program)\\b")
     }
 }

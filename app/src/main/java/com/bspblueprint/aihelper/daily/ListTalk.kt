@@ -103,6 +103,7 @@ object ListTalk {
     fun wish(question: String, names: List<String>, recent: Boolean = false, technical: Boolean = false): Do? {
         val q = question.trim().trimEnd('.', '!', '?', ' ').replace('\u2019', '\'').replace(Regex("\\s+"), " ").replace(Regex(" ?, ?(?=(?:please|thunai)$)", RegexOption.IGNORE_CASE), " ")
         if (q.length > 200 || '\n' in question.trim()) return null
+        if (toBuy.matches(q)) return Do.Read(SHOPPING, isTamil(q))
         if (!any.containsMatchIn(q)) return if (recent) short(q) else null
         (if (isTamil(q) || r("$B(?:irukk?aa?|sethacha)$E").containsMatchIn(q)) tamilHas.find(q)?.groupValues?.let { g -> if (g[2].isNotEmpty()) found(g[2], g[1], true, isTamil(q)) else found(g[3], g[4], true, isTamil(q)) } else has(q))?.let { if (!program.containsMatchIn(q)) return it }
         if (notThis.containsMatchIn(q)) return null
@@ -114,6 +115,7 @@ object ListTalk {
         if (named == null && technical && !r("$B(?:my|என்|என்னோட)$E").containsMatchIn(q)) return null
         return w
     }
+    private val toBuy = r("^${POLITE}what (?:all |else |things )?(?:should|do|must|shall|did) (?:i|we) (?:have to |need to |want to |still have to )?(?:buy|get|pick up)(?: (?:today|now|tomorrow|from the (?:shop|store|market)|at the (?:shop|store|market)|in the (?:shop|store|market)|on the way(?: home)?))*$|^(?:இன்னைக்கு |இன்று |கடையில் |கடைல )*என்ன(?:ென்ன)? வாங்க(?:ணும்|னும்| வேண்டும்)$")
     private val program = r("$B(?:python|java|kotlin|c\\+\\+|code|linked|array|elements?|nodes?|struct|kernel|linux|driver|function|variable|html|excel|sheet|sql|yocto|recipe|config|mail(?:ing)?|play|play-?list|wait(?:ing)?|contacts?|friends?|price|stocks?|watch|apps?|modules?|devices?|to-?do|to do|tasks?|reminders?|guest|wish|bucket|voters?|allow|block|black|white)$E")
     private fun found(what: String, list: String, tamil: Boolean, ta: Boolean): Do.Has? = items(what, tamil).filterNot { nothingNamed.matches(it) }.takeIf { l -> l.isNotEmpty() && l.all { it.split(' ').size <= 4 } }?.let { Do.Has(name(list), it, ta) }
     private fun has(q: String): Do.Has? = has.firstNotNullOfOrNull { p -> p.find(q)?.let { m -> found(m.groupValues[1], m.groupValues[2], false, false) } }

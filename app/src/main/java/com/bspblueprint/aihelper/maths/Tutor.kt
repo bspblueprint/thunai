@@ -85,8 +85,8 @@ object Tutor {
 
         val read = s.parts.map { Ex.read(it) }
         // several numbers with commas between them are one part for each
-        if (take("hcf", "gcd", "lcm", "மீ", "சி", "பொ", "ம", "கா", "மீசிம", "மீபொகா")) {
-            val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?கா").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம").containsMatchIn(low)
+        if (take("hcf", "gcd", "lcm", "மீ", "சி", "பொ", "ம", "கா", "மீசிம", "மீபொகா", "மீபொவ", "வ", "மீப்பெரு", "மீச்சிறு", "பொது", "வகுத்தி", "காரணி", "மடங்கு")) {
+            val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?(?:கா|வ)|மீப்பெரு").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம|மீச்சிறு").containsMatchIn(low)
             take("prime", "factorisation", "factorization", "factors", "highest", "lowest")
             val n = s.parts.flatMap { it.split(',', ' ') }.filter { it.isNotBlank() }.map { Exact.read(it) ?: return null }
             return if (common.containsAll(words)) solver.hcfLcm(n, hcf, lcm) else null

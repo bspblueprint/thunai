@@ -10,7 +10,7 @@
 linux	i2cdetect -l	Lists the I2C buses of the board, with the number and name of each.	i2c buses adapters show available	i2cdetect(8)
 linux	i2cdetect -y 1	Scans I2C bus 1 and shows the addresses that answer. UU means that a driver is using that address.	i2c bus scan find devices addresses connected	i2cdetect(8)
 linux	i2cdetect -F 1	Shows which functions the adapter of I2C bus 1 supports.	i2c adapter functionality functions supported	i2cdetect(8)
-linux	i2cget -y 1 0x50 0x00	Reads one byte from register 0x00 of the chip at address 0x50 on I2C bus 1. A w at the end reads a word.	i2c read register byte chip device eeprom	i2cget(8)
+linux	i2cget -y 1 0x50 0x00	Reads one byte from register 0x00 of the chip at address 0x50 on I2C bus 1. A w at the end reads a word.	i2c read register byte chip device eeprom user space userspace	i2cget(8)
 linux	i2cset -y 1 0x50 0x10 0xff	Writes the byte 0xff to register 0x10 of the chip at address 0x50 on I2C bus 1. A wrong write can change or damage a chip.	i2c write register byte chip device set	i2cset(8)
 linux	i2cdump -y 1 0x50	Shows all registers of the chip at address 0x50 on I2C bus 1.	i2c dump read all registers eeprom contents	i2cdump(8)
 linux	i2ctransfer -y 1 w2@0x50 0x00 0x10 r4	Sends the two bytes 0x00 0x10 to address 0x50 on I2C bus 1, then reads four bytes back in the same transfer. It fits chips with 16-bit registers.	i2c combined transfer message 16-bit register repeated start	i2ctransfer(8)
@@ -22,7 +22,8 @@ linux	ls /sys/bus/spi/devices/	Lists the SPI devices that the kernel knows, such
 linux	gpiodetect	Lists the GPIO chips of the board, with their labels and number of lines.	gpio chips controllers show available libgpiod	gpiodetect(1)
 linux	gpioinfo	Shows every GPIO line: its number, name, direction and who uses it.	gpio lines pins used consumer state direction show libgpiod	gpioinfo(1)
 linux	gpioget -c gpiochip0 5	Reads GPIO line 5 of gpiochip0, with libgpiod version 2. With version 1 it is: gpioget gpiochip0 5	gpio read value pin input libgpiod userspace	gpioget(1), libgpiod 2 and 1.6
-linux	gpioset -c gpiochip0 5=1	Sets GPIO line 5 of gpiochip0 high, with libgpiod version 2, and holds it until the command ends. With version 1 it is: gpioset gpiochip0 5=1	gpio write drive output high low pin toggle libgpiod userspace	gpioset(1), libgpiod 2 and 1.6
+linux	gpioset -c gpiochip0 5=1	Sets GPIO line 5 of gpiochip0 high, with libgpiod version 2, and holds it until the command ends. With version 1 it is: gpioset gpiochip0 5=1	gpio write drive output high low pin toggle libgpiod userspace cmdline turn on	gpioset(1), libgpiod 2 and 1.6
+linux	gpioset -t 500ms -c gpiochip0 5=1	Switches GPIO line 5 of gpiochip0 on and off every half second until it is stopped, with libgpiod version 2.	gpio blink led toggle flash cmdline libgpiod userspace	gpioset(1), libgpiod 2
 linux	gpiomon -c gpiochip0 5	Waits for changes on GPIO line 5 of gpiochip0 and prints each edge, with libgpiod version 2. With version 1 it is: gpiomon gpiochip0 5	gpio monitor edge interrupt events watch pin libgpiod	gpiomon(1), libgpiod 2 and 1.6
 linux	cat /sys/kernel/debug/gpio	Shows the GPIO lines that the kernel has given out, with their direction and level. Needs root and debugfs.	gpio debugfs state requested lines kernel	kernel drivers/gpio/gpiolib.c
 linux	cat /sys/kernel/debug/pinctrl/*/pinmux-pins	Shows which function and driver each pin has been given. Needs root and debugfs.	pinctrl pinmux pin mux multiplexing function owner conflict	kernel drivers/pinctrl/pinmux.c
@@ -33,7 +34,7 @@ linux	lspci -vvv	Shows all details of the PCI devices, such as BARs, link speed 
 linux	setpci -s 01:00.0 COMMAND	Reads the COMMAND register of PCI device 01:00.0. With =value after the name it writes it.	pci pcie config space register read write	setpci(8)
 linux	echo 1 > /sys/bus/pci/rescan	Makes the kernel look for PCI devices again. Needs root.	pci pcie rescan hotplug detect again	kernel Documentation/ABI/testing/sysfs-bus-pci
 # ---------------- Linux: kernel log, modules, device tree ----------------
-linux	dmesg	Shows the messages of the running kernel, from its ring buffer.	kernel log messages boot see print ring buffer basics	dmesg(1)
+linux	dmesg	Shows the messages of the running kernel, from its ring buffer.	kernel log messages boot see print ring buffer basics time startup bootup early	dmesg(1)
 linux	dmesg -w	Shows the kernel messages and goes on showing new ones as they come.	kernel log follow live continuously wait new messages watch	dmesg(1)
 linux	dmesg -T	Shows the kernel messages with readable times. They can be wrong after the system was suspended.	kernel log human readable timestamps clock	dmesg(1)
 linux	dmesg --level=err,warn	Shows only the errors and warnings of the kernel.	kernel log errors warnings filter only	dmesg(1)
@@ -119,6 +120,7 @@ linux	top -H	Shows the running threads, with the busiest first.	cpu usage thread
 linux	ps -eo pid,ppid,stat,wchan:20,cmd	Lists all processes with their state and the kernel function they sleep in.	processes show state sleeping stuck d state wchan	ps(1)
 linux	free -h	Shows the used and free memory.	memory ram used free	free(1)
 linux	kill -9 1234	Ends process 1234 at once. It gets no chance to clean up, so try kill 1234 first.	process stop end force pid signal	kill(1)
+linux	pkill myapp	Ends all processes with this name. pgrep myapp shows their numbers first, and pkill -9 ends them at once.	process kill by name stop end pgrep	pkill(1)
 linux	strace -f -o trace.txt ./app	Writes down every system call of a program and its child processes.	system calls trace program follow	strace(1)
 linux	strace -p 1234	Shows the system calls of a process that is already running.	system calls trace attach running process pid stuck	strace(1)
 linux	lsof /dev/ttyS1	Shows which program has the file or device open.	open files device busy who uses process serial port	lsof(8)
@@ -141,10 +143,12 @@ linux	find . -name "*.dts"	Finds files by their name in this folder and below.	s
 linux	tail -f /var/log/syslog	Shows the end of a file and goes on showing what is added to it.	follow file log end last lines live	man page of tail(1)
 linux	tar -czf backup.tar.gz folder	Packs a folder into a compressed file. tar -xf backup.tar.gz unpacks it.	archive compress pack extract unpack zip gz	man page of tar(1)
 linux	chmod +x script.sh	Makes a file executable, so that it can be started with ./script.sh	permission executable run script denied	man page of chmod(1)
+linux	chmod 644 notes.txt	Lets the owner read and write the file, and everyone else only read it. 755 lets the owner do everything, and the others read and run it.	permission file change mode rights owner	man page of chmod(1)
 linux	uptime	Shows how long the system has been running, and its load.	since boot load average time running	man page of uptime(1)
 # ---------------- U-Boot: environment ----------------
 uboot	printenv	Shows all U-Boot environment variables. With a name after it, as in printenv bootcmd, it shows only that one.	environment variables show print list all env see basics	U-Boot doc/usage/cmd/printenv.rst
 uboot	setenv bootdelay 3	Sets an environment variable in memory only. saveenv keeps it for the next boot. Without a value, setenv deletes the variable.	environment variable set change create delete env	U-Boot cmd/nvedit.c
+uboot	setenv bootargs console=ttyS0,115200 root=/dev/mmcblk0p2 rootwait	Sets the command line that Linux gets from U-Boot. The console and the root partition differ from board to board. saveenv keeps it for the next boot.	kernel boot arguments argument bootargs set change cmdline console root	U-Boot doc/usage/environment.rst
 uboot	saveenv	Writes the environment to storage, so that changes are still there after a reset.	environment variables save store permanent persist keep env change after	U-Boot cmd/nvedit.c
 uboot	editenv bootargs	Lets you edit the value of a variable on the command line.	environment variable edit modify env	U-Boot cmd/nvedit.c
 uboot	env default -a	Resets all variables to the defaults built into U-Boot, in memory. saveenv then keeps that.	environment variables factory default restore env	U-Boot doc/usage/cmd/env.rst
@@ -182,6 +186,7 @@ uboot	mmc read ${loadaddr} 0x800 0x100	Reads 0x100 blocks, starting at block 0x8
 uboot	mmc write ${loadaddr} 0x800 0x100	Writes 0x100 blocks from memory to the MMC device, starting at block 0x800. What was there is lost.	mmc emmc sd card write flash raw blocks sectors	U-Boot doc/usage/cmd/mmc.rst
 uboot	sf probe	Finds the SPI flash and gets it ready. It must come before the other sf commands.	spi nor flash detect init find	U-Boot doc/usage/cmd/sf.rst
 uboot	sf read ${loadaddr} 0x100000 0x80000	Reads 0x80000 bytes from offset 0x100000 of the SPI flash into memory.	spi nor flash read	U-Boot doc/usage/cmd/sf.rst
+uboot	sf erase 0x100000 0x10000	Erases 0x10000 bytes of the SPI flash from offset 0x100000 on. Both must fit the erase size of the chip, and sf probe comes first.	spi nor flash erase delete clear sector	U-Boot doc/usage/cmd/sf.rst
 uboot	sf update ${loadaddr} 0x100000 ${filesize}	Erases and writes only the parts of the SPI flash that differ from memory. filesize is set by the load commands.	spi nor flash write program erase update	U-Boot doc/usage/cmd/sf.rst
 uboot	nand info	Shows the NAND flash devices.	nand flash devices show information	U-Boot cmd/nand.c
 uboot	mtd list	Lists the flash devices and their partitions.	mtd flash nand nor partitions show	U-Boot cmd/mtd.c

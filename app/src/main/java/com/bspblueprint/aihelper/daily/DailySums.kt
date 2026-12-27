@@ -37,20 +37,47 @@ object DailySums {
     private fun tamil(s: String) = s.any { it in '\u0B80'..'\u0BFF' }
     private fun num(s: String) = s.toDouble()
     private fun rupees(v: Double) = "₹" + Sums.show(v.roundToLong().toDouble(), indian = true)
-    private fun paise(v: Double) = "₹" + Sums.show(v, indian = true)
+    private fun paise(v: Double) = "₹" + Sums.show(v, indian = true).let { if (Regex("\\.\\d$").containsMatchIn(it)) it + "0" else it }
 
     /** The answer to [question], or null when it isn't one of these. [before] is a loan that was asked about last. */
     fun step(question: String, now: PhoneNow, before: Loan? = null): Step? {
         if (question.length > 160 || '\n' in question.trim()) return null
         val ta = tamil(question)
         val q = Digits.of(question.trim().trimEnd('.', '?', '!', '=', ' ').replace('\u2019', '\'')).lowercase().replace(Regex("\\s+"), " ")
-        if (q.none { it.isDigit() } && !r("$B(?:how many|emi|christmas|new year|republic day|independence day|sunday|monday|tuesday|wednesday|thursday|friday|saturday)").containsMatchIn(q)) return null
+        if (q.none { it.isDigit() } && !r("$B(?:how many|emi|christmas|new year|republic day|independence day|${feastNames}|sunday|monday|tuesday|wednesday|thursday|friday|saturday)").containsMatchIn(q)) return null
         loan(q, ta, before)?.let { return it }
-        return (split(q, ta) ?: price(q, ta) ?: units(q, ta) ?: dates(q, now, ta) ?: withLakhs(question, q))?.let { Step.Say(it) }
+        return (saving(q, ta) ?: split(q, ta) ?: price(q, ta) ?: units(q, ta) ?: dates(q, now, ta) ?: withLakhs(question, q))?.let { Step.Say(it) }
     }
 
     /** "5% of 2 lakh": [Sums] does it once the number is one. */
     private fun withLakhs(question: String, q: String): String? = if (r("$B(?:lakhs?|lacs?|crores?|thousand|hundred|million)$E|\\dk$E").containsMatchIn(question)) Sums.direct("$q rupees") ?: Sums.direct(q) else null
+
+    // ---------- money that is put aside ----------
+    private val sip = r("$B(?:sips?|systematic investment)$E|$B(?:invest|save|put|deposit|saving|investing)$E.{0,40}$B(?:every month|per month|monthly|each month|a month)$E")
+    private val rd = r("$B(?:r\\.? ?d|recurring deposit)$E")
+    private val fd = r("$B(?:f\\.? ?d|fixed deposit|term deposit|lump ?sum)$E")
+    /**
+     * What a SIP, a recurring deposit or a fixed deposit grows to. A model gets these far wrong. A SIP is counted as the mutual fund houses' own calculators do, with a twelfth of the yearly
+     * return each month; deposits as Indian banks do, with interest that is added every three months.
+     */
+    private fun saving(q: String, ta: Boolean): String? {
+        val monthly = sip.containsMatchIn(q); val recurring = rd.containsMatchIn(q); val fixed = fd.containsMatchIn(q)
+        if (!monthly && !recurring && !fixed || r("$B(?:which|best|better|how do|how to|should|vs|versus|difference|stop|cancel|share|stock)$E").containsMatchIn(q)) return null
+        var s = q
+        val percent = rate.find(s)?.also { s = s.removeRange(it.range) }?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.toDouble()
+        val terms = term.findAll(s).toList(); s = term.replace(s, " ")
+        val months = terms.sumOf { it.groupValues[1].toDouble() * if (it.groupValues[2].isNotEmpty()) 12 else 1 }.roundToLong().toInt()
+        val money = number.findAll(s).map { it.value.toDouble() }.filter { it >= 100 }.toList().singleOrNull() ?: return null
+        if (months !in 1..720) return null
+        if (percent == null) { if (!monthly && !recurring) return null; val put = money * months
+            return if (ta) "${months(months, true)} மாதம் ${rupees(money)}: மொத்தம் ${rupees(put)} சேர்ப்பீர்கள். வட்டி அல்லது வருமான சதவீதத்தைச் சொன்னால், அது எவ்வளவு ஆகும் என்று கணக்கிடுகிறேன்." else "${rupees(money)} a month for ${months(months, false)} is ${rupees(put)} that you put in. Tell me the yearly return in percent, and I will work out what it can grow to." }
+        if (percent !in 0.1..60.0) return null
+        val put: Double; val all: Double; val how: String
+        if (fixed && !recurring && !monthly) { put = money; all = money * (1 + percent / 400).pow(months / 3.0); how = if (ta) "வட்டி மூன்று மாதத்துக்கு ஒருமுறை சேர்க்கப்படுகிறது என்று கணக்கிட்டேன். வங்கியின் கணக்கு சற்று மாறலாம்; வரி கழிக்கப்படவில்லை." else "That is with interest added every three months, as Indian banks do; the bank's own figure can differ a little, and tax isn't taken off." }
+        else if (recurring) { put = money * months; all = (1..months).sumOf { money * (1 + percent / 400).pow(it / 3.0) }; how = if (ta) "வட்டி மூன்று மாதத்துக்கு ஒருமுறை சேர்க்கப்படுகிறது என்று கணக்கிட்டேன். வரி கழிக்கப்படவில்லை." else "That is with interest added every three months, as Indian banks do; the bank's own figure can differ a little, and tax isn't taken off." }
+        else { put = money * months; val i = percent / 1200; all = money * ((1 + i).pow(months) - 1) / i * (1 + i); how = if (ta) "ஒவ்வொரு வருடமும் ${Sums.show(percent)}% கிடைத்தால் மட்டுமே; சந்தை அதற்கு உறுதி தராது." else "Only if it really earns ${Sums.show(percent)}% every year: a market doesn't promise that." }
+        return if (ta) "சுமார் ${rupees(all)}. நீங்கள் போடுவது ${rupees(put)}, வளர்ச்சி ${rupees(all - put)}. $how" else "About ${rupees(all)} after ${months(months, false)}. You put in ${rupees(put)}, and ${rupees(all - put)} is growth. $how"
+    }
 
     // ---------- a loan ----------
     private val emi = r("$B(?:e\\.? ?m\\.? ?i\\.?|இ\\.?எம்\\.?ஐ|ஈ\\.?எம்\\.?ஐ|monthly (?:loan )?(?:payment|instal?lment))$E")
@@ -197,13 +224,20 @@ object DailySums {
     private val months = listOf("january|jan|ஜனவரி", "february|feb|பிப்ரவரி", "march|mar|மார்ச்", "april|apr|ஏப்ரல்", "may|மே", "june|jun|ஜூன்", "july|jul|ஜூலை", "august|aug|ஆகஸ்ட்", "september|sept|sep|செப்டம்பர்", "october|oct|அக்டோபர்", "november|nov|நவம்பர்", "december|dec|டிசம்பர்")
     private val month = months.joinToString("|", "(?:", ")")
     private val week = listOf("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
-    private val feasts = mapOf("christmas" to (25 to 12), "xmas" to (25 to 12), "new year's eve" to (31 to 12), "new year" to (1 to 1), "new year's day" to (1 to 1), "new years" to (1 to 1), "republic day" to (26 to 1), "independence day" to (15 to 8))
+    private val feasts = mapOf("christmas" to (25 to 12), "xmas" to (25 to 12), "new year's eve" to (31 to 12), "new year" to (1 to 1), "new year's day" to (1 to 1), "new years" to (1 to 1), "republic day" to (26 to 1), "independence day" to (15 to 8), "gandhi jayanti" to (2 to 10), "gandhi jayanthi" to (2 to 10), "may day" to (1 to 5), "labour day" to (1 to 5))
+    /** Days that move from year to year, by the Tamil Nadu government's list of holidays. For a year that isn't here, nothing is said. */
+    private val moving = mapOf(
+        "(?:thai )?pongal|பொங்கல்?" to listOf(LocalDate.of(2027, 1, 15)), "thai ?p(?:oo|u)sam|தைப்பூசம்" to listOf(LocalDate.of(2027, 1, 22)), "ramzan|ramadan eid|eid(?:[ -]ul[ -]fitr)?|ரம்ஜான்" to listOf(LocalDate.of(2027, 3, 10)), "good friday" to listOf(LocalDate.of(2027, 3, 26)), "easter(?: sunday)?" to listOf(LocalDate.of(2027, 3, 28)),
+        "ugadi|telugu new year" to listOf(LocalDate.of(2027, 4, 7)), "tamil new year|puthandu|தமிழ் புத்தாண்டு" to listOf(LocalDate.of(2027, 4, 14)), "bakrid|bakri eid|eid[ -]ul[ -]adha|பக்ரீத்" to listOf(LocalDate.of(2027, 5, 17)), "krishna jayanth?i|janmashtami|gokulashtami|கிருஷ்ண ஜெயந்தி" to listOf(LocalDate.of(2027, 8, 25)),
+        "vinayag?k?a?r? ?cha?th?urth?i|ganesh cha?th?urth?i|விநாயகர் சதுர்த்தி" to listOf(LocalDate.of(2027, 9, 4)), "ay(?:u|oo)[dt]ha p(?:oo|u)jai?|saraswathi p(?:oo|u)jai?|ஆயுத பூஜை|சரஸ்வதி பூஜை" to listOf(LocalDate.of(2027, 10, 8)), "vijaya ?dh?asami|dussehra|dasara|விஜயதசமி" to listOf(LocalDate.of(2027, 10, 9)), "diwali|deepavali|deepawali|தீபாவளி" to listOf(LocalDate.of(2027, 10, 28)),
+    )
+    internal val feastNames = moving.keys.joinToString("|") + "|gandhi jayanth?i|may day|labou?r day|பொங்கல"
     private const val TH = "(?:st|nd|rd|th|ஆம் தேதி|ம் தேதி|-ம் தேதி|ஆம்)?"
-    private val date = "((?:the )?[0-9]{1,2}$TH(?: of)? $month$W(?:,? [0-9]{4})?|$month$W (?:the )?[0-9]{1,2}$TH(?:,? [0-9]{4})?|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{1,2}[/.-](?:[0-9]{4}|[0-9]{2})|(?:the )?day after tomorrow|today|now|tomorrow|yesterday|(?:(?:this|next|coming|last) )?(?:${week.joinToString("|")})|(?:next )?(?:${feasts.keys.sortedByDescending { it.length }.joinToString("|")})(?: [0-9]{4})?|இன்று|இன்னைக்கு|நாளை)"
+    private val date = "((?:the )?[0-9]{1,2}$TH(?: of)? $month$W(?:,? [0-9]{4})?|$month$W (?:the )?[0-9]{1,2}$TH(?:,? [0-9]{4})?|[0-9]{4}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}[/.-][0-9]{1,2}[/.-](?:[0-9]{4}|[0-9]{2})|(?:the )?day after tomorrow|today|now|tomorrow|yesterday|(?:(?:this|next|coming|last) )?(?:${week.joinToString("|")})|(?:next )?(?:${feasts.keys.sortedByDescending { it.length }.joinToString("|")}|${moving.keys.joinToString("|")})(?: (?:festival|day))?(?: [0-9]{4})?|இன்று|இன்னைக்கு|நாளை)"
     private const val LEFT = "(?: (?:are|is|do we have|do i have|more|left|remaining|there|to go|will be))*"
     private val until = listOf(
         r("${START}(?:how many (days|weeks)$LEFT|how (?:long)$LEFT|(?:number of |no of )?(days|weeks)$LEFT) (?:until|till|untill|to|before|for|by) $date(?: (?:from (?:now|today)|left|remaining|more|starts?|comes?))*$END"),
-        r("^$date ?(?:க்கு|ுக்கு|வரை|-க்கு|தேதிக்கு)? ?(?:இன்னும் )?(?:எத்தனை|எவ்வளவு) (நாள்$W|நாட்கள்|வார$W)(?: $W){0,3}$"),
+        r("^(?:இன்னும் |அடுத்த )?$date ?(?:க்கு|ுக்கு|வரை|-க்கு|தேதிக்கு)? ?(?:இன்னும் )?(?:எத்தனை|எவ்வளவு) (நாள்$W|நாட்கள்|வார$W)(?: $W){0,3}$"),
     )
     private val since = r("${START}(?:how many (days|weeks|months|years)$LEFT(?: have| has)?(?: passed| gone| been)?|how long(?: has it been| is it)?|(days|weeks)(?: passed)?) (?:since|from|after) $date(?: (?:till|until|to|up to) (?:today|now|date))?$END")
     private val between = r("${START}(?:how many (days|weeks|months)$LEFT|(?:number of |no of )?(days|weeks|months)|(?:the )?(?:difference|gap|time)(?: in days)?)(?: (?:in|are there))? (?:between|from) $date (?:and|to|till|until|through) $date$END")
@@ -214,6 +248,8 @@ object DailySums {
     )
     private val whichDay = r("${START}(?:(?:what|which) (?:day|week ?day|date)(?: of the week)?(?: is| was| will be| does| will| falls? on| on| it| the)*|day (?:of|on|for)|date (?:of|on|for)|when is) $date(?: (?:fall|come|be|falls?|on|this year|next year))*$END")
 
+    private val whenTamil = r("^(?:அடுத்த |இந்த வருஷம் |இந்த வருடம் )?$date ?(?:பண்டிகை )?(?:எப்போ|எப்போது|எப்ப|என்னைக்கு|என்னிக்கு|என்றைக்கு|எந்த நாள்|எந்த தேதி)(?: (?:வருது|வரும்|வருகிறது))?$")
+
     private fun today(now: PhoneNow) = Instant.ofEpochMilli(now.time).atZone(now.zone.toZoneId()).toLocalDate()
 
     /** The day that [s] means. Without a year it is the next one, or the last one with [past]. */
@@ -223,6 +259,7 @@ object DailySums {
         fun exact(d: Int, m: Int, y: Int) = runCatching { LocalDate.of(if (y < 100) 2000 + y else y, m, d) }.getOrNull()
         when (t) { "today", "now", "இன்று", "இன்னைக்கு" -> return today; "tomorrow", "நாளை" -> return today.plusDays(1); "yesterday" -> return today.minusDays(1); "day after tomorrow" -> return today.plusDays(2) }
         week.indexOfFirst { t.endsWith(it) }.takeIf { it >= 0 }?.let { i -> val w = DayOfWeek.of(i + 1); return if (past || t.startsWith("last")) (1L..7).map { today.minusDays(it) }.first { it.dayOfWeek == w } else (1L..7).map { today.plusDays(it) }.first { it.dayOfWeek == w } }
+        moving.entries.firstOrNull { r("$B(?:${it.key})").containsMatchIn(t) }?.let { (_, l) -> val y = r("[0-9]{4}").find(t)?.value?.toInt(); return l.firstOrNull { if (y != null) it.year == y else if (past) it <= today else it >= today }?.takeIf { y != null || it < today.plusYears(1) } }
         feasts.entries.sortedByDescending { it.key.length }.firstOrNull { it.key in t }?.let { (_, dm) -> val y = r("[0-9]{4}").find(t)?.value?.toInt(); return if (y != null) exact(dm.first, dm.second, y) else near(dm.first, dm.second) }
         r("^([0-9]{4})-([0-9]{1,2})-([0-9]{1,2})$").find(t)?.destructured?.let { (y, m, d) -> return exact(d.toInt(), m.toInt(), y.toInt()) }
         // the day comes first, as in India
@@ -271,8 +308,9 @@ object DailySums {
             val d = when { unit.startsWith("week") -> from.plusWeeks(by); unit.startsWith("month") -> from.plusMonths(by); unit.startsWith("year") -> from.plusYears(by); else -> from.plusDays(by) }
             return "${say(d)}."
         }
+        whenTamil.find(q)?.let { m -> return day(m.groupValues[1], today)?.let { sayTamil(it) + "." } }
         whichDay.find(q)?.let { m -> val t = m.groupValues[1]; if (t in setOf("today", "now", "tomorrow", "yesterday", "இன்று", "நாளை", "இன்னைக்கு")) return null
-            val d = day(t, today, past = " was " in q) ?: return null; return "${say(d)}." }
+            val d = day(t, today, past = " was " in q) ?: return null; return "${say(d)}." + if (r("$B(?:ramzan|ramadan|eid|bakrid|bakri)").containsMatchIn(t)) " It can move by a day with the moon." else "" }
         return null
     }
 }

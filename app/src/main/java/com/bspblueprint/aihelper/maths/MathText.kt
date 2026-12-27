@@ -11,7 +11,9 @@ object MathText {
     private val latex = Regex("\\\\(?:d?frac|sqrt|times|cdot|div|text|pi|left|right|circ|approx|implies|therefore|angle|begin|\\(|\\[)|\\$[^$\\n]*[\\^_\\\\][^$\\n]*\\$")
 
     /** [s] with its LaTeX as plain signs: \frac{3}{4} is 3/4, x^2 is x². Text without any stays as it is. */
-    fun plain(s: String): String {
+    fun plain(text: String): String {
+        // "$2a - 3b$" is maths, and "$5 and $6" is money
+        val s = if ('$' !in text) text else text.replace(Regex("\\$(?=[^$\\n]*[A-Za-z])(?![^$\\n]*[A-Za-z]{3})([0-9A-Za-z+\\-*/=×÷().,²³ ]{1,60})\\$"), "$1")
         if (!latex.containsMatchIn(s)) return s
         var t = s.replace("$$", "").replace(Regex("\\\\[\\[\\]()]"), "").replace(Regex("\\\\(?:text|mathrm|mathbf|textbf|boxed|operatorname)\\{([^{}]*)\\}"), "$1").replace(Regex("\\\\(?:begin|end)\\{[^}]*\\}"), "").replace("\\\\", "\n").replace(Regex("\\^\\{?\\\\circ\\}?"), "°")
         // the innermost first

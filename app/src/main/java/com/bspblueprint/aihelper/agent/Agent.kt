@@ -157,18 +157,24 @@ object Agent {
     private val gone = r("$B(?:over|finished|empty|out of|no more|ran out)$E|தீர்ந்|முடிஞ்|காலி")
     private val had = r("$B(?:bought|got (?:the|it|them|some)|picked|purchased|no longer|don't need|not needed)$E|வாங்கிட்ட|வாங்கியாச்சு")
 
+    /** "Turn on dark mode" isn't about the torch, "List the planets" asks for no list of one's own, and "Add me to the group" is for another app. */
+    private val light = r("$B(?:torch|flash ?light|flash|light|lamp|dark(?! (?:mode|theme))|(?:can't|cannot|can not) see|bright)|டார்ச்|லைட்|இருட்டு|வெளிச்ச")
+    private val ownList = r("$B(?:lists?|shopping|shop|groceries|grocery|buy|bought|need|store|market|supermarket)$E|லிஸ்ட்|வாங்க|கடை|பட்டியல்")
+    private val lists = r("^(?:(?:please|can you|could you)[ ,]+)*list$E|$B(?:list of|lines|files?|logs?|folders?|director(?:y|ies))$E")
+    private val elsewhere = r("$B(?:add|put|include) (?:me|him|her|them|us|this number)$E|$B(?:to|in|into) (?:the|my|a|our) (?:[\\p{L}]+ )?(?:group|team|class|contacts?|playlist|story|status|chat|channel|bill|sentence|code|file)$E")
+
     private fun job(what: String, of: String, q: String, alone: Boolean, tamil: Boolean, now: PhoneNow): Job? = when (what) {
         // two wishes in one line: one of them would be lost
         "alarm" -> if (';' in of) null else Job.Clock(ClockTalk.make(ClockTalk.Kind.Alarm, time(of, q, alone, now), "", tamil, now))
         "timer" -> Times.find(q, timer = true).let { h -> if (h.seconds != null && !h.several) h else Times.find(of, timer = true).takeIf { it.seconds != null && numbersOf(of).all { n -> n in numbersOf(q) } } }?.let { Job.Clock(ClockTalk.make(ClockTalk.Kind.Timer, it, "", tamil, now)) }
         "remind" -> { val (thing, at) = of.split(';', limit = 2).let { it[0].trim() to it.getOrElse(1) { "" }.trim() }; Job.Clock(ClockTalk.make(ClockTalk.Kind.Task, time(at, q, alone, now), title(thing, q), tamil, now)) }
         "calendar" -> calendar(of, q, alone, tamil, now)
-        "add" -> things(of, q).takeIf { it.isNotEmpty() }?.let { Job.Listed(ListTalk.Do.Add(null, it, tamil)) }
+        "add" -> things(of, q).takeIf { it.isNotEmpty() && !elsewhere.containsMatchIn(q) }?.let { Job.Listed(ListTalk.Do.Add(null, it, tamil)) }
         "off" -> things(of, q).takeIf { it.isNotEmpty() }?.let { Job.Listed(ListTalk.Do.Remove(null, it, tamil)) }
-        "list" -> Job.Listed(ListTalk.Do.Read(null, tamil))
+        "list" -> if (!ownList.containsMatchIn(q) || lists.containsMatchIn(q)) null else Job.Listed(ListTalk.Do.Read(null, tamil))
         "call" -> of.trim('"', ' ').takeIf { it.isNotEmpty() && it.split(' ').size <= 3 && said(it, q) }?.let { Job.Call(CallTalk.Wish(it, null, "", tamil)) }
         "open" -> of.trim('"', ' ').takeIf { it.isNotEmpty() && it.split(' ').size <= 3 && said(it, q) }?.let { Job.Open(it) }
-        "torch" -> Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
+        "torch" -> if (!light.containsMatchIn(q)) null else Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
         "volume" -> when (of.lowercase().substringBefore(' ')) { "up" -> Job.Phone(PhoneTalk.Do.Volume(true, null, tamil)); "down" -> Job.Phone(PhoneTalk.Do.Volume(false, null, tamil)); else -> null }
         "note" -> note(of, q)?.let { Job.Note(it, tamil) }
         "brief" -> if (!routine.containsMatchIn(q)) null else if (of.startsWith("off", true)) Job.Brief(false, null, tamil) else on(of.substringAfter(';', ""), q, tamil, now)

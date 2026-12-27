@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bspblueprint.aihelper.commands.CommandList
+import com.bspblueprint.aihelper.commands.Terms
 import com.bspblueprint.aihelper.agent.Agent
 import com.bspblueprint.aihelper.agent.Claims
 import com.bspblueprint.aihelper.agent.Jobs
@@ -48,6 +49,7 @@ import com.bspblueprint.aihelper.maths.MathCheck
 import com.bspblueprint.aihelper.maths.MathLines
 import com.bspblueprint.aihelper.maths.MathPrompt
 import com.bspblueprint.aihelper.maths.MathText
+import com.bspblueprint.aihelper.maths.Order
 import com.bspblueprint.aihelper.maths.Readings
 import com.bspblueprint.aihelper.maths.Sums
 import com.bspblueprint.aihelper.maths.Tutor
@@ -75,6 +77,7 @@ import com.bspblueprint.aihelper.phone.CpuTest
 import com.bspblueprint.aihelper.phone.ProcessorTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
+import com.bspblueprint.aihelper.phone.WorldTime
 import com.bspblueprint.aihelper.ui.Bubble
 import com.bspblueprint.aihelper.update.Updater
 import com.bspblueprint.aihelper.voice.Came
@@ -874,7 +877,7 @@ class Hub(private val app: Application) {
         Readings.of(q)?.let { reply(q, it.text, aloud, maths = true, says = it.aloud); return true }
         if (everyday(q, aloud)) return true
         // a sum whose numbers are all in the question
-        val sum = Sums.direct(q)
+        val sum = Sums.direct(q) ?: Order.answer(q)
         // a maths problem of a common kind, explained step by step
         if (sum == null || Tutor.wantsSteps(q)) withContext(Dispatchers.Default) { Tutor.solve(q) }?.let { reply(q, it.text(), aloud, maths = true, says = if (callOn) it.aloud() else null); return true }
         if (sum != null) { reply(q, sum, aloud); return true }
@@ -887,6 +890,9 @@ class Hub(private val app: Application) {
         if (tellEvent(q, aloud)) return true
         // before the web: "Do you need the internet?" is about Thunai
         Honest.answer(q)?.let { reply(q, it, aloud); return true }
+        // what a short form stands for, and the time in other cities: the model makes both up
+        Terms.answer(q)?.let { reply(q, it, aloud); return true }
+        WorldTime.answer(q, System.currentTimeMillis(), java.util.TimeZone.getDefault())?.let { reply(q, it, aloud); return true }
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
         // "Where did I keep the umbrella?" isn't about the weather
         if (lookup != null && noSuchNote(q, aloud)) return true
@@ -1061,6 +1067,8 @@ class Hub(private val app: Application) {
             Agent.read(out.toString(), q, now)
         } finally { checking = false; checkingWhat = "" }
         if (jobs.isEmpty()) return false
+        // "Should I open Facebook?" makes no sense where it isn't
+        jobs.firstNotNullOfOrNull { it as? Agent.Job.Open }?.let { j -> if (withContext(Dispatchers.IO) { AppNames.find(j.app, apps.all()) } == AppNames.Found.None) { tell(q, Daily.Said("I can't find an app called ${j.app} on this phone."), aloud); return true } }
         val said = jobs.filter { it.reads }.map { run(it) }.toMutableList()
         val (changes, there) = notThere(jobs.filter { !it.reads })
         said += there
@@ -1348,7 +1356,7 @@ class Hub(private val app: Application) {
             // "How should I prepare for my exam?" comes with the note about that exam
             val told = if (step != null || locked || rewording || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
-            val added = if (rewording) "" else (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
+            val added = if (rewording) "" else (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + (if (toTamil || WebQuestion.isWriting(q)) "" else Terms.note(q)) + (if (tamil || inCall || toTamil || WebQuestion.isWriting(q)) "" else Prompt.typedIn(q, history.lastOrNull()?.text)) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
             val listed = if (rewording || toTamil || with != null || step != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
             // small things that the model can't know are looked up, when the phone is online; the notes come first
             val lookup = if (step != null || !store.useWeb || rewording || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }

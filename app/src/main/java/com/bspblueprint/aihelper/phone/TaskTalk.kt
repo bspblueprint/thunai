@@ -12,7 +12,7 @@ object TaskTalk {
     private const val W = "[\\p{L}\\p{M}]*"
     private const val NOUN = "(?:tasks?|to-?dos?|to do|reminders?|டாஸ்க்|டாஸ்க|டாஸ்கை|ரிமைண்டர்|ரிமைன்டர்|நினைவூட்டல்)"
     private const val LIST = "(?:(?:to-?dos?|to do|tasks?|reminders?)(?: (?:list|app))?|calendar|to-?do list|டூடூ லிஸ்ட்)"
-    private val any = r("$B(?:$NOUN$E|remainders?$E|let me forget|remind|calendar$E|note down|நினைவூட்|நினைவுபடுத்|நினைவு படுத்|ஞாபகப்படுத்|ஞாபகம் ?படுத்|ஞாபகப் ?படுத்|ரிமைண்ட்|டூடூ)")
+    private val any = r("$B(?:$NOUN$E|remainders?$E|let me forget|remind|calendar$E|note down|(?:schedule|set up|add|create|make|fix|put|plan|arrange|mark|block) (?:[\\p{L}]+ ){0,3}(?:events?|meeting|appointment|catch-?up|interview|call)$E|நினைவூட்|நினைவுபடுத்|நினைவு படுத்|ஞாபகப்படுத்|ஞாபகம் ?படுத்|ஞாபகப் ?படுத்|ரிமைண்ட்|டூடூ)")
 
     /** "Add a task: ..." What follows the noun must lead to the task, or it is a task of FreeRTOS or Yocto. */
     private val noun = r("^$POLITE(?:set(?: up)?|add|create|make|put|new|note(?: down)?|write down|schedule|keep|save|give|i need|i want|need)(?: me| up)?(?: an?| the| one| another| my| this| new| quick)* $NOUN(?: item| on (?:my|the|this) phone| in (?:my|the|this) phone| for me)*(?=\\s*(?:$|[:,-]|(?:to|for|called|named|saying|that|about|of|on|at|by|tomorrow|today|tonight|this|next|every|in \\w+ (?:minute|hour|day|week)s?)$E))(.*)$")
@@ -21,6 +21,8 @@ object TaskTalk {
     private val bare = r("^(?:new )?$NOUN ?[:-] ?(.+)$")
     /** "Put the meeting on my calendar" */
     private val listed = r("^$POLITE(?:add|put|write|note|save|create|make|schedule|set)(?: down)? (.+?),? (?:to|in|into|on|as) (?:a |my |the |google |phone )*$LIST$E(.*)$")
+    /** "Schedule a meeting with the team tomorrow at 3 PM", "Create an event dentist on Thursday". It goes into the user's own calendar, and nobody is invited. */
+    private val event = r("^$POLITE(?:schedule|set up|add|create|make|fix|put|plan|arrange|mark|block|note)(?: down)?(?: an?| the| my| new| one)* (?:(?:calendar )?(events?|entry)|((?:[\\p{L}]+ )?(?:meeting|appointment|catch-?up|interview|(?:phone |video )?call)))(?: (?:called|named|for|titled|:))?$E(.+)$")
     private val remind = r("^$POLITE(?:remind me|give me a reminder)(?: again)?$E(?!\\s*(?:how|what|which|why|where|who|whether|if|when)$E)(.*)$")
 
     private const val PUT = "(?:சேர்|சேர்க்க$W|சேர்த்து$W|வை|வைங்க|வையுங்கள்|வைக்கவும்|போடு|போடுங்க|உருவாக்கு$W|(?:add|ஆட்|set|செட்|create) ?(?:பண்|செய்)$W|add pannu|vai|podu|pannu)"
@@ -47,6 +49,7 @@ object TaskTalk {
         val said = remind.find(q)?.let { reminds = true; it.groupValues[1] }
             ?: listed.find(q)?.let { it.groupValues[1].replace(r("^(?:an? |one |the |new )*$NOUN ?(?=$|to |for |:)"), "") + " " + it.groupValues[2] }
             ?: noun.find(q)?.let { reminds = r("$B(?:reminders?)$E").containsMatchIn(q.substring(0, it.groups[1]!!.range.first)); it.groupValues[1] }
+            ?: event.find(q)?.takeIf { m -> Times.find(m.groupValues[3], now.clock24, title = true).let { it.clock != null || it.day != null } }?.let { m -> if (m.groupValues[2].isEmpty()) m.groupValues[3] else "${m.groupValues[2]} ${m.groupValues[3]}" }
             ?: short.find(q)?.groupValues?.get(1)
             ?: bare.find(q)?.groupValues?.get(1)
             ?: (if (tamil) tamilRemind.find(q)?.let { reminds = true; it.groupValues[1] + " " + it.groupValues[2] } ?: tamilNoun.find(q)?.let { m -> m.groupValues.drop(1).joinToString(" ") } else null)

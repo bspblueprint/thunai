@@ -67,7 +67,7 @@ object WebQuestion {
     /** Whether [question] is about wording. Then what is in it is a text to work on, not something to look up or do: "correct this: open the YouTube". */
     fun isWriting(question: String) = writing.containsMatchIn(question) && !asks(question)
 
-    private val justTemperature = r("^(?:(?:please|what is|what's|tell me|show me|show|check|current|today's|the|how is|now)\\s+)*(?:temperature|weather|climate)(?: (?:outside|here|now|today|please|update|info|information))*$|^how (?:hot|cold) is it(?: .*)?$")
+    private val justTemperature = r("^(?:(?:please|what is|what's|tell me|show me|show|check|current|today's|the|how is|now)\\s+)*(?:temperature|weather|climate)(?: (?:outside|here|now|today|please|update|info|information))*$|^how (?:hot|cold) is it(?: .*)?$|^(?:is it|will it be) (?:very |too |so )?(?:hot|cold|raining|sunny|cloudy|humid|windy)(?: (?:outside|now|today|there|here|tomorrow|right now))*$")
     private val oneCoin = r("^(?:(?:please|what is|what's|tell me|show me|current|today's|the|one|1)\\s+)*($coin)(?: (?:rate|price|value|exchange rate))(?: (?:today|now|in india|in rupees|please))*$")
 
     /** Whether [question] itself says that it should be searched. */
