@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        run: [check lite free hint, check gemma free hint, chat lite, chat gemma]
+        run: [check lite dev hint -all, check lite test hint -all, check lite more hint, check gemma dev hint -all, check gemma test hint -all, check gemma more hint]
     steps:
       - uses: actions/checkout@v5
       - run: bash lab/lab.sh ${{ matrix.run }}

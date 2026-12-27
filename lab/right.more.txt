@@ -1,0 +1,79 @@
+I speak with my manager every Monday.
+I talk to God when I feel low.
+I chat with my old friends on WhatsApp.
+I walk for an hour in the morning.
+I work with the hardware team.
+I watch cricket whenever India plays.
+I go to the office three days a week.
+I cook on Sundays.
+I help my son with his homework.
+I sleep late on Saturdays.
+I mostly read about Linux.
+I sometimes sing at home.
+We visit my parents once a month.
+We eat dinner together.
+I plan my day in the morning.
+I check my mail first.
+I fix bugs and review code.
+I test the board and write a report.
+I talk about the issues in the meeting.
+I discuss the design with my team.
+I wait for the build and then test it.
+I meet the customer on a call.
+My job is to support customers.
+My main work is on network devices.
+My weakness is that I worry too much.
+I handle escalations from the support team.
+I manage a small team now.
+I joined this company two years ago.
+I studied electronics in college.
+I moved to this role last year.
+I like the work because I learn something every day.
+The problem comes only on the new board.
+The test takes two hours.
+The customer wants the fix today.
+We are waiting for the logs.
+We found the cause yesterday.
+The fix is under review.
+I have a call with the customer at four.
+I need one more day for testing.
+My son goes to school by bus.
+My wife works in a bank.
+My mother lives with us.
+My daughter loves to dance.
+It is very hot these days.
+It rained the whole night.
+The traffic was heavy today.
+I had a good sleep.
+I took a day off yesterday.
+We ordered food from outside.
+I am reading a book about money.
+I want to start my own business one day.
+I want to become an AI engineer.
+I am preparing for an exam.
+I study for an hour every night.
+I make videos about embedded systems.
+I record the voice at home.
+I feel tired after work.
+I am a little nervous.
+I agree with you.
+Yes, I like it very much.
+No, I did not go anywhere.
+Maybe next week.
+I think so.
+It depends on the traffic.
+Sorry, can you repeat the question?
+I didn't get you.
+I just relax and listen to songs.
+I just stay at home and play with my kids.
+Usually I wake up late on Sundays.
+Then I have breakfast and read the newspaper.
+After that I go to the market.
+In the evening we go to the park.
+At night I watch a movie.
+I miss my college days.
+I love the food in Madurai.
+I drink coffee twice a day.
+I don't watch TV.
+I never eat at night after nine.
+I always keep my phone on silent.
