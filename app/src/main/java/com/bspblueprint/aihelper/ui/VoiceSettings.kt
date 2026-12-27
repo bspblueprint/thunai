@@ -1,5 +1,6 @@
 package com.bspblueprint.aihelper.ui
 
+import android.os.Build
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -7,6 +8,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -16,11 +18,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.bspblueprint.aihelper.Hub
 import com.bspblueprint.aihelper.VoiceState
+import com.bspblueprint.aihelper.voice.GoogleWay
+import com.bspblueprint.aihelper.voice.Packs
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.voice.TamilVoice
 import com.bspblueprint.aihelper.voice.TamilVoices
 import com.bspblueprint.aihelper.voice.Tongue
 import com.bspblueprint.aihelper.voice.VoiceFiles
+import java.util.Locale
 
 private const val TRY = "Hello. This is how I sound on your phone. Ask me anything, and I will read the answer to you."
 
@@ -69,7 +74,9 @@ internal fun TamilVoiceSection(voices: List<TamilVoice>, inUse: String?, here: B
 /** Turning spoken questions into text. */
 @Composable
 internal fun SpeechPage(hub: Hub) {
-    Section("Languages Thunai hears", "Your words are turned into text on this phone, without internet.") {
+    LaunchedEffect(Unit) { hub.google.look() }
+    GoogleSection(hub.google.way, hub.useGoogle, hub.google.packs, hub.google.hears, hub.google.getting, hub.google.last, hub.google.refused, { hub.chooseGoogle(it) }) { if (Build.VERSION.SDK_INT >= 33) hub.google.download("en") }
+    Section("Thunai's own speech to text", if (hub.google.way != GoogleWay.None && hub.useGoogle) "It works on this phone, without internet. It hears whenever Google's can't." else "Your words are turned into text on this phone, without internet.") {
         val size = mb(VoiceFiles.parakeet.bytes)
         when (val v = hub.voice) {
             VoiceState.Off -> FreeRow { RowText("English", "For the microphone and the live chat"); Button(onClick = { hub.enableVoice() }) { Text("Download ($size)") } }
@@ -95,6 +102,37 @@ internal fun SpeechPage(hub: Hub) {
         InfoRow("Memory", "Up to 500 MB, only while the live chat is open")
     }
 }
+
+/** Who turns speech into text: Google's, where the phone has one that suits, or only Thunai's own. */
+@Composable
+internal fun GoogleSection(way: GoogleWay, on: Boolean, packs: Packs?, hears: Boolean, getting: Int?, last: String?, refused: Boolean, onPick: (Boolean) -> Unit, onGet: () -> Unit) {
+    if (way == GoogleWay.None) {
+        if (refused) Section("Who hears you") { InfoRow("Thunai's own speech to text", "Google's on this phone can use the internet. So that your voice stays here, Thunai doesn't use it.") }
+        return
+    }
+    val online = way == GoogleWay.Online
+    Section("Who hears you", if (online && on) "With internet, what you say goes to Google while Thunai listens. Without internet, Thunai's own speech to text hears you, and nothing is sent." else null) {
+        PickRow("Google's speech to text", if (online) "Usually gets more words right. Needs internet: your voice goes to Google." else "Usually gets more words right. It works on this phone: your voice stays here.", on, onPick = { onPick(true) })
+        PickRow("Only Thunai's own", "Always on this phone", !on, onPick = { onPick(false) })
+        if (!online && on) {
+            val here = packs?.of("en"); val better = packs?.better("en")
+            when {
+                packs == null -> InfoRow("Google's English", "Looking for it…")
+                getting != null -> FreeRow { RowText("Google's English", "Downloading: $getting%"); LinearProgressIndicator(progress = { getting / 100f }, modifier = Modifier.fillMaxWidth()) }
+                here == null && hears -> InfoRow("Google's English", "On this phone")
+                here == null && better == null -> InfoRow("Google's English", "Not available on this phone. Thunai's own speech to text hears you.", problem = true)
+                else -> InfoRow("Google's English" + (here ?: better)?.let { " (${country(it)})" }, if (here != null) "On this phone" + (better?.let { ". English (${country(it)}) can be downloaded." } ?: "") else "Not on this phone yet. Until then, Thunai's own hears you.", problem = here == null) {
+                    if (better != null) TextButton(onClick = onGet, modifier = Modifier.semantics { contentDescription = "Download Google's English" }) { Text("Get it") }
+                }
+            }
+            if (packs?.of("ta") == null) InfoRow("Tamil", "Google has no Tamil for this phone itself, so Thunai's own hears it.")
+        }
+        if (on && last != null) InfoRow("Last time", last)
+    }
+}
+
+/** "en-IN" as people say it. */
+private fun country(tag: String) = Locale.forLanguageTag(tag).getDisplayCountry(Locale.ENGLISH).ifEmpty { tag }
 
 /** How a download stands. [onNow] starts it again without waiting for Wi-Fi. */
 @Composable

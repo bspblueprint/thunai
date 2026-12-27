@@ -413,6 +413,8 @@ private fun VoiceLine(hub: Hub) {
     val line = when {
         hub.testingCpu -> "Testing the processor…"
         hub.hearingText.isNotEmpty() -> hub.hearingText
+        hub.sayAgain -> SAY_AGAIN
+        hub.listening && hub.hearsOnline -> "Listening, with Google over the internet… tap stop when you're done, or just pause."
         hub.listening -> "Listening… tap stop when you're done, or just pause."
         hub.transcribing -> "Turning your words into text…"
         hub.speaking -> "Speaking… tap stop to end it."

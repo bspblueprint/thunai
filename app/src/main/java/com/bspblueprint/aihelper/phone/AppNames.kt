@@ -57,11 +57,18 @@ object AppNames {
         // a whole word of the name: "Maps" for "Google Maps"
         val words = name.lowercase().split(Regex("\\W+")).filter { it.isNotEmpty() }
         pick(apps.filter { a -> val w = a.label.lowercase().split(Regex("\\W+")); words.all { it in w } }.distinctBy { it.id })?.let { return it }
+        // it sounds the same: "cloud duet" for "Claude Duet". Only for long names, because short ones sound like too many things
+        if (want.length >= 8) apps.filter { a -> plain(a.label).let { it.length >= 8 && it[0] == want[0] && off(want, it) <= 4 && sounds(it) == sounds(want) } }.distinctBy { it.id }.singleOrNull()?.let { return Found.One(it) }
         // misheard: "you tub", "whats up"
         if (want.length >= 4) {
             val near = apps.map { it to off(want, plain(it.label)) }.filter { (a, d) -> d <= if (minOf(want.length, plain(a.label).length) >= 7) 2 else 1 }.sortedBy { it.second }
             if (near.isNotEmpty()) return Found.Ask(near.filter { it.second == near[0].second }.map { it.first }.distinctBy { it.id }.take(4))
         }
+        // further off, "clone duet", but one of its words is right and the rest begins alike: that is only asked
+        if (words.size >= 2) apps.filter { a ->
+            val w = a.label.lowercase().split(Regex("\\W+")).filter { it.isNotEmpty() }
+            w.size == words.size && w.indices.any { w[it] == words[it] && w[it].length >= 4 } && w.indices.all { w[it] == words[it] || w[it].take(2) == words[it].take(2) && off(w[it], words[it]) <= 4 }
+        }.distinctBy { it.id }.singleOrNull()?.let { return Found.Ask(listOf(it)) }
         return Found.None
     }
 
@@ -83,6 +90,9 @@ object AppNames {
         val found = find(request(t)?.name ?: t, asked)
         return (found as? Found.One)?.app ?: (found as? Found.Ask)?.apps?.singleOrNull()
     }
+
+    /** The consonants, those that sound alike as one. */
+    private fun sounds(s: String) = s.replace("ck", "k").replace("ph", "f").map { when (it) { 'c', 'q' -> 'k'; 'z' -> 's'; 'd' -> 't'; 'b' -> 'p'; 'w' -> 'v'; else -> it } }.filter { it !in "aeiouyh" }.joinToString("")
 
     /** How many letters differ. */
     private fun off(a: String, b: String): Int {

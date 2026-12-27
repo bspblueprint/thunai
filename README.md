@@ -81,9 +81,11 @@ Thunai looks for new versions by itself; you find them in **Settings › About**
 
 ## What is sent
 
-**Stays on the phone:** your chats, notes, photos, voice, lists, contacts and calendar. The AI never uses the internet.
+**Stays on the phone:** your chats, notes, photos, lists, contacts and calendar. The AI never uses the internet.
 
 **Is sent, only when a question needs it:** a few search words, such as a town, a company, or a city for the gold rate. They go to Wikipedia, Google News, Open-Meteo, Bhavflow, Yahoo Finance, Screener.in, MFapi.in or Frankfurter. The answer shows what was sent. You can switch this off in **Settings › Internet**.
+
+**Your voice:** on a Pixel it stays on the phone. On phones without a speech engine of Google's own, what you say goes to Google while Thunai listens and there is internet, because Google gets more words right. The live chat says so at its top. Switch it off in **Settings › Speech to text**, and Thunai's own hears you, as it does without internet. More in [Google's speech to text](docs/google-speech.md).
 
 **Only if you choose it:**
 
@@ -106,6 +108,7 @@ The whole list: [What is sent](docs/what-is-sent.md)
 
 - [Models](docs/models.md): the AI model, speed, memory, "The command list" and the self-test
 - [Voice](docs/voice.md): the voices, the live chat, "Speech to text" and "Tamil", with what was measured
+- [Google's speech to text](docs/google-speech.md): who hears you on which phone, and what happens when it fails
 - [Everyday things](docs/everyday.md): calendar, alarms, lists, notes, calls, the assistant button, the processor
 - [English and maths](docs/learning.md): corrections, practice talks, maths step by step, sums
 - [Money](docs/money.md): gold, shares, investing, the shares you own

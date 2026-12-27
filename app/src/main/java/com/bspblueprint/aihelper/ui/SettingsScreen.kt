@@ -121,7 +121,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
     }
     SettingsPart.Voice -> hub.tongues?.let { t -> if (t.isEmpty()) "Needs attention" else "Reads " + t.joinToString(" and ") { it.title } } ?: "Starting…"
     SettingsPart.Speech -> when (val v = hub.voice) {
-        VoiceState.Ready -> (if (hub.tamilReady) "Hears English and Tamil" else "Hears English") + (hub.tamilDownload?.let { ". Downloading Tamil ${it.percent}%" } ?: "")
+        VoiceState.Ready -> (if (hub.tamilReady) "Hears English and Tamil" else "Hears English") + (if (hub.sendsVoice) ", with Google when online" else "") + (hub.tamilDownload?.let { ". Downloading Tamil ${it.percent}%" } ?: "")
         VoiceState.Off -> "Not downloaded"
         is VoiceState.Downloading -> "Downloading ${v.percent}%"
         is VoiceState.Problem -> "Needs attention"
@@ -318,7 +318,8 @@ private fun InternetPage(hub: Hub) {
         ToggleRow("Look things up online", "Weather, prices, money rates, news and facts. Every answer names its source.", web) { web = it; hub.store.useWeb = it }
     }
     Section("Privacy", "No cloud AI is used. As with any website, the services Thunai looks things up at see your internet address." + if (hub.tamilVoices.any { it.name == hub.tamilVoice && it.online }) " The Tamil voice you picked needs internet: what it reads aloud is sent to its maker." else "") {
-        InfoRow("Never sent", "Your chats, notes, voice, logs and location")
+        InfoRow("Never sent", if (hub.sendsVoice) "Your chats, notes, logs and location" else "Your chats, notes, voice, logs and location")
+        if (hub.sendsVoice) InfoRow("Your voice", "Goes to Google while Thunai listens and there is internet. To keep it on this phone, pick \u201cOnly Thunai's own\u201d under Speech to text.")
         MoreRow("What is sent", "Only the search words of that question") { SOURCES.forEach { (what, where) -> Column { Text(what, style = MaterialTheme.typography.bodyMedium); Note(where) } } }
     }
 }

@@ -44,11 +44,12 @@ class HearingTest {
             "Write a device three node for a G P I O LED." to "Write a device tree node for a GPIO LED.",
             "Open You Tube" to "Open YouTube",
             "Open what's app." to "Open WhatsApp.",
+            "how do I check the kennel log for an I2 Sierra" to "how do I check the kernel log for an I2C error", "scan the I2 C bus" to "scan the I2C bus",
         ).forEach { (heard, right) -> assertEquals(right, HeardText.fix(heard)) }
     }
 
     @Test fun ordinaryTalkStaysAsItIs() {
-        listOf("Can you boot Linux from an SD card?", "The colonel retired last year.", "What is up with my board?", "I see two choices.", "A. B. is a name", "Did you get my message?").forEach { assertEquals(it, HeardText.fix(it)) }
+        listOf("Can you boot Linux from an SD card?", "The colonel retired last year.", "What is up with my board?", "I see two choices.", "The kennel is clean", "A. B. is a name", "Did you get my message?").forEach { assertEquals(it, HeardText.fix(it)) }
         assertEquals("", HeardText.fix("[BLANK_AUDIO] (music)"))
     }
 }

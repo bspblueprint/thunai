@@ -18,6 +18,8 @@ class Daily(private val app: Context) {
     private var trial = Lists(null)
     private val contacts = Contacts(app)
     private val phone = PhoneControl(app)
+    /** The contacts, if they may be read. They only help to tell which name was heard. */
+    fun contactsIfAllowed() = if (contacts.allowed()) contacts.all() else emptyList()
 
     /** How it is just now. [testing]: only say what it would be, with made-up lists and contacts. [last]: what was said last in the chat, and [sent] what the model sees of it. */
     class Here(val testing: Boolean, val onScreen: Boolean, val last: String?, val sent: String?, val earlier: List<String>, val now: suspend () -> PhoneNow, val mayReadContacts: suspend (why: String) -> Boolean)

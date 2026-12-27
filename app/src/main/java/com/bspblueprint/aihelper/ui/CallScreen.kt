@@ -64,9 +64,10 @@ fun CallScreen(hub: Hub) {
     val screen = LocalContext.current as? Activity
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
-    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + if (it.isEmpty()) "" else ": $it" } ?: "Live chat · offline") {
+    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + (if (it.isEmpty()) "" else ": $it") + if (hub.hearsOnline) " · Google hears you, online" else "" } ?: liveTitle(hub)) {
         // called with the assistant button before they were there
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
+        HearsNote(hub)
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
         hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
@@ -86,6 +87,20 @@ fun CallScreen(hub: Hub) {
         // there isn't room for both
         if (cards.isEmpty() && plan == null && review == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
     }
+}
+
+internal const val SAY_AGAIN = "The internet broke off. Please say that again."
+
+/** Where the words are turned into text. */
+internal fun liveTitle(hub: Hub) = if (hub.hearsOnline) "Live chat · Google hears you, online" else "Live chat · offline"
+
+/** What has to be known about Google's app while that listens. */
+@Composable
+internal fun HearsNote(hub: Hub) {
+    val small = MaterialTheme.typography.bodySmall
+    if (hub.sayAgain) Text(SAY_AGAIN, style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+    // it has to know the language before it listens
+    else if (hub.hearsOnline && hub.tamilReady && hub.speaks == Speaks.Auto) Text("Google hears English now. To speak Tamil, tap Auto.", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 }
 
 /** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Android 12 and later ask it of the app that hears, too -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <application>
+        <!-- answers as Google's speech to text would, see StandInSpeech.java -->
+        <service android:name="com.bspblueprint.aihelper.StandInSpeech" android:exported="true">
+            <intent-filter><action android:name="android.speech.RecognitionService" /></intent-filter>
+        </service>
+    </application>
+</manifest>
