@@ -126,9 +126,10 @@ class VoiceOnPhoneTest {
         inst.runOnMainSync { hub.stop() }
         waitFor("stopped", 2) { !hub.speaking }
 
-        // the app is opened again with this chat: the model reads it before anyone asks
-        inst.runOnMainSync { hub = Hub(app) }
-        waitFor("model again", 200) { hub.model == ModelState.Ready }
+        // the app is closed and opened again, and this chat is opened from the list: the model reads it before anyone asks
+        val id = hub.chatId; val said = hub.messages.size
+        inst.runOnMainSync { hub = Hub(app); hub.openChat(id) }
+        waitFor("model and chat again", 200) { hub.model == ModelState.Ready && hub.messages.size == said }
         val chat = Prompt.build(hub.messages.toList(), "Thanks. And what is a device tree overlay?")
         Thread.sleep(1000) // the reading has begun
         val r = Llm.chat(Models.GEMMA.slot, chat, 1, 0f) { true }
