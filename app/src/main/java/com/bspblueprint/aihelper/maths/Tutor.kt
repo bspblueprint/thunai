@@ -14,8 +14,11 @@ object Tutor {
         if (q.length !in 3..420) return null
         val say = Say(isTamil(q))
         // a wrong step here would be a mistake of the app: then the model answers
-        return runCatching { signs(q, say) ?: SolveWords(q, say).solve() }.getOrNull()
+        return runCatching { signs(Readings.signs(q) ?: q, say) ?: SolveWords(q, say).solve() }.getOrNull()
     }
+
+    /** Whether the words around a problem in signs only ask for its answer. */
+    internal fun onlyMaths(words: String) = Regex("[\\p{L}\\p{M}]+").findAll(words.lowercase()).all { it.value.length == 1 || it.value == "stepwise" || it.value in common }
 
     // ---------- problems in signs ----------
 
