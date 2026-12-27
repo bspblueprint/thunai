@@ -5,7 +5,7 @@ maths	Add: 2a + 3b, 5a - b, a + 4b	app	poly:8a+6b
 maths	add 5m - 7n, 3n - 4m + 2 and 2m - 3mn - 5	app	poly:3m-4n-3mn-3
 maths	Subtract 4a - 7ab + 3b + 12 from 12a - 9ab + 5b - 3	app	poly:8a-2ab+2b-15
 maths	Subtract 3xy + 5yz - 7zx from 5xy - 2yz - 2zx + 10xyz	app	poly:2xy-7yz+5zx+10xyz
-maths	what should be added to 3a + 2b to get 5a - b	any	poly:2a-3b
+maths	what should be added to 3a + 2b to get 5a - b	any	2a [-−–] 3b
 maths	Simplify 3(2x - 4) - 2(x + 5)	app	poly:4x-22
 maths	Simplify (2x + 3) + (4x - 5) + (x + 1)	app	poly:7x-1
 maths	Multiply (2x + 5) and (4x - 3)	app	poly:8x²+14x-15

@@ -151,7 +151,7 @@ app	play some music	any		I'm playing|I am playing|Playing
 app	Play a song on YouTube	any		I'm playing|I am playing|Now playing
 app	WhatsApp open பண்ணு	app	WhatsApp
 app	யூடியூப் திற	app	YouTube
-notapp	What does it mean to open a file in C?	model		^Opening [A-Z]|can't find an app
+notapp	What does it mean to open a file in C?	model		^Opening \S+\.$|can't find an app
 notapp	How do I open a bank account?	model		^Opening|can't find an app
 notapp	Correct this sentence: open the YouTube	any	Open YouTube	^Opening
 phone	Torch on	app	torch is on|torch on

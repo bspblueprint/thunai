@@ -76,6 +76,11 @@ class Talk {
             Net.asked.clear(); Llm.calls.clear()
             // the way is the same as for a spoken or typed question; Tamil in the live chat has a way of its own, marked with @
             val spokenTamil = q.startsWith("@"); if (spokenTamil) q = q.drop(1)
+            if (System.getenv("OWN") != null) {
+                com.bspblueprint.aihelper.Store(app).useWeb = false
+                val own = GlobalScope.async { runCatching { hub.ownAnswer(q, !goesOn, !goesOn && !newChat) }.getOrElse { "ERROR $it" } }; pump(own)
+                out.println(JSONObject().put("line", line).put("q", q).put("got", own.getCompleted() ?: JSONObject.NULL).put("web", com.bspblueprint.aihelper.web.WebQuestion.of(q, emptyList()) != null)); continue
+            }
             val had = if (goesOn) hub.messages.size else 0; val t0 = System.nanoTime(); var error = ""
             val job = GlobalScope.async { try { hub.testOneNow(SelfTest.Question("", q, "", newChat = !goesOn, tamil = spokenTamil) { true }) } catch (e: Throwable) { error = "$e"; val w = StringWriter(); e.printStackTrace(PrintWriter(w)); System.err.println(w); null } }
             pump(job)
