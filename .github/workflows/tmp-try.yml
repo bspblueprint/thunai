@@ -4,10 +4,24 @@ permissions: { contents: read, actions: read }
 jobs:
   try:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
+    env: { AIHELPER_TEST_PHONE: "true" }
     steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" "ndk;27.2.12479018" > /dev/null
+          tools/get-libs.sh; tools/gradle.sh assembleDebugAndroidTest
       - uses: actions/download-artifact@v4
         with: { name: Thunai-phone-test, path: phone, run-id: 52080911996, github-token: "${{ github.token }}" }
+      - name: One key for both
+        run: |
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk phone/test.apk
+          b="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
+          keytool -genkeypair -keystore k.p12 -storetype PKCS12 -storepass throwaway -alias k -keyalg RSA -validity 9 -dname CN=try
+          for f in app test; do "$b/apksigner" sign --ks k.p12 --ks-pass pass:throwaway phone/$f.apk; done
       - name: Start Android 15
         run: |
           sudo chmod 666 /dev/kvm
@@ -28,9 +42,4 @@ jobs:
           adb shell dumpsys package com.google.android.as | grep -i "INTERNET\|sharedUser" | head || true
           adb shell cmd appops get $p.test RECORD_AUDIO; adb shell cmd appops get $p RECORD_AUDIO
           run() { echo "=== $1"; adb logcat -c; timeout 150 adb shell am instrument -w -e class $p.GoogleOnPhoneTest $t | grep -E "^[0-9]\)|^OK|Tests run|Error:"; adb logcat -d | grep -iE "PermissionChecker|AppOps.*(RECORD|aihelper)|RecognitionService|SpeechRecogn|on the phone:|AiHelperTest.*google:|StandIn" | tail -50 | cut -c1-330; }
-          run "as it is"
-          adb shell cmd appops get $p.test RECORD_AUDIO; adb shell cmd appops get $p RECORD_AUDIO
-          adb shell cmd appops set --uid $p.test RECORD_AUDIO allow; run "the test app always"
-          adb shell cmd appops set --uid $p RECORD_AUDIO allow; run "both always"
-          adb shell cmd appops set --uid $p.test RECORD_AUDIO foreground; adb shell cmd appops set --uid $p RECORD_AUDIO foreground
-          (sleep 4; adb shell am start -n $p/.MainActivity) & run "with the screen"
+          run "as it is"; run "again"

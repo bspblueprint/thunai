@@ -1,6 +1,8 @@
 package com.bspblueprint.aihelper;
 
+import android.content.ContextParams;
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.HandlerThread;
@@ -30,6 +32,8 @@ public class StandInSpeech extends RecognitionService {
 
     @Override protected void onStartListening(Intent ask, Callback to) {
         final int me = ++now;
+        // as Google's do: from Android 13 on, a service that doesn't say for whom it hears is refused the microphone
+        if (Build.VERSION.SDK_INT >= 31) createContext(new ContextParams.Builder().setNextAttributionSource(to.getCallingAttributionSource()).build());
         final ParcelFileDescriptor sound = ask.getParcelableExtra("android.speech.extra.AUDIO_SOURCE");
         final String language = ask.getStringExtra("android.speech.extra.LANGUAGE");
         final ArrayList<String> hints = ask.getStringArrayListExtra("android.speech.extra.BIASING_STRINGS");
