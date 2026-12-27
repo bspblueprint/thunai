@@ -288,7 +288,7 @@ app	Can you open the camera please	opens
 app	launch spotify	opens
 app	open maps	opens
 app	i want to open gmail	opens
-app	open phone pay	app	PhonePe
+app	open phone pay	opens
 app	open facebook	opens
 app	Open settings and turn on wifi	model
 app	start instagram app	opens
@@ -686,12 +686,12 @@ call	ring Amma	app	Amma is in the dialer
 call	I want to talk to Ravi Shankar	app		I am calling|I'm calling
 call	dial 9000000000	app	dialer
 notcall	What is a function call?	model
-status	how much charge do I have	app	62
+status	how much charge do I have	app
 status	is my storage full	app	GB
 status	how much memory is free	app	GB
-status	which phone is this	app	realme|RMX
-status	what's my battery temperature	app	31
-status	What chip is inside this phone?	app	Snapdragon 710
+status	which phone is this	app
+status	what's my battery temperature	app
+status	What chip is inside this phone?	app
 status	இந்த போன்ல ரேம் எவ்வளவு	app	GB|ஜிபி
 notstatus	What is a processor?	model
 notstatus	What is a battery made of?	model

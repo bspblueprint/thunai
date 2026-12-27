@@ -182,7 +182,7 @@ class ClockOnPhoneTest {
             Thread.sleep(500)
             ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM") { press("permission_allow_button", "Allow") }.let { assertTrue(it, "nothing is added" in it) }
         }
-        // a calendar that is only on the phone doesn't count: Karuna's phone had no Google calendar, and the task would have seemed lost
+        // a calendar that is only on the phone doesn't count: a user's phone had no Google calendar, and the task would have seemed lost
         calendar("Phone", CalendarContract.ACCOUNT_TYPE_LOCAL)
         ask(h, "Remind me to call the bank ${tomorrow()} at 5 PM").let { assertTrue(it, "no Google calendar on this phone, so nothing is added" in it) }
         // the test phone may not have Google's app
@@ -191,7 +191,7 @@ class ClockOnPhoneTest {
         if (there) { Thread.sleep(2000); back() }
         assertEquals("nothing was added", 0, app.contentResolver.query(Events.CONTENT_URI, arrayOf(Events._ID), null, null, null)!!.use { it.count })
 
-        // five Google calendars, as on Karuna's phone: holidays and birthdays can only be read, two are shared, one is the account's own
+        // five Google calendars, as on a user's phone: holidays and birthdays can only be read, two are shared, one is the account's own
         val me = "someone@example.com"
         calendar(me, "com.google", "holidays", Calendars.CAL_ACCESS_READ); calendar(me, "com.google", "birthdays", Calendars.CAL_ACCESS_READ); calendar(me, "com.google", "family"); calendar(me, "com.google", "team", Calendars.CAL_ACCESS_EDITOR)
         val google = calendar(me, "com.google")

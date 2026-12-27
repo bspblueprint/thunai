@@ -66,6 +66,8 @@ sealed interface Ex {
     }
 
     private class Reader(val s: String) {
+        // each is looked for at the start of what is left. "\\G" does the same on a server, but Android 11 takes it for the start of the whole text, and 5/6 ÷ 2/3 became 5/6 ÷ 2 ÷ 3
+        private val mixed = Regex("^\\s+(\\d+)/(\\d+)(?![\\d.])"); private val under = Regex("^/(\\d+)(?![\\d.])")
         var at = 0
         private fun skip() { while (at < s.length && s[at].isWhitespace()) at++ }
         private fun next(): Char? { skip(); return s.getOrNull(at) }
@@ -110,12 +112,12 @@ sealed interface Ex {
             if (c.isDigit() || c == '.') {
                 val whole = digits()
                 // 2 1/2 is two and a half
-                Regex("\\G\\s+(\\d+)/(\\d+)(?![\\d.])").find(s, at)?.let { m ->
-                    if ('.' !in whole) { at = m.range.last + 1; return Num(Exact.read(whole)!! + (Exact.read(m.groupValues[1] + "/" + m.groupValues[2]) ?: fail()), mixed = true) }
+                mixed.find(s.substring(at))?.let { m ->
+                    if ('.' !in whole) { at += m.value.length; return Num(Exact.read(whole)!! + (Exact.read(m.groupValues[1] + "/" + m.groupValues[2]) ?: fail()), mixed = true) }
                 }
                 // 3/4 written close together is one number
-                Regex("\\G/(\\d+)(?![\\d.])").find(s, at)?.let { m ->
-                    if ('.' !in whole) { at = m.range.last + 1; return Num(Exact.read(whole + m.value) ?: fail()) }
+                under.find(s.substring(at))?.let { m ->
+                    if ('.' !in whole) { at += m.value.length; return Num(Exact.read(whole + m.value) ?: fail()) }
                 }
                 return Num(Exact.read(whole) ?: fail(), '.' in whole)
             }

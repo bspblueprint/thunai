@@ -21,7 +21,7 @@ class CallTalkTest {
     )
 
     @Test fun leavesTheRestAlone() = all(*listOf(
-        "Call a function in C", "call the function", "How do I call a function?", "call me Karuna", "call it a day", "What is a call stack?", "call probe", "call main()", "phone number of ITC", "Which phone is better?", "Remind me to call mom", "ring buffer", "call Ravi tomorrow at 5", "call Ravi and tell him I am late", "a system call", "call him", "Correct this: I calling Ravi yesterday", "phone battery", "The call was dropped", "call printf from the kernel",
+        "Call a function in C", "call the function", "How do I call a function?", "call me Kumar", "call it a day", "What is a call stack?", "call probe", "call main()", "phone number of ITC", "Which phone is better?", "Remind me to call mom", "ring buffer", "call Ravi tomorrow at 5", "call Ravi and tell him I am late", "a system call", "call him", "Correct this: I calling Ravi yesterday", "phone battery", "The call was dropped", "call printf from the kernel",
     ).filter { it != "phone battery" }.map { it to null }.toTypedArray())
 
     private val book = listOf(PhoneNumber("Amma", "98400 11111", "mobile"), PhoneNumber("Amma New", "98400 22222", "mobile"), PhoneNumber("Appa", "+91 98400 33333", "mobile"), PhoneNumber("Appa", "9840033333", "mobile"), PhoneNumber("Ravi Kumar", "98400 44444", "mobile"), PhoneNumber("Ravi S", "98400 55555", "mobile"),
