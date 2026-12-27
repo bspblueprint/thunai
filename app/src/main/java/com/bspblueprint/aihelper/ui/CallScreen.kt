@@ -1,5 +1,7 @@
 package com.bspblueprint.aihelper.ui
 
+import com.bspblueprint.aihelper.voice.GoogleWay
+import android.os.Build
 import android.app.Activity
 import android.os.SystemClock
 import androidx.compose.foundation.ScrollState
@@ -64,10 +66,11 @@ fun CallScreen(hub: Hub) {
     val screen = LocalContext.current as? Activity
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
-    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + (if (it.isEmpty()) "" else ": $it") + if (hub.hearsOnline) " · Google hears you, online" else "" } ?: liveTitle(hub)) {
+    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + (if (it.isEmpty()) "" else ": $it") + if (hub.hearsOnline) " · Google hears you, online" else "" } ?: liveTitle(hub), by = hub.heardBy) {
         // called with the assistant button before they were there
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         HearsNote(hub)
+        GoogleEnglishOffer(hub)
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
         hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
@@ -103,9 +106,19 @@ internal fun HearsNote(hub: Hub) {
     else if (hub.hearsOnline && hub.tamilReady && hub.speaks == Speaks.Auto) Text("Google hears English now. To speak Tamil, tap Auto.", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 }
 
+/** On a phone where Google's English can be had and isn't there yet: it is what keeps Google's from hearing. */
+@Composable
+internal fun GoogleEnglishOffer(hub: Hub) {
+    val g = hub.google
+    if (!hub.useGoogle || g.way != GoogleWay.OnPhone || g.hears || Build.VERSION.SDK_INT < 33) return
+    val percent = g.getting
+    if (percent != null) Text("Downloading Google's English: $percent%", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    else if (g.packs?.let { it.of("en") == null && it.better("en") != null } == true) TextButton(onClick = { g.download("en") }) { Text("Get Google's English") }
+}
+
 /** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */
 @Composable
-internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, title: String = "Live chat · offline", note: @Composable () -> Unit = {}) {
+internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, title: String = "Live chat · offline", by: String? = null, note: @Composable () -> Unit = {}) {
     val type = MaterialTheme.typography
     // the words of the last question stay on the screen until new ones come
     val before = remember(phase) { heard }
@@ -144,6 +157,7 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
             // a place of its own, so that the robot doesn't move when the words come; larger text gets more of it
             Column(Modifier.weight((0.6f * LocalDensity.current.fontScale).coerceIn(0.6f, 1.1f)).fillMaxWidth().padding(vertical = 16.dp).verticalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
                 if (heard.isNotEmpty()) Text("You: $heard", style = type.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                if (heard.isNotEmpty() && by != null) Text(by, style = type.labelSmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center)
                 if (reply.isNotEmpty()) Text(reply.replace(Regex("```[\\s\\S]*?(```|$)"), "[command on screen]").takeLast(220), style = type.bodyLarge, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
             }
             note()

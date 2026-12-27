@@ -20,7 +20,7 @@ Type it, tap the microphone, or tap the robot and just talk.
 **Your day**
 
 - "What's my day?" or "இன்னைக்கு என்ன மீட்டிங் இருக்கு"
-- "Set an alarm for 6 AM" or "காலை 6 மணிக்கு அலாரம் வை"
+- "Set an alarm for 6 AM" or "காலை 6 மணிக்கு அலாரம் வை", and "Turn off the 6 AM alarm"
 - "Remind me to call the bank tomorrow at 5 PM"
 - "Add milk to my shopping list"
 - "Remember that the spare key is with Ravi", and weeks later "Who has the spare key?"

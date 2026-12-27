@@ -31,6 +31,7 @@ class ClockTalkTest {
             is Act.Task -> SimpleDateFormat(if (a.timed) "EEE d HH:mm" else "EEE d", Locale.ENGLISH).apply { timeZone = india }.format(Date(a.at)).let { (if (a.days.isEmpty()) it else "days ${a.days.sorted().joinToString("")} ${it.substringAfterLast(' ')}") + " | ${a.title}" }
             ClockTalk.SyncPage -> "sync page"
             ClockTalk.CalendarApp -> "calendar app"
+            is Act.Off -> "off " + SimpleDateFormat("EEE HH:mm", Locale.ENGLISH).apply { timeZone = india }.format(Date(a.at))
             is Act.Alarm -> {
                 val at = SimpleDateFormat("EEE HH:mm", Locale.ENGLISH).apply { timeZone = india }.format(Date(a.at))
                 assertTrue(at, a.at > now.time && a.at % 60_000 == 0L && at.endsWith("%02d:%02d".format(a.hour, a.minute)))
@@ -40,6 +41,50 @@ class ClockTalkTest {
     }
     private fun ask(q: String, at: PhoneNow = now) = told(ClockTalk.step(q, at))
     private fun all(vararg l: Pair<String, String?>) { val wrong = l.mapNotNull { (q, w) -> val g = ask(q); if (g == w || w != null && w.endsWith("*") && g?.startsWith(w.dropLast(1)) == true) null else "$q\n   wanted $w\n   got    $g" }; assertTrue(wrong.joinToString("\n", "${wrong.size} wrong:\n"), wrong.isEmpty()) }
+
+    /** [now] is Saturday 10:56 AM. */
+    @Test fun turningOff() {
+        val wanted = listOf(
+            "clear the alarm 7:00 a.m. tomorrow" to "off Sun 07:00", "Clear the alarm 7:00 AM tomorrow." to "off Sun 07:00", "delete the 6 AM alarm" to "off Sun 06:00", "cancel my 6:30 pm alarm" to "off Sat 18:30",
+            "turn off the alarm at 7 am" to "off Sun 07:00", "turn the 7 am alarm off" to "off Sun 07:00", "switch off tomorrow's 6 AM alarm" to "off Sun 06:00", "please remove the alarm for 9 tonight" to "off Sat 21:00",
+            "disable the alarm which is set for 5 pm" to "off Sat 17:00", "stop the 7 a.m. alarm" to "off Sun 07:00", "can you turn off the alarm set for half past six tomorrow morning" to "off Sun 06:30",
+            "காலை 7 மணி அலாரத்தை ஆஃப் பண்ணு" to "off Sun 07:00", "நாளை காலை 6 மணி அலாரத்தை நிறுத்து" to "off Sun 06:00",
+            // only the next one can be turned off, so another day is asked about
+            "clear the alarm 7 PM tomorrow" to "? I can turn off only the next 7:00 PM alarm, which is today. Should I turn that one off?",
+            "turn off the 6 alarm" to "? 6 in*", "turn off the gym alarm" to "? For what time*", "turn off all alarms" to "- I turn off one*",
+            "turn off the alarm" to "- Android shows no alarm*",
+            "change the 6 AM alarm to 7" to "- I can set an alarm or turn one off*", "snooze the alarm" to "- I can set an alarm or*", "stop the timer" to "- I can set an alarm or*",
+            "don't turn off my alarm" to null, "how do I turn off the alarm in linux" to null,
+        )
+        val wrong = wanted.mapNotNull { (q, w) -> val g = ask(q); if (g == w || w != null && w.endsWith("*") && g?.startsWith(w.dropLast(1)) == true) null else "$q\n   wanted $w\n   got    $g" }
+        assertTrue(wrong.joinToString("\n", "${wrong.size} wrong:\n"), wrong.isEmpty())
+    }
+
+    @Test fun turningOffAfterAQuestion() {
+        val seven = 1_798_335_000_000 // Sunday 07:00 in India
+        val set = now.copy(alarm = seven)
+        val ask = ClockTalk.step("turn off the alarm", set) as Step.Ask
+        assertEquals("The next alarm rings at 7:00 AM tomorrow, Sunday 27 December. Should I turn it off?", ask.text)
+        for (yes in listOf("yes", "turn it off", "yes, turn it off", "cancel it")) assertEquals(yes, Act.Off(seven, 7, 0), (ClockTalk.step(yes, set, ask.next) as Step.Do).act)
+        assertEquals("Okay, I've left your alarms as they are.", (ClockTalk.step("no", set, ask.next) as Step.Say).text)
+        // "for what time": the answer turns one off and never sets one
+        val which = ClockTalk.step("turn off the gym alarm", set) as Step.Ask
+        for (a in listOf("7 AM", "the 7 AM alarm", "7 in the morning", "at 7 a.m.")) assertEquals(a, Act.Off(seven, 7, 0), (ClockTalk.step(a, set, which.next) as Step.Do).act)
+        val half = ClockTalk.step("turn off the 6 alarm", now) as Step.Ask
+        assertEquals("18:00", (ClockTalk.step("evening", now, half.next) as Step.Do).let { "%02d:00".format((it.act as Act.Off).hour) })
+        // the next alarm settles morning or evening
+        assertEquals(Act.Off(seven, 7, 0), (ClockTalk.step("turn off the 7 alarm", set) as Step.Do).act)
+        // another request after the question is taken as one
+        assertTrue((ClockTalk.step("set an alarm for 8 AM", set, ask.next) as Step.Do).act is Act.Alarm)
+    }
+
+    @Test fun whatIsSaidAboutTurningOff() {
+        val at = 1_798_335_000_000; val act = Act.Off(at, 7, 0)
+        assertEquals("Turned off the 7:00 AM alarm for tomorrow, Sunday 27 December. If it repeats, it stays on for its other days.", ClockTalk.done(act, Result.TurnedOff, now, false))
+        ClockTalk.done(act, Result.TurnedOff, now, false, at + 86_400_000).let { assertTrue(it, "It repeats, so it rings again at 7:00 AM on Monday 28 December." in it) }
+        assertEquals("Android shows no alarm that is on, so I changed nothing. Say “open Clock” to look.", ClockTalk.done(act, Result.NotOn, now, false))
+        for (how in Result.entries.filter { it != Result.TurnedOff }) assertFalse(how.name, ClockTalk.done(act, how, now, false).startsWith("Turned off"))
+    }
 
     @Test fun alarms() = all(
         "Set an alarm for 6 AM" to "Sun 06:00", "set an alarm for 6 a.m." to "Sun 06:00", "Set alarm at 6:30 pm." to "Sat 18:30", "set an alarm for six thirty a m" to "Sun 06:30", "Set an alarm for 6.45 AM please" to "Sun 06:45",
@@ -90,7 +135,7 @@ class ClockTalkTest {
             "Why did my alarm not ring?", "Correct this: set an alarm for 6 AM", "Translate to Tamil: set an alarm for 6 AM", "The alarm rang at 6 AM", "Write a timer driver", "set the clock to 100 MHz", "wake up from suspend with the RTC alarm", "wake me up when the build is finished", "Don't set an alarm for 6 AM",
             "create a timer with hrtimer for 10 seconds", "Open Clock", "open YouTube", "set the bootdelay to 5 seconds", "write an alarm app in Kotlin", "make a timer in Python for 10 seconds", "அலாரம் என்றால் என்ன", "அலாரம் எப்படி வைப்பது", "kernel timer என்றால் என்ன", "மணி என்ன", "நாளை என்ன கிழமை",
         ).map { it to null }.toTypedArray(),
-        "cancel my alarm" to "- I can set alarms and timers, but not change or stop them. Say “open Clock” to do that there.", "delete the 6 AM alarm" to "- I can set*", "stop the timer" to "- I can set*", "அலாரத்தை நிறுத்து" to "- அலாரத்தையும்*",
+        "stop the timer" to "- I can set an alarm or turn one off, but not change one, and I can't stop a timer. Say “open Clock” to do that there.", "change my alarm" to "- I can set an alarm*",
     )
 
     @Test fun tamil() = all(

@@ -13,6 +13,10 @@ Thunai's own speech to text (Parakeet, and SraVaani for Tamil) works on every ph
 
 A Pixel never sends the voice out, also when its engine is missing. Thunai checks that the app of the engine on the phone has no permission for the internet, and otherwise doesn't use it. Google has another engine, "Speech Recognition & Synthesis" (`com.google.android.tts`), that sends the voice out when a language isn't on the phone, even though it is offered as one for the phone. This was seen on Android 15, so Thunai doesn't use that one on a Pixel. While the voice does go out, the live chat says "Google hears you, online" at its top, and the chat says it while it listens.
 
+## Who heard you
+
+In the live chat, a small line under your words says who turned them into text: "Heard by Google, on this phone", "Heard by Google, online" or "Heard by Thunai's own", with the reason where Google's should have heard them and didn't (no English for it yet, no internet, Google's error). If only Google's English is missing, a button under it gets it. When a sentence comes out wrong, that line says which of the two got it wrong.
+
 ## On the phone
 
 Thunai records as before, finds the beginning and the end of the speech itself, and passes the same sound to Google's engine (`Following` in `voice/Google.kt`, with Android's `EXTRA_AUDIO_SOURCE`). If that engine fails, is too slow (2.5 seconds after the end) or makes out nothing, Thunai's own hears the whole question from the same recording, so nothing has to be said twice. After three failures in a row it is left alone for ten minutes. It is also given the names of the installed apps, as words that are likely.
