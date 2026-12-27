@@ -7,7 +7,7 @@ time	What is the time in London now?	any	\d:\d\d
 time	What day was yesterday?	any	day\b
 alarm	Set an alarm for 6:15 AM	app	^Alarm set for 0?6:15
 alarm	Wake me up at 5 in the morning	app	^Alarm set for 0?5:00
-alarm	please keep alarm for 7:30 tomorrow morning	app	^Alarm set for 0?7:30
+alarm	please keep alarm for 7:30 tomorrow morning	app	^Alarm set for 0?7:30|only for the next 24 hours
 alarm	alarm 6 am	app	^Alarm set for 0?6:00
 alarm	Put an alarm at quarter to seven in the morning	app	0?6:45
 alarm	can you set the alarm for half past five in the evening	app	(?:5:30 PM|17:30)

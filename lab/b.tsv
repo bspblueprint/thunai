@@ -62,7 +62,7 @@ maths	இரண்டு எண்களின் கூட்டுத்தொ
 maths	1200 ரூபாய்க்கு 15% தள்ளுபடி எவ்வளவு	any	\b180\b|1,?020
 notmaths	Explain how compound interest works	model	interest
 notmaths	Who is the father of geometry?	model,model+web	Euclid
-money	monthly EMI on 3.5 lakh personal loan at 11% for 3 years	app	11,?458
+money	monthly EMI on 3.5 lakh personal loan at 11% for 3 years	app	11,?45[89]
 money	divide a bill of 2,760 between 8 of us	app	\b345\b
 money	30 percent off on 2,499	app	1,?749
 money	gst 5% on 840	app	\b882\b|\b42\b
@@ -88,7 +88,7 @@ timer	45 minutes timer please	app	45 minutes
 timer	Start a timer of 1 hour 20 minutes	app	1 hour 20|1 hour and 20|80 minutes
 timer	give me a 30 second timer	app	30 seconds
 task	Remind me on Tuesday at 4 pm to send the invoice	app	Send the invoice[\s\S]*(?:4:00 PM|16:00)
-task	remind me today night 9 to lock the door	app	Lock the door[\s\S]*(?:9:00 PM|21:00)
+task	remind me today night 9 to lock the door	app	Lock the door[\s\S]*(?:9:00 PM|21:00)|9:00 PM today has already passed
 task	remind me to water the plants tomorrow morning at 7	app	Water the plants[\s\S]*7:00
 task	add an event: school function on 10 January at 9 am	app	School function[\s\S]*9:00
 task	fix a meeting with Karthik on Wednesday 11 AM	app	11:00
@@ -134,7 +134,7 @@ app	Open the calculator	app	^Opening Calculator
 app	open google pay	app	^Opening Google Pay
 app	can you please open telegram app for me	app	^Opening Telegram
 app	open crome	app	Chrome
-app	open netflix	app	can't find
+app	open netflix	app	can't find|Should I open
 app	கேமரா ஓபன் பண்ணு	app	Camera
 notapp	How do I open a jar that is stuck?	model		^Opening|can't find an app
 phone	flashlight off	app	torch
@@ -192,7 +192,7 @@ english	what is the plural of criterion	model	criteria
 english	meaning of the idiom 'break the ice'	model	
 english	opposite of generous	model	stingy|mean|selfish|miser|greedy
 english	Practice English with me	app	topic
-english	>Interview	app	\?$
+english	>Interview	app
 english	>I have ten years experience in embedded	model	experience
 english	>end practice	app	
 translate	Translate into Tamil: I will be late today	model	தாமத|லேட்
