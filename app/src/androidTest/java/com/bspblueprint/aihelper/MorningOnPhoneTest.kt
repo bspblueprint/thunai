@@ -103,7 +103,7 @@ class MorningOnPhoneTest {
 
         // the model doesn't see any of it, and the log doesn't have it
         val seen = Prompt.turns(h.messages.toList(), "What is a quokka?").joinToString("\n") { it.text }
-        assertFalse(seen, "Piano" in seen || "Quokka fair" in seen); assertTrue(CalendarTalk.UNSEEN in seen)
+        assertFalse(seen, "Piano" in seen || "Quokka fair" in seen || CalendarTalk.UNSEEN in seen || "Am I free" in seen)
         shell("logcat -d").let { log -> for (w in listOf("Quokka fair", "Piano lesson", "Lake Road")) assertFalse("$w is in the log", w in log) }
         inst.runOnMainSync { h.newChat() }
     }

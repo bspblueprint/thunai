@@ -61,6 +61,7 @@ object ListTalk {
     private const val ONLIST = "(?:on|in|to|onto|into|from) $THE$NAME$LIST"
     /** "Is milk on my list?", "milk is already on my list", "did you add milk to the list?" */
     private val has = listOf(
+        r("^$POLITE${ASKS}there(?:'s| is| are) (?:already |also )?(.+?) ${IS}$ONLIST(?: (?:already|too|also|now|there|or not))*$"),
         r("^$POLITE$ASKS(?:is|are) (?:there )?(.+?) ${IS}$ONLIST(?: (?:already|too|also|now|there|or not))*$"),
         r("^$POLITE${ASKS}(?:do i|do we|did i|did you|did we|have i|have you|have we|has|had i)(?: already| also)? (?:have |has |got |add(?:ed)? |put |write |written |include[d]? |keep |kept )+(.+?) ${IS}$ONLIST(?: (?:already|too|also|now|there|yet|or not))*$"),
         r("^$POLITE$ASKS(?:already |also )?(.+?) (?:is|are|was|were) (?:not )?${IS}$ONLIST(?: (?:already|too|also|now|there|only|or not))*$"),

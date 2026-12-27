@@ -853,7 +853,7 @@ class Hub(private val app: Application) {
     /** Hands [said] to [does], one wish at a time. What is left for the model, or null when all is done. */
     private suspend fun begin(said: String, aloud: Boolean, does: suspend (String) -> Boolean): String? {
         val q = goesOn(said)
-        // "Remember that my exam is on Feb 2. When is my exam?" is something to keep, and then a question
+        // "Remember that my exam is on 12 March. When is my exam?" is something to keep, and then a question
         val (first, second) = (if (Practice.of(messages.toList()) != null) null else NoteTalk.both(q)) ?: return if (does(q)) null else q
         if (!remember(first, aloud)) return if (does(q)) null else q
         speakJob?.join()

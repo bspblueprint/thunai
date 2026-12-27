@@ -102,9 +102,39 @@ class EverydayOnPhoneTest {
 
         // neither the model nor the log gets any of it
         val seen = Prompt.turns(h.messages.toList(), "Hello").joinToString("\n") { it.text }
-        assertFalse(seen, "0000000101" in seen || "On your shopping list: milk" in seen); assertTrue(Daily.LISTS in seen && Daily.CONTACTS in seen)
+        assertFalse(seen, "0000000101" in seen || "On your shopping list: milk" in seen || "Call Amma" in seen || Daily.LISTS in seen || Daily.CONTACTS in seen)
         shell("logcat -d").let { log -> for (w in listOf("0000000101", "Quillon", "shopping list: milk")) assertFalse("$w is in the log", w in log) }
         inst.runOnMainSync { h.newChat() }
+    }
+
+    /** What went wrong on a real phone on 27 December 2026, sentence by sentence. */
+    @Test fun wordsFromARealPhone() {
+        for (p in listOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR)) inst.uiAutomation.grantRuntimePermission(app.packageName, p)
+        inst.startActivitySync(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val h = (app as AiApp).hub
+        inst.runOnMainSync { h.newChat() }; h.remembered.clear()
+        fun says(q: String, vararg parts: String) = ask(h, q).also { a -> for (p in parts) assertTrue("$q: $a", p in a); assertEquals("no model for $q", "", h.messages.last().model) }
+
+        // a note and a question in one go: the note is kept, and the question answered from it
+        val n = h.messages.size; send(h, "Remember that my exam is on 12 March, then in a new chat, when is my exam?"); waitFor("both answers") { h.messages.size >= n + 4 }
+        assertTrue(h.messages[n + 1].text, h.messages[n + 1].text.startsWith("I'll remember: “My exam is on 12 March”.")); assertTrue(h.messages.last().text, h.messages.last().text.startsWith("You asked me to remember: “My exam is on 12 March”."))
+        inst.runOnMainSync { h.newChat() }
+        assertEquals("I heard only “When is my …”. What comes after that?", ask(h, "When is my")); says("exam", "You asked me to remember: “My exam is on 12 March”.")
+
+        // the list knows what is on it
+        assertEquals("Should I add milk to your shopping list?", ask(h, "We ran out of milk")); says("yes", "Added milk to")
+        assertEquals("Milk is already on your shopping list.", ask(h, "We ran out of milk")); says("Is milk on my shopping list?", "Yes, milk is on your shopping list."); says("Did you add milk?", "Yes, milk is on your shopping list."); assertEquals(1, Lists(file).all.single().items.size)
+
+        // the torch after the calendar, heard right and heard wrong
+        ask(h, "What's on my calendar today?"); assertTrue(h.messages.last().sent != null)
+        ask(h, "Torch on").let { assertTrue(it, it == "The torch is on." || it == "This phone has no torch." || "camera" in it) }
+        ask(h, "What's on my calendar today?"); assertEquals("Should I turn on the torch?", ask(h, "Dot on")); ask(h, "yes").let { assertTrue(it, it == "The torch is on." || it == "This phone has no torch." || "camera" in it) }; ask(h, "Torch off")
+        ask(h, "What's on my calendar today?"); says("Is that all?", "I can't answer that one about your calendar.")
+
+        // two readings, and three expressions
+        says("Solve x by 3, plus x plus 2 by 4, equals 5.", "1. x/3 + x + 2/4 = 5", "2. x/3 + (x + 2)/4 = 5", "Which one do you mean, 1 or 2?"); says("the second one", "**Answer: x = 54/7")
+        says("Add the following expressions:\n7xy + 5yz - 3zx, 4yz + 9zx - 4y, and -3xz + 5x - 2xy", "**Answer: 5xy + 3xz + 9yz + 5x - 4y**")
+        inst.runOnMainSync { h.newChat() }; h.remembered.clear()
     }
 
     @Test fun ticksAList() {

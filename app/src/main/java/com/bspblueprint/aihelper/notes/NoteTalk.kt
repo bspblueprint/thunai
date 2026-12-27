@@ -104,7 +104,7 @@ object NoteTalk {
     private val fact = r("\\b(?:is|are|was|will|has|have|at|on|in|costs?|due|expires?|called|likes?|lives?|needs?|parked|kept|put)\\b|[=:]|\\d")
 
     /**
-     * "Remember that my exam is on Feb 2, then in a new chat, when is my exam?" is two wishes in one go: the sentence to remember, and what comes after it. Null for one.
+     * "Remember that my exam is on 12 March, then in a new chat, when is my exam?" is two wishes in one go: the sentence to remember, and what comes after it. Null for one.
      * The first part is a whole request to remember by itself, so that nothing is taken for one that isn't.
      */
     fun both(question: String): Pair<String, String>? {

@@ -21,7 +21,7 @@ object Claims {
 
     private val things = listOf(
         Skill.Lists to "(?:(?:your|the|my|a) (?:[a-z]+ )?lists?\\b|shopping list|grocery list|ஷாப்பிங் லிஸ்ட|லிஸ்ட்)", Skill.Alarm to "(?:alarms?\\b|அலார)", Skill.Timer to "(?:timers?\\b|டைமர)", Skill.Reminder to "(?:reminders?\\b|remind you|நினைவூட்ட)",
-        Skill.Calendar to "(?:(?:your|the) (?:[a-z']+ )?(?:calendar|schedule|agenda|appointments?|meetings?)\\b|காலண்டர|காலெண்டர)", Skill.Torch to "(?:torch|flash ?light|டார்ச்)", Skill.Volume to "(?:(?:the|your) (?:[a-z]+ )?volume\\b)", Skill.Calls to "(?:your (?:phone )?contacts?\\b|phone calls?\\b)",
+        Skill.Calendar to "(?:(?:your|the) (?:phone(?:'s)? )?calendar\\b|your (?:[a-z']+ )?(?:calendar|schedule|agenda|appointments?|meetings?)\\b|காலண்டர|காலெண்டர)", Skill.Torch to "(?:torch|flash ?light|டார்ச்)", Skill.Volume to "(?:(?:the|your) (?:[a-z]+ )?volume\\b)", Skill.Calls to "(?:your (?:phone )?contacts?\\b|phone calls?\\b)",
         Skill.Notes to "(?:in (?:my |mind|memory)|(?:my|your) (?:memory|notes?)\\b|noted?\\b|remember|saved|நினைவில்|ஞாபக|குறித்து)",
     ).map { (s, w) -> s to r(w) }
     private const val DO = "access|ability|able|capab\\w*|see|read|check|view|set|add|create|keep|control|turn|switch|open|save|store|remember|make|call|manage|interact|modify|update"

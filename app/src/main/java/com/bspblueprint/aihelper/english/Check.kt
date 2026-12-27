@@ -114,6 +114,7 @@ object Check {
         return out
     }
 
+    private val timeFirst = "at in on by today yesterday tomorrow every last next after before this now sometimes usually daily tonight during".split(' ').toSet()
     private val once = "yesterday ago last earlier before when while once then after already since previously ended finally".split(' ').toSet()
     private val askedPast = Regex("\\b(?:did|was|were|yesterday|last (?:night|week|weekend|month|year|sunday))\\b", RegexOption.IGNORE_CASE)
 
@@ -125,10 +126,12 @@ object Check {
         if (same(said, right)) return right
         val a = tokens(said); val b = tokens(right); val ka = a.flatMap { it.keys }; val kb = b.flatMap { it.keys }
         val over = ka.any { it in once || Reasons.isPast(it) } || asked != null && askedPast.containsMatchIn(asked)
+        // "At night I watch a movie" is as right as "I watch a movie at night"
+        if (ka.size == kb.size && ka.firstOrNull() in timeFirst && (1..minOf(4, ka.size - 2)).any { ka.drop(it) + ka.take(it) == kb }) return said
         val back = edits(ka, kb).filter { e ->
             val from = ka.subList(e.at, e.until); val to = kb.subList(e.to, e.toUntil)
             from.isNotEmpty() && to.isNotEmpty() && isStyle(from, to, ka, e.at) ||
-                !over && from.size == 1 && to.size == 1 && Reasons.sameVerb(from[0], to[0]) && Reasons.isPast(to[0]) && !Reasons.isPast(from[0]) && !from[0].endsWith("ing") && from[0] !in Reasons.be && ka.subList(maxOf(0, e.at - 3), e.at).none { it in Reasons.helpers || it == "to" }
+                !over && from.size == 1 && to.size == 1 && (Reasons.sameVerb(from[0], to[0]) && Reasons.isPast(to[0]) || to[0] == from[0] + "ed" || to[0] == from[0] + "d" || from[0].endsWith("y") && to[0] == from[0].dropLast(1) + "ied") && !Reasons.isPast(from[0]) && !from[0].endsWith("ing") && from[0] !in Reasons.be && ka.subList(maxOf(0, e.at - 3), e.at).none { it in Reasons.helpers || it == "to" }
         }
         if (back.isEmpty()) return right
         // the words are put back as they were written, and the marks around them stay

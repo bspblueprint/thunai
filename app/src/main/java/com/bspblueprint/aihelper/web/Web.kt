@@ -140,7 +140,7 @@ object Web {
         val rows = found.orEmpty().associateBy { it.company.symbol }
         val first = if (found != null) found.map { Candidate(StockAnswers.Stock(it.company, null, Prices.NONE, it.numbers), it.sector, it.overTrade, it.brokers) }
             // the biggest of every trade first, so that a slow answer leaves out the smaller ones
-            else sectors.map { s -> s.look(l.deep, only = l.sectors.isNotEmpty()).filter { it !in gone }.mapNotNull { x -> Companies.of(x).firstOrNull { it.symbol == x } }.map { s to it } }.let { all -> (0 until (all.maxOfOrNull { it.size } ?: 0)).flatMap { i -> all.mapNotNull { it.getOrNull(i) } } }.let { numbers(it, began + 40_000) }
+            else sectors.map { s -> s.look(l.deep, only = l.sectors.isNotEmpty()).filter { it !in gone }.mapNotNull(Companies::symbol).map { s to it } }.let { all -> (0 until (all.maxOfOrNull { it.size } ?: 0)).flatMap { i -> all.mapNotNull { it.getOrNull(i) } } }.let { numbers(it, began + 40_000) }
         if (first.count { it.stock.numbers != null } < (if (l.sectors.isEmpty()) 6 else 2)) return null
         var all = first.filter { it.stock.company.symbol !in gone }.map(Planner::judge)
         // what is left of each trade, best first: with Tickertape there are many
