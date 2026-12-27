@@ -133,14 +133,15 @@ object Web {
     private suspend fun plan(l: Lookup.Plan, brief: Boolean, zone: TimeZone, clock24: Boolean, mine: Deferred<Shares?>?): Found? {
         val t = tickertape?.takeIf { it.connected }
         val sectors = Sector.entries.filter { l.sectors.isEmpty() || it in l.sectors }
+        val gone = l.without + l.left
         // the business first: a company that fails there needs no price
         planStep("Reading companies' numbers…")
-        val found = if (t == null) null else each(sectors, 3) { s -> soon(15_000) { blocking { t.search(s, l.amount) } }.orEmpty() }.flatten().distinctBy { it.company.symbol }.takeIf { it.isNotEmpty() }
+        val found = if (t == null) null else each(sectors.flatMap { s -> (0..l.deep.coerceAtMost(2)).map { s to it } }, 3) { (s, page) -> soon(15_000) { blocking { t.search(s, l.amount, page) } }.orEmpty() }.flatten().distinctBy { it.company.symbol }.takeIf { it.isNotEmpty() }
         val rows = found.orEmpty().associateBy { it.company.symbol }
         val first = if (found != null) found.map { Candidate(StockAnswers.Stock(it.company, null, Prices.NONE, it.numbers), it.sector, it.overTrade, it.brokers) }
-            else each(sectors.flatMap { s -> s.known.take(if (l.sectors.isEmpty()) 3 else 4).map { s to it } }, 4) { (s, symbol) -> Companies.of(symbol).firstOrNull { it.symbol == symbol }?.let { c -> Candidate(StockAnswers.Stock(c, null, Prices.NONE, fundamentals(c, 6 * 3600_000L)), s) } }.filterNotNull()
+            else each(sectors.flatMap { s -> s.look(l.deep, only = l.sectors.isNotEmpty()).filter { it !in gone }.map { s to it } }, 4) { (s, symbol) -> Companies.of(symbol).firstOrNull { it.symbol == symbol }?.let { c -> Candidate(StockAnswers.Stock(c, null, Prices.NONE, fundamentals(c, 6 * 3600_000L)), s) } }.filterNotNull()
         if (first.count { it.stock.numbers != null } * 2 < first.size) return null
-        var all = first.filter { it.stock.company.symbol !in l.without }.map(Planner::judge)
+        var all = first.filter { it.stock.company.symbol !in gone }.map(Planner::judge)
         // what is left of each trade, best first: with Tickertape there are many
         fun open(n: Int) = all.filter { it.out == null }.groupBy { it.it.sector }.values.flatMap { g -> g.sortedByDescending { it.score }.take(n) }
         fun put(new: List<Candidate>) { val by = new.associateBy { it.stock.company.symbol }; all = all.map { j -> by[j.it.stock.company.symbol]?.let(Planner::judge) ?: j } }
@@ -164,8 +165,10 @@ object Web {
         val unread = java.util.Collections.synchronizedSet(mutableSetOf<String>())
         put(each(open(few).filter { it.call != Call.Wait }, 4) { j -> headlines(j.it.stock.company).let { n -> if (n == null) unread += j.name; j.it.with(trouble = n?.first, note = n?.second) } })
         val own = mine?.await()
-        val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Shares." else if (t == null) "With your Tickertape account connected (Settings, under Shares), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.size, unread, own)
+        val p = Planner.plan(l, all, found != null, listOfNotNull(if (t != null && found == null) "Tickertape didn't answer, so these numbers are from Screener.in. If that happens again, connect it once more in Settings, under Shares." else if (t == null) "With your Tickertape account connected (Settings, under Shares), Thunai searches among 500 companies." else null, if (mine != null && own == null) "I couldn't read what you own just now, so this plan doesn't take it into account." else null).joinToString(" ").ifEmpty { null }, first.count { it.stock.company.symbol !in gone }, unread, own)
         val from = listOfNotNull(if (found != null) "Tickertape" else "Screener.in", "Yahoo Finance".takeIf { all.any { it.it.stock.quote != null } }, "Google News")
+        // nothing else in the first ones: then all the others are looked at too, before "nothing" is said
+        if (l.other && found == null && p.picks.isEmpty() && sectors.any { it.look(l.deep, l.sectors.isNotEmpty()).size < it.known.size }) return plan(l.copy(deep = l.deep + 1), brief, zone, clock24, mine)
         val card = PlanAnswers.card(p, zone, clock24, "Numbers: ${from[0]}. " + (if (from.size > 2) "Prices: Yahoo Finance. " else "") + "News: Google News")
         val text = PlanAnswers.say(p, zone, clock24, brief)
         return Found(text, from, l.words, direct = text, plan = card, tamil = PlanAnswers.sayTamil(p, zone, clock24))
@@ -199,7 +202,7 @@ object Web {
     }
 
     /** The numbers of the companies that were asked about last. They change once a day, and "and its P/E ratio?" shouldn't fetch the page again. Gone when the app closes. */
-    private val lately = object : LinkedHashMap<String, Pair<Long, Fundamentals>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Fundamentals>>) = size > 50 }
+    private val lately = object : LinkedHashMap<String, Pair<Long, Fundamentals>>() { override fun removeEldestEntry(e: Map.Entry<String, Pair<Long, Fundamentals>>) = size > 150 }
 
     private suspend fun fundamentals(c: Company, age: Long = 10 * 60_000L): Fundamentals? {
         synchronized(lately) { lately[c.symbol] }?.let { (at, f) -> if (System.currentTimeMillis() - at < age) return f }

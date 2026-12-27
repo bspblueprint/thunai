@@ -5,13 +5,16 @@ on:
     paths: ["lab/**"]
 permissions: { contents: read }
 jobs:
-  lab:
-    runs-on: ubuntu-24.04-arm
+  others:
+    runs-on: ubuntu-latest
     timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        run: [check lite dev hint -all, check lite test hint -all, check lite more hint, check gemma dev hint -all, check gemma test hint -all, check gemma more hint]
     steps:
       - uses: actions/checkout@v5
-      - run: bash lab/lab.sh ${{ matrix.run }}
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "cmake;3.31.6" "ndk;27.2.12479018" > /dev/null
+      - run: tools/get-libs.sh
+      - run: tools/gradle.sh testDebugUnitTest --tests '*LabOthers*'
+      - if: always()
+        run: cat /tmp/others.txt

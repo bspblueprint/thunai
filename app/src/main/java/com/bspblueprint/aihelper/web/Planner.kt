@@ -204,7 +204,7 @@ object Planner {
 
     fun plan(asked: Lookup.Plan, all: List<Judged>, tickertape: Boolean, hint: String? = null, looked: Int? = null, unread: Set<String> = emptySet(), own: Shares? = null): Plan {
         val plenty = mutableListOf<Judged>()
-        val seen = all.filter { it.it.stock.company.symbol !in asked.without }.map { j -> if (own == null || j.out != null) j else spare(j, own, asked).also { if (it.out != null && j.call != Call.Wait) plenty += j } }
+        val seen = all.filter { it.it.stock.company.symbol !in asked.without && it.it.stock.company.symbol !in asked.left }.map { j -> if (own == null || j.out != null) j else spare(j, own, asked).also { if (it.out != null && j.call != Call.Wait) plenty += j } }
         val (bad, sound) = seen.partition { it.out != null }
         val (wait, now) = sound.sortedByDescending { it.score }.partition { it.call == Call.Wait }
         // charges and taxes for buying
@@ -250,14 +250,17 @@ object Planner {
 }
 
 /** What the chat shows under a plan. Everything in it is ready to be shown. */
-class PlanCard(val title: String, val prices: String, val picks: List<Row>, val totals: List<Pair<String, String>>, val wait: List<Pair<String, String>>, val out: List<Pair<String, String>>, val notes: List<String>, val from: String) {
+class PlanCard(val title: String, val prices: String, val picks: List<Row>, val totals: List<Pair<String, String>>, val wait: List<Pair<String, String>>, val out: List<Pair<String, String>>, val notes: List<String>, val from: String, /** Symbols that were ruled out, those that earlier plans picked, and how often others were asked for: what the next wish for others has to know. */ val without: List<String> = emptyList(), val left: List<String> = emptyList(), val deep: Int = 0, /** In rupees, for "other stocks". */ val amount: Double? = null) {
     /** [ways]: a style's title, "+", "~" or "-", and the reason. */
-    class Row(val name: String, val buy: String, val cost: String, val call: String, val why: String, val good: List<String>, val watch: List<String>, val ways: List<Triple<String, String, String>>)
+    class Row(val name: String, val buy: String, val cost: String, val call: String, val why: String, val good: List<String>, val watch: List<String>, val ways: List<Triple<String, String, String>>, val symbol: String? = null)
+
+    /** The symbols of the picks. A plan of an older version has only their names. */
+    val picked get() = picks.mapNotNull { it.symbol ?: Companies.of(it.name).firstOrNull()?.symbol }
 
     fun toJson(): JSONObject {
         fun pairs(l: List<Pair<String, String>>) = JSONArray().apply { l.forEach { put(JSONArray(listOf(it.first, it.second))) } }
-        return JSONObject().put("title", title).put("prices", prices).put("totals", pairs(totals)).put("wait", pairs(wait)).put("out", pairs(out)).put("notes", JSONArray(notes)).put("from", from).put("picks", JSONArray().apply {
-            picks.forEach { p -> put(JSONObject().put("name", p.name).put("buy", p.buy).put("cost", p.cost).put("call", p.call).put("why", p.why).put("good", JSONArray(p.good)).put("watch", JSONArray(p.watch)).put("ways", JSONArray().apply { p.ways.forEach { put(JSONArray(listOf(it.first, it.second, it.third))) } })) }
+        return JSONObject().put("title", title).put("prices", prices).put("totals", pairs(totals)).put("wait", pairs(wait)).put("out", pairs(out)).put("notes", JSONArray(notes)).put("from", from).put("without", JSONArray(without)).put("left", JSONArray(left)).put("deep", deep).put("amount", amount).put("picks", JSONArray().apply {
+            picks.forEach { p -> put(JSONObject().put("name", p.name).put("symbol", p.symbol).put("buy", p.buy).put("cost", p.cost).put("call", p.call).put("why", p.why).put("good", JSONArray(p.good)).put("watch", JSONArray(p.watch)).put("ways", JSONArray().apply { p.ways.forEach { put(JSONArray(listOf(it.first, it.second, it.third))) } })) }
         })
     }
 
@@ -266,9 +269,9 @@ class PlanCard(val title: String, val prices: String, val picks: List<Row>, val 
             fun texts(a: JSONArray?) = a?.let { (0 until it.length()).map(it::getString) }.orEmpty()
             fun pairs(k: String) = o.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { p -> p.getString(0) to p.getString(1) } } }.orEmpty()
             val picks = o.optJSONArray("picks")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }.orEmpty().map { p ->
-                Row(p.getString("name"), p.optString("buy"), p.optString("cost"), p.optString("call"), p.optString("why"), texts(p.optJSONArray("good")), texts(p.optJSONArray("watch")), p.optJSONArray("ways")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { w -> Triple(w.getString(0), w.getString(1), w.getString(2)) } } }.orEmpty())
+                Row(p.getString("name"), p.optString("buy"), p.optString("cost"), p.optString("call"), p.optString("why"), texts(p.optJSONArray("good")), texts(p.optJSONArray("watch")), p.optJSONArray("ways")?.let { a -> (0 until a.length()).map { a.getJSONArray(it).let { w -> Triple(w.getString(0), w.getString(1), w.getString(2)) } } }.orEmpty(), p.optString("symbol").ifEmpty { null })
             }
-            return PlanCard(o.getString("title"), o.optString("prices"), picks, pairs("totals"), pairs("wait"), pairs("out"), texts(o.optJSONArray("notes")), o.optString("from"))
+            return PlanCard(o.getString("title"), o.optString("prices"), picks, pairs("totals"), pairs("wait"), pairs("out"), texts(o.optJSONArray("notes")), o.optString("from"), texts(o.optJSONArray("without")), texts(o.optJSONArray("left")), o.optInt("deep"), o.optDouble("amount").takeIf { !it.isNaN() })
         }
     }
 }
@@ -302,20 +305,34 @@ object PlanAnswers {
     private fun day(time: Long, zone: TimeZone) = Calendar.getInstance(zone).apply { timeInMillis = time }.let { it.get(Calendar.YEAR) * 1000 + it.get(Calendar.DAY_OF_YEAR) }
     private fun taken(p: List<Judged>) = p.mapNotNull { it.it.stock.quote?.time }.maxOrNull()
 
+    /** The names of what was picked before and is left out now. */
+    private fun left(p: Planner.Plan) = p.asked.left.map { s -> Companies.of(s).firstOrNull { it.symbol == s }?.name ?: s }
+    /** When none is good enough at any price: the ones that failed the least. */
+    private fun closest(p: Planner.Plan) = p.out.filter { it.checks.size >= 3 }.sortedByDescending { it.score }.take(2)
+    private fun lower(why: String) = if (why.startsWith("P/E")) why else why.replaceFirstChar { it.lowercase() }
+
     private fun none(p: Planner.Plan): String {
         val money = p.asked.amount
+        if (p.asked.other && !(p.dear.isNotEmpty() && money != null)) return "I have no other company to suggest today. I looked at the numbers of ${p.looked} more by the same rules, and " + (if (p.wait.isEmpty()) "none was good enough." else "the good ones cost too much now.") + (if (p.asked.left.isEmpty()) "" else " ${list(left(p))} from before ${if (p.asked.left.size == 1) "stays my answer" else "stay my answer"}.")
         if (p.dear.isNotEmpty() && money != null) return "With ${rupees(money)} I found nothing to buy today: one share of each company that passed costs more. The cheapest is ${p.dear.minBy { it.price }.let { "${it.name} at ${rupees(it.price)}" }}. An index fund of the Nifty 50 takes small amounts."
         return "I wouldn't buy anything today. I looked at the numbers of ${p.looked} companies, and " + (if (p.wait.isEmpty()) (if (p.plenty.isEmpty()) "none was good enough." else "no other one was good enough.") else "the good ones cost too much now.") + " Keeping the money and asking again in a few weeks is also a plan."
     }
     /** What would have been good, but not for someone who has so much of it. */
     private fun plenty(p: Planner.Plan) = "I left out ${list(p.plenty.sortedByDescending { it.score }.take(3).map { it.name })}, because you own a lot of ${if (p.plenty.size == 1) "it or its industry" else "them or their industries"} already."
-    private fun waits(p: Planner.Plan) = p.wait.filter { it.again != null }.take(2).map { "${it.name} (below about ${rupees(it.again!!)})" }
+    private fun waits(p: Planner.Plan, most: Int = 2) = p.wait.filter { it.again != null }.take(most).map { "${it.name} (below about ${rupees(it.again!!)})" }
 
     fun say(p: Planner.Plan, zone: TimeZone, clock24: Boolean, brief: Boolean, now: Long = System.currentTimeMillis()): String {
         val money = p.asked.amount; val out = mutableListOf<String>()
-        if (p.picks.isEmpty()) { out += none(p); if (p.plenty.isNotEmpty()) out += plenty(p); waits(p).takeIf { it.isNotEmpty() }?.let { out += "I would look again at ${list(it)}." }; return out.joinToString("\n\n") }
-        out += if (money == null) "Today I would choose ${list(p.picks.map { it.what.name })}. Tell me an amount, and I will work out how many shares of each."
-        else "For ${rupees(money)} today I would buy ${list(p.picks.map { "${shares(it.shares)} of ${it.what.name}" })}. That costs ${rupees(p.spent)}, and ${rupees(p.left!!)} stays."
+        if (p.picks.isEmpty()) {
+            out += none(p); if (p.plenty.isNotEmpty()) out += plenty(p)
+            val near = waits(p, if (p.asked.other) 3 else 2)
+            if (near.isNotEmpty()) out += if (p.asked.other) "The nearest are ${list(near)}. At those prices I would look at them again." else "I would look again at ${list(near)}."
+            else if (p.asked.other) closest(p).takeIf { it.isNotEmpty() }?.let { l -> out += "The nearest: " + l.joinToString("; ") { "${it.name}, but ${lower(it.out!!)}" }.trimEnd('.') + "." }
+            return out.joinToString("\n\n")
+        }
+        out += if (money == null) "${if (p.asked.other) "Other companies I would choose today:" else "Today I would choose"} ${list(p.picks.map { it.what.name })}. Tell me an amount, and I will work out how many shares of each."
+        else "For ${rupees(money)} today I would ${if (p.asked.other) "also consider" else "buy"} ${list(p.picks.map { "${shares(it.shares)} of ${it.what.name}" })}. That costs ${rupees(p.spent)}, and ${rupees(p.left!!)} stays."
+        if (p.asked.left.isNotEmpty()) out += "These are others than ${list(left(p))}, which I picked before. They passed the same rules."
         out += p.picks.joinToString("\n") { x ->
             val j = x.what; val s = strong(j).take(if (brief) 1 else 2); val w = weak(j).firstOrNull()
             "- **${j.name}:** ${j.call.said}. ${j.callWhy.replaceFirstChar { it.uppercase() }}." + (if (s.isEmpty()) "" else " ${list(s).replaceFirstChar { it.uppercase() }}.") + if (brief || w == null) "" else " To watch: $w."
@@ -342,25 +359,31 @@ object PlanAnswers {
     /** The same in Tamil, shorter: the card has the rest. */
     fun sayTamil(p: Planner.Plan, zone: TimeZone, clock24: Boolean): String {
         val money = p.asked.amount
+        val before = if (p.asked.left.isEmpty()) "" else "முன்பு சொன்ன ${left(p).joinToString(", ")} இதில் இல்லை."
+        if (p.picks.isEmpty() && p.asked.other) {
+            val near = p.wait.filter { it.again != null }.take(3).map { "${it.name} (சுமார் ${rupees(it.again!!)}-க்குக் கீழே)" }
+            return listOf("இன்று சொல்வதற்கு வேறு நிறுவனம் இல்லை. அதே விதிகளின்படி மேலும் ${p.looked} நிறுவனங்களைப் பார்த்தேன். " + (if (p.dear.isNotEmpty() && money != null) "தகுதியான நிறுவனங்களின் ஒரு பங்கின் விலையே இந்தத் தொகைக்கு அதிகம்." else if (p.wait.isEmpty()) "எதுவும் போதுமான அளவு நன்றாக இல்லை." else "நல்ல நிறுவனங்களின் விலை இப்போது அதிகம்."), before, if (near.isEmpty()) "" else "விலை குறைந்தால் மீண்டும் பார்க்கலாம்: ${near.joinToString(", ")}.").filter { it.isNotEmpty() }.joinToString("\n\n")
+        }
         if (p.picks.isEmpty()) return "இன்று எதையும் வாங்க வேண்டாம் என்பது என் கருத்து. ${p.looked} நிறுவனங்களின் கணக்குகளைப் பார்த்தேன். " + (if (p.dear.isNotEmpty() && money != null) "தகுதியான நிறுவனங்களின் ஒரு பங்கின் விலையே ${rupees(money)}-ஐ விட அதிகம்." else if (p.wait.isEmpty()) "எதுவும் போதுமான அளவு நன்றாக இல்லை." else "நல்ல நிறுவனங்களின் விலை இப்போது அதிகம்.") + " சில வாரங்கள் கழித்து மீண்டும் கேளுங்கள்."
         val first = if (money == null) "இன்று நான் தேர்ந்தெடுப்பவை: ${p.picks.joinToString(", ") { it.what.name }}. தொகையைச் சொன்னால், எத்தனை பங்குகள் என்று கணக்கிடுகிறேன்."
         else "${rupees(money)}-க்கு இன்று வாங்கக்கூடியவை: ${p.picks.joinToString(", ") { "${it.what.name} ${it.shares} பங்கு" }}. மொத்தம் ${rupees(p.spent)}, மீதி ${rupees(p.left!!)}."
         val each = p.picks.joinToString("\n") { "- **${it.what.name}:** ${it.what.call.tamil}. P/E ${StockAnswers.short(it.what.it.stock.numbers!!.pe!!)}" + (it.what.it.stock.usualPe?.let { u -> ", வழக்கமாக சுமார் ${StockAnswers.short(u)}" } ?: "") + "." }
         val t = taken(p.picks.map { it.what })
-        return listOf(first, each, (if (t == null) "" else "இவை ${MarketAnswers.taken(t, zone, clock24)} விலைகள். ") + "ஐந்து ஆண்டுகளுக்கு மேல் வைத்திருக்கும் பணத்துக்கு மட்டும் இது பொருந்தும். லாபம் கிடைக்கும் என்று யாரும் உறுதி சொல்ல முடியாது. வாங்குவது உங்கள் முடிவு.").joinToString("\n\n")
+        return listOfNotNull(first, before.ifEmpty { null }, each, (if (t == null) "" else "இவை ${MarketAnswers.taken(t, zone, clock24)} விலைகள். ") + "ஐந்து ஆண்டுகளுக்கு மேல் வைத்திருக்கும் பணத்துக்கு மட்டும் இது பொருந்தும். லாபம் கிடைக்கும் என்று யாரும் உறுதி சொல்ல முடியாது. வாங்குவது உங்கள் முடிவு.").joinToString("\n\n")
     }
 
     fun card(p: Planner.Plan, zone: TimeZone, clock24: Boolean, from: String): PlanCard {
         val money = p.asked.amount; val t = taken(p.picks.map { it.what }.ifEmpty { p.wait })
         return PlanCard(
-            if (p.picks.isEmpty()) "Nothing to buy today" else if (money == null) "Companies to buy today" else "${rupees(money)} in shares", t?.let { "Prices of ${MarketAnswers.taken(it, zone, clock24)}" }.orEmpty(),
+            if (p.picks.isEmpty()) (if (p.asked.other) "No other company passes today" else "Nothing to buy today") else if (money == null) (if (p.asked.other) "Other companies to buy today" else "Companies to buy today") else "${rupees(money)} in ${if (p.asked.other) "other " else ""}shares", t?.let { "Prices of ${MarketAnswers.taken(it, zone, clock24)}" }.orEmpty(),
             p.picks.map { x -> val j = x.what; PlanCard.Row(j.name, if (money == null) "" else "${shares(x.shares)} at ₹${MarketAnswers.number(j.price, true, if (j.price % 1.0 == 0.0) 0 else 2)}", if (money == null) rupees(j.price) else rupees(x.cost), j.call.said.replaceFirstChar { it.uppercase() }, j.callWhy.replaceFirstChar { it.uppercase() },
                 (listOf("${j.good} of ${j.checks.size} checks of the business look good") + strong(j)).map { s -> s.replaceFirstChar { it.uppercase() } }, weak(j).filter { "way of thinking" !in it }.take(3).map { s -> s.replaceFirstChar { it.uppercase() } },
-                j.views.map { v -> Triple("${v.style.title} (${v.style.person})", when (v.mark) { Mark.Yes -> "+"; Mark.Maybe -> "~"; Mark.No -> "-" }, v.why.replaceFirstChar { it.uppercase() }) }) },
+                j.views.map { v -> Triple("${v.style.title} (${v.style.person})", when (v.mark) { Mark.Yes -> "+"; Mark.Maybe -> "~"; Mark.No -> "-" }, v.why.replaceFirstChar { it.uppercase() }) }, j.it.stock.company.symbol) },
             if (money == null || p.picks.isEmpty()) emptyList() else listOf("Shares cost" to rupees(p.spent), "Stays for charges and later" to rupees(p.left!!)),
             p.wait.take(4).map { it.name to it.callWhy.replaceFirstChar { c -> c.uppercase() } + (it.again?.let { v -> ". Look again below about ${rupees(v)}" } ?: "") + "." },
             (p.dear.map { it.name to "One share costs ${rupees(it.price)}, too much of this amount." } + p.out.map { it.name to it.out!!.replaceFirstChar { c -> c.uppercase() }.trimEnd('.') + "." }).take(12),
             listOfNotNull(p.hint, p.own?.let { "It takes into account the ${it.all.size} holdings you have: nothing more of a company with ${Planner.ENOUGH.toInt()}% of your money, or of an industry with ${Shares.TRADE.toInt()}%." }, "Looked at ${p.looked} companies${if (p.tickertape) " that Tickertape found" else ", all big and well known"}.", "The three ways of thinking follow what these investors are known for. The limits are Thunai's; it is not their advice.", "A CEO's character can't be measured. Thunai only looks for news about the leaders, fraud and a change of owner."), from,
+            p.asked.without, p.asked.left, p.asked.deep, money,
         )
     }
 }

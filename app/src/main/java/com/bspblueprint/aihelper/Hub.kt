@@ -1146,9 +1146,15 @@ class Hub(private val app: Application) {
     /** What is being done for that, when it takes longer. */
     var checkingWhat by mutableStateOf(""); private set
 
+    /** "Other stocks" are others than those of the plans in this chat, or of the last one that was given at all. */
+    private fun notAgain(l: Lookup.Plan): Lookup.Plan {
+        val last = messages.lastOrNull { it.plan != null }?.plan
+        return if (l.other && last == null && !testing) store.lastPicks.let { if (it.isEmpty()) l else l.copy(left = it, deep = 1) } else l.leaving(last)
+    }
+
     /** Weather and prices come straight from their source, with the time they were taken. When there is no source to ask, the app says so and gives no number. */
     private suspend fun live(q: String, asked: Lookup, aloud: Boolean) {
-        val l = if (asked == Lookup.WhichPlace) store.town?.let { Lookup.Weather(it) } ?: asked else asked
+        val l = if (asked == Lookup.WhichPlace) store.town?.let { Lookup.Weather(it) } ?: asked else if (asked is Lookup.Plan) notAgain(asked) else asked
         val now = withContext(Dispatchers.IO) { phone.now() }
         val tamil = WhichTongue.isTamil(q)
         val problem = when {
@@ -1173,6 +1179,7 @@ class Hub(private val app: Application) {
         if (long) tape = if (tickertape.connected) TapeState.On else if (tape == TapeState.On) TapeState.Problem("The sign-in at Tickertape has ended. Connect it again.") else tape
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
+        f?.plan?.takeIf { it.picks.isNotEmpty() && !testing }?.let { store.lastPicks = it.left + it.picked }
         if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
         else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan, review = f.review)
     }

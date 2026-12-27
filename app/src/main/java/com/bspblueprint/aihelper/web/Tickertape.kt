@@ -40,10 +40,10 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
     // ---------------- what is asked ----------------
 
     /** The biggest companies of [s] that earn well, best known first. With [most], only those with a share price up to it. */
-    fun search(s: Sector, most: Double?): List<Row> {
+    fun search(s: Sector, most: Double?, page: Int = 0): List<Row> {
         val match = JSONObject().put("subindustry", JSONArray(s.codes)).put("roe", JSONObject().put("g", 12)).put("mrktCapf", JSONObject().put("g", 20_000))
         if (most != null) match.put("lastPrice", JSONObject().put("l", most))
-        return rows(read("in_screen_stocks_read", JSONObject().put("universe", "Nifty 500").put("match", match.toString()).put("project", JSONArray(FIELDS)).put("sortBy", "mrktCapf").put("sortOrder", -1).put("limit", 8)), s)
+        return rows(read("in_screen_stocks_read", JSONObject().put("universe", "Nifty 500").put("match", match.toString()).put("project", JSONArray(FIELDS)).put("sortBy", "mrktCapf").put("sortOrder", -1).put("limit", 8).apply { if (page > 0) put("skip", page * 8) }), s)
     }
 
     /** The shares that the owner has, of all brokers that are linked at Tickertape. */
