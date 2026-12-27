@@ -1538,7 +1538,7 @@ class Hub(private val app: Application) {
         val line = StringBuilder(); var enough = false
         val r = aside(start.map { (role, words) -> Turn(role, words) } + Turn("user", one), 40 + one.length / 2, 0f, { line.clear(); enough = false }) { line.append(it); enough = '\n' in line.trimStart(); !enough }
         if (!r.done || r.code == ChatResult.STOPPED && !enough || line.isBlank()) return null
-        return Check.settle(one, Practice.corrected(line.trimStart().lineSequence().first(), one), asked)
+        return Check.settle(one, Check.withoutThe(Practice.corrected(line.trimStart().lineSequence().first(), one)), asked)
     }
 
     /** "What was wrong in what I just said?" and "Correct my English: ...": the model corrects, and the app says what changed and why. */

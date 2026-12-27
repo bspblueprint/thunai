@@ -154,7 +154,7 @@ class CommandList(lines: Sequence<String>) {
         val linux = r("\\b(?:linux|bash|shell|terminal|ubuntu|debian|oops)\\b")
         /** What the list is about. Without one of these words a question has to name Linux, U-Boot or GDB, or the command itself. */
         val topic = r("\\b(?:i2c|spi|spidev|gpios?|pinctrl|pinmux|uart|serial|usb|pcie?|kernel|dmesg|modules?|drivers?|devicetree|dtbo?|dtso?|overlay|irqs?|interrupts?|mtd|nand|nor|mmc|emmc|sdcard|partitions?|mount|filesystem|rootfs|ext4|" +
-            "ftrace|perf|strace|syscalls?|system calls?|sysrq|oops|debugfs|sysfs|regulators?|ethernet|eth0|systemd|probe|boot|deferred|board|network|dynamic debug|threads?|process(?:es)?|pid|jtag|swd|tftp|yocto|cpu|cmdline|command|file permissions?|chmod)\\b")
+            "ftrace|perf|strace|syscalls?|system calls?|sysrq|oops|debugfs|sysfs|regulators?|ethernet|eth0|systemd|probe|boot|deferred|board|network|dynamic debug|threads?|process(?:es)?|pid|jtag|swd|tftp|yocto|cpu|cmdline|command|file permissions?|chmod|log files?|(?:a|the) logs?)\\b")
         /** Asks how something is done, and not what something is. */
         val intent = r("\\bcommands?\\b|\\bhow (?:do|can|to|should|would|could|will)\\b|\\bepp?ad[iy]\\b|\\bpann?(?:u|a)\\w*|\\bset ?up\\b|எப்படி|எவ்வாறு|கமாண்ட்|கட்டளை|காட்ட|பார்க்க|^(?:please |can you |could you )?(?:show|list|see|print|read|write|set|find|check|scan|dump|enable|disable|turn|load|unload|remove|mount|unmount|" +
             "erase|flash|copy|boot|start|stop|attach|connect|measure|trace|record|follow|decompile|compile|build|convert|apply|capture|open|get|give|which|save|delete|change|debug|step|reset|test|kill|run|ping)\\b")

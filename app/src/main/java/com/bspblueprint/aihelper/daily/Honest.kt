@@ -29,6 +29,7 @@ object Honest {
         if (onlineTamil.containsMatchIn(q)) return "பெரும்பாலும் இணையம் தேவையில்லை. என் பதில்கள், கணக்கு, நினைவூட்டல், லிஸ்ட், குறிப்புகள் எல்லாம் இந்த போனிலேயே நடக்கின்றன. விலை, வானிலை, செய்திகள், இணையத்தில் தேடுவது, பதிவிறக்கம் ஆகியவற்றுக்கு மட்டுமே இணையம் தேவை."
         if (online.any { it.containsMatchIn(q) }) return "Most things work without the internet: I answer, do sums, set alarms and reminders and keep your lists and notes on this phone. " +
             "I need the internet only for live prices, weather, news and looking things up, for downloads, and for Google's hearing where the phone has no offline pack for it."
+        if (r("^(?:உனக்கு|உங்களுக்கு) (?:என்ன|என்னென்ன|என்னவெல்லாம்)(?: எல்லாம்)? தெரியும்$").matches(q)) return Skills.answer("உன்னால் என்ன செய்ய முடியும்")
         if (whoTamil.containsMatchIn(q)) return "நான் துணை, இந்த போனிலேயே இயங்கும் ஒரு உதவியாளர். என் பதில்களை Google உருவாக்கிய Gemma என்ற AI மாடல் எழுதுகிறது."
         if (who.containsMatchIn(q)) return "I'm Thunai, an AI helper that runs on this phone. My answers are written by Gemma, a model that Google made; alarms, lists, sums and prices are the app's own work."
         if (keeps.containsMatchIn(q)) return "Your chats, notes and lists are kept on this phone, and are not sent to a cloud AI. When I look something up, only its search words go to that website. " +

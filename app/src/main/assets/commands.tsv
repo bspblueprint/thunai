@@ -141,6 +141,7 @@ linux	hwclock -w	Writes the system time to the real-time clock chip, as root. hw
 linux	grep -rn "text" .	Finds a text in all files of this folder and below, with file name and line number.	search text string word files source recursive find	man page of grep(1)
 linux	find . -name "*.dts"	Finds files by their name in this folder and below.	search find files name path where directory	man page of find(1)
 linux	tail -f /var/log/syslog	Shows the end of a file and goes on showing what is added to it.	follow file log end last lines live	man page of tail(1)
+linux	tail -n 100 -f /var/log/syslog	Shows the last 100 lines of a file and goes on showing what is added to it.	follow file log last 100 lines show keep live	man page of tail(1)
 linux	tar -czf backup.tar.gz folder	Packs a folder into a compressed file. tar -xf backup.tar.gz unpacks it.	archive compress pack extract unpack zip gz	man page of tar(1)
 linux	chmod +x script.sh	Makes a file executable, so that it can be started with ./script.sh	permission executable run script denied	man page of chmod(1)
 linux	chmod 644 notes.txt	Lets the owner read and write the file, and everyone else only read it. 755 lets the owner do everything, and the others read and run it.	permission file change mode rights owner	man page of chmod(1)

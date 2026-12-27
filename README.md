@@ -36,7 +36,7 @@ Type it, tap the microphone, or tap the robot and just talk.
 
 - "Solve x/3 + (x + 2)/4 = 5", explained step by step, each step with its reason
 - "EMI for 5 lakh at 9% for 5 years"
-- "Which Linux command lists the I2C buses?" (264 checked commands for Linux, U-Boot and GDB are built in)
+- "Which Linux command lists the I2C buses?" (265 checked commands for Linux, U-Boot and GDB are built in)
 - Questions about your own files: add text files, code or PDFs under **Notes** in the side menu
 
 **Money**

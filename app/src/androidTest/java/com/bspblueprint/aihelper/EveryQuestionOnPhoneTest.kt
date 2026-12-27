@@ -40,7 +40,8 @@ class EveryQuestionOnPhoneTest {
                 val why = when (a.who) {
                     "web" -> if (got == null && WebQuestion.of(a.q, emptyList()) == null) "wasn't looked up" else null
                     "model" -> if (got != null) "the app answered" else null
-                    else -> if (got == null) "went to the model" else if (a.must.isNotEmpty() && !Regex(a.must, RegexOption.IGNORE_CASE).containsMatchIn(got)) "lacks ${a.must}" else if (a.never.isNotEmpty() && Regex(a.never, RegexOption.IGNORE_CASE).containsMatchIn(got)) "has ${a.never}" else null
+                    // run after midnight, "tomorrow" is asked about first
+                    else -> if (got == null) "went to the model" else if ("It is past midnight. Do you mean" in got) null else if (a.must.isNotEmpty() && !Regex(a.must, RegexOption.IGNORE_CASE).containsMatchIn(got)) "lacks ${a.must}" else if (a.never.isNotEmpty() && Regex(a.never, RegexOption.IGNORE_CASE).containsMatchIn(got)) "has ${a.never}" else null
                 }
                 if (why != null) wrong += "${a.feature}: \u201c${a.q}\u201d $why: ${got?.replace("\n", " / ")?.take(200)}"
             }
