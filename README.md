@@ -112,6 +112,7 @@ The whole list: [What is sent](docs/what-is-sent.md)
 - [Everyday things](docs/everyday.md): calendar, alarms, lists, notes, calls, the assistant button, the processor
 - [English and maths](docs/learning.md): corrections, practice talks, maths step by step, sums
 - [Money](docs/money.md): gold, shares, investing, the shares you own
+- [Signing in at Tickertape](docs/sign-in.md): how it finishes while the browser is in front
 - [What is sent](docs/what-is-sent.md): each service, and what it gets
 - [Building](docs/building.md): tests, releases, signing, updates
 

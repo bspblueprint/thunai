@@ -71,6 +71,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Open Thunai" on the page that the browser shows after the sign-in at Tickertape. It only opens the app: nothing that the link says is read. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="thunai" android:host="open" />
+            </intent-filter>
         </activity>
         <!-- With this, Thunai can be chosen as the phone's assistant. Only this screen: no service, so nothing runs until it is called.
              It doesn't use what Android can tell about the app that was on the screen. -->
@@ -107,6 +114,9 @@
         <activity android:name=".BriefActivity" android:excludeFromRecents="true" android:exported="false" android:noHistory="true" android:taskAffinity="" android:theme="@android:style/Theme.NoDisplay" />
         <service android:name=".DownloadService" android:exported="false" android:foregroundServiceType="dataSync" />
         <service android:name=".TalkService" android:exported="false" android:foregroundServiceType="microphone" />
+        <service android:name=".TapeService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Waits, for ten minutes at most, for the user to finish signing in at Tickertape in the browser" />
+        </service>
         <service android:name=".GpuTrial" android:exported="false" android:process=":trial" />
         <service android:name=".WayTrial" android:exported="false" android:process=":way" />
         <!-- The graphics chip's library, which Google's engine uses on Pixel 9 phones. -->
