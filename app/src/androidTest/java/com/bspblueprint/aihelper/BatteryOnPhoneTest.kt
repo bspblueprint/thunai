@@ -37,7 +37,8 @@ class BatteryOnPhoneTest {
     private val listener = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { told = Battery.levelOf(i) } }
     private fun level(n: Int, charges: Boolean = false) {
         shell("dumpsys battery set level $n"); if (charges) { shell("dumpsys battery set usb 1"); shell("dumpsys battery set status 2") } else { shell("dumpsys battery unplug"); shell("dumpsys battery set status 3") }
-        until("news of $n%", 60) { told?.level == n && told?.plugged == charges }; Thread.sleep(300); inst.waitForIdleSync()
+        // Android can tell the plug before the charging: at the charger, but not charging yet
+        until("news of $n%", 60) { told?.level == n && told?.state == if (charges) Battery.State.Charging else Battery.State.Unplugged }; Thread.sleep(300); inst.waitForIdleSync()
     }
     private fun ask(q: String): Msg {
         val n = hub.messages.size; val began = SystemClock.elapsedRealtime()
