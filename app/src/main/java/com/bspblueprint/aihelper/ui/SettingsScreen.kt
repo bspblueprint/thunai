@@ -324,7 +324,7 @@ private fun InternetPage(hub: Hub) {
     }
 }
 
-private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Money rates" to "Frankfurter, the two currencies only")
+private val SOURCES = listOf("Facts" to "Wikipedia", "News" to "Google News", "Weather" to "Open-Meteo, the town's name only", "Market prices" to "Yahoo Finance, the name of the index, metal or company", "Which shares to buy" to "Screener.in or your Tickertape account, Yahoo Finance and Google News: the names of the companies, never your amount", "Shares you own" to "The same services: the names of the companies, never how many you have or what you paid", "Sorting shares" to "Your Tickertape account: the filters, or the names of the companies, never your question", "Money rates" to "Frankfurter, the two currencies only")
 
 private val looks = listOf("system" to "Same as phone", "light" to "Light", "dark" to "Dark")
 
