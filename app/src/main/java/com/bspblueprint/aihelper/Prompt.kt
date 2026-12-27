@@ -10,8 +10,8 @@ object Prompt {
     /** Short on purpose: the model reads this before its first word. What a kind of request needs goes with that request, see [hint]. */
     const val SYSTEM = "You are Thunai, a helpful assistant. Answer briefly, in simple and correct English. If you are not sure, say so. Never invent facts or numbers."
 
-    /** For the small model, which only corrects and rewords. */
-    const val SMALL = "Correct or reword the user's sentence. Reply with the corrected or reworded sentence only."
+    /** Goes with a request to reword one short sentence, see Reword. */
+    const val REWORD = "\n\n(Reply with the reworded sentence only.)"
 
     private val professional = Regex("\\b(?:professional(?:ly)?|formal(?:ly)?|polite(?:ly)?|business)\\b", RegexOption.IGNORE_CASE)
     private val correcting = Regex("\\b(?:correct|grammar|grammer|fix (?:the|my|this) (?:grammar|sentence|english)|mistakes?)\\b", RegexOption.IGNORE_CASE)

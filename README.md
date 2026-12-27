@@ -60,7 +60,7 @@ More examples: [Everyday things](docs/everyday.md) · [English and maths](docs/l
 
 - **Android 8 or newer**, with a 64-bit ARM processor.
 - **Memory:** it was tried on two phones with 8 GB. Less than that wasn't tried.
-- **Free storage:** about 3.5 GB for all downloads.
+- **Free storage:** about 3.3 GB for all downloads.
 
 | | Pixel 9a | Realme X |
 |---|---|---|
@@ -74,16 +74,18 @@ These are the middle values of the app's own self-test on 26 December 2026: vers
 
 1. On the phone, open the [newest version](https://github.com/bspblueprint/thunai/releases/latest) and tap **Thunai-1.0.….apk** (40 MB).
 2. Open the downloaded file. Android may ask you to allow your browser to install apps.
-3. Open Thunai and tap **Download both**. The two AI models are nearly 3 GB, so Wi-Fi is best. The download goes on when you leave the app.
+3. Open Thunai and tap **Download**. The AI model is 2.6 GB, so Wi-Fi is best. The download goes on when you leave the app.
 4. To speak, open **Settings › Speech to text** and download English (108 MB). Tamil for the live chat is a second download there (502 MB).
 
-Thunai looks for new versions by itself; you find them in **Settings › About**. Your chats, notes and models stay. Don't uninstall Thunai to update it, because that deletes them.
+Thunai looks for new versions by itself; you find them in **Settings › About**. Your chats, notes and downloads stay. Don't uninstall Thunai to update it, because that deletes them.
 
 ## What is sent
 
-**Stays on the phone:** your chats, notes, photos, voice, lists, contacts and calendar. The AI never uses the internet.
+**Stays on the phone:** your chats, notes, photos, lists, contacts and calendar. The AI never uses the internet.
 
 **Is sent, only when a question needs it:** a few search words, such as a town, a company, or a city for the gold rate. They go to Wikipedia, Google News, Open-Meteo, Bhavflow, Yahoo Finance, Screener.in, MFapi.in or Frankfurter. The answer shows what was sent. You can switch this off in **Settings › Internet**.
+
+**Your voice:** on a Pixel it stays on the phone. On phones without a speech engine of Google's own, what you say goes to Google while Thunai listens and there is internet, because Google gets more words right. The live chat says so at its top. Switch it off in **Settings › Speech to text**, and Thunai's own hears you, as it does without internet. More in [Google's speech to text](docs/google-speech.md).
 
 **Only if you choose it:**
 
@@ -104,11 +106,13 @@ The whole list: [What is sent](docs/what-is-sent.md)
 
 ## How it works
 
-- [Models](docs/models.md): which model answers, speed, memory, "The command list" and the self-test
+- [Models](docs/models.md): the AI model, speed, memory, "The command list" and the self-test
 - [Voice](docs/voice.md): the voices, the live chat, "Speech to text" and "Tamil", with what was measured
+- [Google's speech to text](docs/google-speech.md): who hears you on which phone, and what happens when it fails
 - [Everyday things](docs/everyday.md): calendar, alarms, lists, notes, calls, the assistant button, the processor
 - [English and maths](docs/learning.md): corrections, practice talks, maths step by step, sums
 - [Money](docs/money.md): gold, shares, investing, the shares you own
+- [Signing in at Tickertape](docs/sign-in.md): how it finishes while the browser is in front
 - [What is sent](docs/what-is-sent.md): each service, and what it gets
 - [Building](docs/building.md): tests, releases, signing, updates
 
@@ -129,6 +133,6 @@ The APK is then in `app/build/outputs/apk/release/`. It has another key than the
 
 Thunai is made with:
 
-- **Models:** Gemma 4 E2B by Google (Apache-2.0), LFM2.5 350M by Liquid AI (LFM Open License 1.0), Parakeet 110M by NVIDIA and Suno (CC-BY-4.0), SraVaani 1.5 by ARTPARK at IISc (MIT), Silero VAD (MIT), Whisper (MIT)
+- **Models:** Gemma 4 E2B by Google (Apache-2.0), Parakeet 110M by NVIDIA and Suno (CC-BY-4.0), SraVaani 1.5 by ARTPARK at IISc (MIT), Silero VAD (MIT), Whisper (MIT)
 - **Libraries:** llama.cpp (MIT), LiteRT-LM by Google (Apache-2.0), KleidiAI by Arm (Apache-2.0, BSD-3-Clause), sherpa-onnx (Apache-2.0), PdfBox-Android (Apache-2.0), Apache Commons Compress (Apache-2.0)
 - **Only in test builds:** Shaderc, glslang and SPIRV-Tools (Apache-2.0, BSD and others), and a recording from FLEURS by Google (CC-BY-4.0)

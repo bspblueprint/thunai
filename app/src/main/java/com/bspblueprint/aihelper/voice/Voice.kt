@@ -99,7 +99,15 @@ class SpeechDetector(assets: AssetManager) {
  * Takes down one spoken question while it is being said. The words so far are worked out again and again during the speech, so they show
  * at once, and by the time a pause has shown that the question is over its text is usually ready.
  */
-class Hearing(private val listener: Ears, private val sound: Sound, private val maxSeconds: Int = 60) {
+class Hearing(
+    private val listener: Ears, private val sound: Sound, private val maxSeconds: Int = 60,
+    /** Google's engine on this phone, for the words that [listener] leaves to it. */
+    private val google: ((piece: (from: Int, max: Int) -> ShortArray) -> GoogleSpeech.Following)? = null,
+    /** Picks what was meant from what Google's engine may have heard, the likeliest first. */
+    private val choose: suspend (List<String>) -> String = { it.first() },
+    /** Gives up when nothing was said for so long. */
+    private val waitSeconds: Int = maxSeconds,
+) : Listens {
     @Volatile private var going = true
     @Volatile private var stopped = false
     @Volatile private var text = ""
@@ -112,18 +120,31 @@ class Hearing(private val listener: Ears, private val sound: Sound, private val 
     var updates = 0; private set
     var firstWordsAt = -1; private set
 
+    /** Whether Google's engine heard the words, and if it was asked and didn't, its error. */
+    var byGoogle = false; private set
+    var googleFailed: Int? = null; private set
+
     /** Ends the recording now; what was said is still turned into text. */
-    fun stop() { stopped = true; going = false }
+    override fun stop() { stopped = true; going = false }
+
+    /** The recorded sound from a place on, for Google's engine. */
+    private fun piece(from: Int, max: Int): ShortArray = synchronized(turn) {
+        val n = minOf(max, size - from).coerceAtLeast(0)
+        ShortArray(n) { (samples[from + it] * 32767).toInt().coerceIn(-32768, 32767).toShort() }
+    }
 
     suspend fun run(onLevel: (Float) -> Unit = {}, onEnd: () -> Unit = {}, onText: (String) -> Unit = {}): String = coroutineScope {
         val recording = async(Dispatchers.IO) { record(onLevel); ended = System.nanoTime(); onEnd() }
-        withContext(Dispatchers.Default) {
+        val follows = google?.invoke(::piece)
+        try { withContext(Dispatchers.Default) {
+            var left = false   // the last words were English, and Google's engine has them
             var kept = ""      // text of the part before a pause in a long question; it isn't worked out again
             var from = -1      // where the part that is still worked out begins
             var done = 0       // how far the text goes
             while (true) {
                 ensureActive()
                 val over = recording.isCompleted
+                if (follows != null) synchronized(turn) { if (turn.started) maxOf(0, turn.began - RATE * 3 / 10) to turn.lastSpeech else null }?.let { (began, last) -> follows.look(began, last) }
                 val part = synchronized(turn) {
                     // someone who presses stop meant to say something, however soft
                     if (from < 0) { if (turn.started) from = maxOf(0, turn.began - RATE * 3 / 10) else if (over && stopped && size > RATE / 2) from = 0 }
@@ -133,18 +154,33 @@ class Hearing(private val listener: Ears, private val sound: Sound, private val 
                     if (from < 0 || fresh <= 0 || !(over || listener.live && (fresh >= RATE * 3 / 10 || quiet >= 250))) null
                     else Triple(samples.copyOfRange(from, end), end, quiet)
                 }
-                if (part == null) { if (over) break; delay(30); continue }
+                if (part == null) {
+                    if (over) break
+                    // its words come a little after the sound
+                    if (left && follows!!.going && follows.text.isNotEmpty() && follows.text != text) { text = follows.text; onText(text) }
+                    delay(30); continue
+                }
                 val (sound, end, quiet) = part
-                val new = listener.hear(sound, pause = over || quiet >= 250)
+                val new = listener.hear(sound, pause = over || quiet >= 250, left = follows?.going == true && kept.isEmpty())
+                left = new == null
                 done = end
-                text = (kept + " " + new).trim()
+                text = if (new == null) follows!!.text else (kept + " " + new).trim()
                 if (text.isNotEmpty() && firstWordsAt < 0) firstWordsAt = synchronized(turn) { size } * 1000 / RATE
                 if (!over) updates++
                 onText(text)
-                if (!over && end - from > RATE * 8 && quiet >= 250) { kept = text; from = end }
+                if (!over && !left && end - from > RATE * 8 && quiet >= 250) { kept = text; from = end }
             }
             recording.await()
-        }
+            if (left) {
+                val last = synchronized(turn) { if (turn.started) minOf(size, turn.lastSpeech + RATE / 4) else size }
+                val heard = follows!!.finish(synchronized(turn) { turn.lastSpeech })
+                byGoogle = heard != null
+                text = if (heard != null) HeardText.fix(choose(heard)) else listener.hear(samples.copyOfRange(maxOf(0, from), last), pause = true).orEmpty()
+                onText(text)
+            }
+            // also when it gave up early, and Thunai's own had taken over during the speech
+            if (follows != null && !follows.going) googleFailed = follows.why
+        } } finally { follows?.cancel() }
         waitedMs = (System.nanoTime() - ended) / 1_000_000
         text
     }
@@ -177,7 +213,7 @@ class Hearing(private val listener: Ears, private val sound: Sound, private val 
                     }
                 }
                 if (frame++ % 3 == 0) onLevel(sqrt(sum / n).toFloat())
-                if (synchronized(turn) { turn.over(text) }) break
+                if (synchronized(turn) { turn.over(text) || !turn.started && size > RATE * waitSeconds }) break
             }
         } finally { sound.stop(); going = false }
     }
@@ -190,7 +226,7 @@ class Listener(dir: File, threads: Int, assets: AssetManager) : Ears {
     override val detector = SpeechDetector(assets)
     private val whisper = !VoiceFiles.parakeet.ready(dir)
     override val live get() = !whisper
-    override suspend fun hear(sound: FloatArray, pause: Boolean) = transcribe(sound)
+    override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (left) null else transcribe(sound)
 
     private val recognizer = OfflineRecognizer(
         config = OfflineRecognizerConfig(

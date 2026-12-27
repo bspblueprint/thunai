@@ -46,9 +46,9 @@ class SelfTest(private val dir: File) {
     private val file get() = File(dir, NAME)
     private var head = ""
 
-    suspend fun run(models: List<String>, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
+    suspend fun run(model: String, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
         answers.clear(); problem = ""
-        head = head(models, voices)
+        head = head(model, voices)
         QUESTIONS.forEachIndexed { i, q ->
             at = i
             val a = ask(q)
@@ -80,10 +80,10 @@ class SelfTest(private val dir: File) {
         context.startActivity(Intent.createChooser(send, "Share the report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun head(models: List<String>, voices: List<Tongue>) = """
+    private fun head(model: String, voices: List<Tongue>) = """
         Thunai self-test
         App version: ${BuildConfig.VERSION_NAME}${if (BuildConfig.TRIAL) " (test version)" else ""}
-        Models: ${models.joinToString(" and ")}
+        Model: $model
         Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}
         Voices on the phone: ${voices.joinToString(" and ") { it.title }.ifEmpty { "none" }}
         Date: ${SimpleDateFormat("d MMMM yyyy, h:mm a zzz", Locale.ENGLISH).format(Date())}
@@ -224,7 +224,7 @@ class SelfTest(private val dir: File) {
             Question("Reminder in other words", "Set a remainder for tomorrow 7 AM", "It asks what to remind of") { a -> says(a, "^What should I remind you about") },
             Question("Free wording", "We ran out of milk", "It asks before it changes anything: Should I add milk to your shopping list?") { a -> says(a, "^Should I add milk to your shopping list\\?$") },
             Question("Free wording", "Yes, please", "Added milk", newChat = false) { a -> says(a, "^Added milk to") },
-            Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight") },
+            Question("Free wording", "I must be up by 6 AM tomorrow", "Should I set an alarm for 6:00 AM tomorrow? Shortly after midnight, it asks which morning. From 4 to 6 AM, that is more than a day away, so it offers a reminder instead.") { a -> says(a, "^Should I set an alarm for 0?6:00(?: AM)? tomorrow|^It is past midnight|^The Clock app takes a single alarm only for the next 24 hours\\. Should I put a reminder") },
             Question("Free wording", "It's too dark here, I need some light", "Should I turn on the torch?") { a -> says(a, "^Should I turn on the torch\\?$") },
             Question("Free wording", "The spare key is with the watchman, I'll need that later", "Should I remember that the spare key is with the watchman?") { a -> says(a, "^Should I remember .the spare key is with the watchman") },
             Question("Free wording", "Tell me my plans every morning at 7", "Should I show your day in a notification each day at 7:00 AM? It isn't switched on here.") { a -> says(a, "^Should I show your day in a notification each day at 0?7:00") },

@@ -101,7 +101,7 @@ class SelfTestOnPhoneTest {
         // YouTube isn't on every test phone; Settings is
         assertEquals("Opening Settings.", all.first { it.first.ask == "Open settings" }.second.text)
         all.filter { it.first.group == "English to Tamil" }.forEach { (q, a) -> assertTrue("${q.ask}: ${a.voice}", a.voice.any { s -> s.any { it in '\u0B80'..'\u0BFF' } }) }
-        for (must in listOf("App version: ", "Models: LFM2.5 350M and Gemma 4 E2B", "Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", "Seconds to the first word: ", "Words per second: ", "Sent to the voice:", "Online source: ", "Error: ")) assertTrue(must, must in report)
+        for (must in listOf("App version: ", "Model: Gemma 4 E2B", "Phone: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}", "Seconds to the first word: ", "Words per second: ", "Sent to the voice:", "Online source: ", "Error: ")) assertTrue(must, must in report)
         // from the command list, whatever else the model says about them
         val listed = all.filter { it.second.commands.isNotEmpty() }
         assertTrue("${listed.size}", listed.size >= 23); assertTrue("From the command list: i2cdetect -l" in report)

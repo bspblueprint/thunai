@@ -34,7 +34,7 @@ class ReadyService : Service() {
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_chip)
             .setContentTitle("Thunai is ready")
-            .setContentText("The models stay loaded, so answers start at once.")
+            .setContentText("The model stays loaded, so answers start at once.")
             .setOngoing(true).setShowWhen(false).setContentIntent(open)
             .addAction(Notification.Action.Builder(null, "Free the memory", free).build())
             .build()
