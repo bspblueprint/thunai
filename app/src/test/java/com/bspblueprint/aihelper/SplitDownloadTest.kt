@@ -60,7 +60,8 @@ class SplitDownloadTest {
         }
         head("206 Partial Content", "Content-Range: bytes $a-$b/${body.size}", "Content-Length: ${b - a + 1}")
         val stopAt = if (!probe && breaks.getAndUpdate { maxOf(0, it - 1) } > 0) a + (b - a) / 2 else b + 1
-        open.incrementAndGet().let { n -> mostOpen.updateAndGet { maxOf(it, n) } }
+        // The first byte asked for the size isn't a download connection. This server can still be busy with it when the parts begin.
+        if (!probe) open.incrementAndGet().let { n -> mostOpen.updateAndGet { maxOf(it, n) } }
         try {
             var at = a
             while (at < stopAt) {
@@ -69,7 +70,7 @@ class SplitDownloadTest {
                 out.write(body, at.toInt(), n); out.flush(); at += n
                 if (rate != Int.MAX_VALUE) Thread.sleep(20)
             }
-        } finally { open.decrementAndGet() }
+        } finally { if (!probe) open.decrementAndGet() }
     }
 
     private fun java.io.InputStream.line(): String? {
