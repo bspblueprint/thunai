@@ -1,10 +1,10 @@
 package com.bspblueprint.aihelper
 
+import com.bspblueprint.aihelper.english.Reword
 import com.bspblueprint.aihelper.phone.AppName
 import com.bspblueprint.aihelper.phone.AppNames
 import com.bspblueprint.aihelper.phone.PhoneFacts
 import com.bspblueprint.aihelper.phone.PhoneNow
-import com.bspblueprint.aihelper.route.Route
 import com.bspblueprint.aihelper.web.WebQuestion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -20,19 +20,14 @@ class RouteTest {
     private fun rule(q: String): Boolean = !WebQuestion.isWriting(q) &&
         (AppNames.request(q)?.let { AppNames.find(it.name, apps) !is AppNames.Found.None } == true || WebQuestion.of(q)?.live == true || PhoneFacts.asks(q))
 
-    /** The plain part of the routing. What the small model then says about the rest is tested on the phone, with the model itself. */
+    /** RULE: the app does it without the model. SMALL: one short sentence to correct or reword, for which only the new sentence is wanted. BIG: everything else. */
     @Test fun theRulesSortDailyQuestions() {
         val file = listOf(File("src/test/resources/routes.tsv"), File("app/src/test/resources/routes.tsv")).first { it.exists() }
         val all = file.readLines().map { it.split('\t') }
-        val wrong = all.filter { (k, q) -> (if (rule(q)) "RULE" else if (Route.maybeSimple(q)) "SMALL" else "BIG") != k }
+        val wrong = all.filter { (k, q) -> (if (rule(q)) "RULE" else if (Reword.asked(q)) "SMALL" else "BIG") != k }
         println("rules: ${all.size - wrong.size} of ${all.size} right; wrong: $wrong")
         assertTrue("$wrong", wrong.size <= 3)
-        assertTrue("never a hard question for the small model: $wrong", wrong.none { it[0] == "BIG" && Route.maybeSimple(it[1]) })
-    }
-
-    @Test fun onlyAClearSimpleCounts() {
-        listOf("SIMPLE", " simple.", "SIMPLE\n\nExample").forEach { assertTrue(it, Route.isSimple(it)) }
-        listOf("COMPLEX", "", "Python", "SIMPLE or COMPLEX", "Not SIMPLE", "SIMPLER").forEach { assertFalse(it, Route.isSimple(it)) }
+        assertTrue("no question is taken for a sentence to reword: $wrong", wrong.none { it[0] == "BIG" && Reword.asked(it[1]) })
     }
 
     private val now = PhoneNow(1_798_113_600_000, TimeZone.getTimeZone("Asia/Kolkata"), false, battery = 62, freeStorage = 20_500_000_000, storage = 128_000_000_000, model = "realme RMX1901", android = "11")

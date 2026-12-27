@@ -66,7 +66,7 @@ internal fun hurdleText(hub: Hub, h: Hurdle, locked: Boolean = false): String = 
         is VoiceState.Problem -> v.message
         else -> "I can't understand speech yet. That part isn't on this phone (${mb(VoiceFiles.parakeet.bytes)})."
     }
-    Hurdle.Models -> (hub.model as? ModelState.Problem)?.message ?: "I can't answer yet, because the models aren't on this phone." + if (hub.downloads.isNotEmpty()) " They are being downloaded." else ""
+    Hurdle.Models -> (hub.model as? ModelState.Problem)?.message ?: "I can't answer yet, because the model isn't on this phone." + if (hub.downloads.isNotEmpty()) " It is being downloaded." else ""
 }
 
 /** After the assistant button, when the live chat couldn't begin. */

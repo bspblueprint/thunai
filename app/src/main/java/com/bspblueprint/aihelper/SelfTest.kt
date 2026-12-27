@@ -46,9 +46,9 @@ class SelfTest(private val dir: File) {
     private val file get() = File(dir, NAME)
     private var head = ""
 
-    suspend fun run(models: List<String>, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
+    suspend fun run(model: String, voices: List<Tongue>, ask: suspend (Question) -> Answer) {
         answers.clear(); problem = ""
-        head = head(models, voices)
+        head = head(model, voices)
         QUESTIONS.forEachIndexed { i, q ->
             at = i
             val a = ask(q)
@@ -80,10 +80,10 @@ class SelfTest(private val dir: File) {
         context.startActivity(Intent.createChooser(send, "Share the report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
-    private fun head(models: List<String>, voices: List<Tongue>) = """
+    private fun head(model: String, voices: List<Tongue>) = """
         Thunai self-test
         App version: ${BuildConfig.VERSION_NAME}${if (BuildConfig.TRIAL) " (test version)" else ""}
-        Models: ${models.joinToString(" and ")}
+        Model: $model
         Phone: ${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}
         Voices on the phone: ${voices.joinToString(" and ") { it.title }.ifEmpty { "none" }}
         Date: ${SimpleDateFormat("d MMMM yyyy, h:mm a zzz", Locale.ENGLISH).format(Date())}

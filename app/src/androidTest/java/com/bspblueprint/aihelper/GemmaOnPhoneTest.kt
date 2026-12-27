@@ -42,7 +42,7 @@ class GemmaOnPhoneTest {
         Models.all.forEach { Llm.unload(it.slot) }
         if (place.length() != given.length()) place.delete()
         Models.OLD.values.forEach { o -> listOf("", ".split", ".split.parts").forEach { File(Fetcher(app).dir, o + it).delete() } }
-        Store(app).apply { bigModel = null; loadsCutShort = 0; currentChat = null; useWeb = true; Models.big.forEach { setMeasured(it.id, null) } }
+        Store(app).apply { bigModel = null; loadsCutShort = 0; currentChat = null; useWeb = true; Models.all.forEach { setMeasured(it.id, null) } }
     }
 
     /** Gemma's own marks for a chat, the follow-up that is not read twice, and going back in a chat. */
@@ -70,18 +70,22 @@ class GemmaOnPhoneTest {
         assertTrue(c.first, "has two cars" in c.first)
     }
 
-    /** Someone who updates has only Qwen3.5, which no longer answers: the app offers Gemma, and leaves the old file to its owner. */
+    /** Someone who updates has LFM2.5, which goes by itself, and Qwen3.5, which no longer answers: the app offers Gemma, and leaves that file to its owner. */
     @Test fun someoneWithOnlyQwenIsLedToGemma() {
-        TheModel.inPlace(app, listOf(Models.LFM)); place.delete()
+        place.delete()
         val dir = Fetcher(app).dir
+        val lfm = listOf(Models.LFM.second, Models.LFM.second + ".split").map { File(dir, it).apply { writeBytes(ByteArray(2_000_000)) } }
+        // what it had read of its instructions
+        val read = File(app.cacheDir, "read").apply { mkdirs() }.let { File(it, Models.LFM.first + "-229312224-1-1") }.apply { writeBytes(ByteArray(1000)) }
         val qwen = File(dir, Models.OLD.getValue("qwen3.5-2b")).apply { writeBytes(ByteArray(3_000_000)) }
         // a download of it that had been begun isn't gone on with
         val begun = File(dir, Models.OLD.getValue("qwen3.5-2b-before") + ".split").apply { writeBytes(ByteArray(1000)); File("$path.parts").writeText("1 1000 -\n0 10 999") }
         Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = "qwen3.5-2b" }
         val h = hub()
-        assertEquals(ModelState.Missing, h.model); assertEquals(Models.GEMMA, h.big); assertEquals(setOf(Models.LFM.id), h.haveModels)
+        assertEquals(ModelState.Missing, h.model); assertEquals(Models.GEMMA, h.big); assertEquals(emptySet<String>(), h.haveModels)
         until("looking for old models") { h.oldQwen }
-        assertTrue("${h.oldModelBytes}", h.oldModelBytes > 3_000_000); assertTrue(h.downloads.isEmpty())
+        assertTrue("LFM2.5 is gone: $lfm", (lfm + read).none { it.exists() })
+        assertTrue("only what its owner decides about: ${h.oldModelBytes}", h.oldModelBytes in 3_000_001..3_500_000); assertTrue(h.downloads.isEmpty())
         assertTrue(ask(h, "What is a mutex?").text, "I need the model for that" in h.messages.last().text)
         assertTrue("the time works without it", ask(h, "What is the time now?").text.startsWith("It is"))
         assertTrue("nobody asked for it to go", qwen.isFile)
@@ -89,11 +93,11 @@ class GemmaOnPhoneTest {
         TheModel.inPlace(app)
         val then = hub()
         assertEquals(ModelState.Ready, then.model); assertNull(then.pickProblem)
-        log("gemma: both loaded in ${then.loadedInMs} ms, the app uses ${then.memoryUsed!! / 1_000_000} MB")
+        log("gemma: loaded in ${then.loadedInMs} ms, the app uses ${then.memoryUsed!! / 1_000_000} MB")
         assertTrue("Gemma isn't in memory twice, nor the parts that stay in its file: ${then.memoryUsed}", then.memoryUsed!! < 2_600_000_000)
         val m = ask(then, "What is the difference between a mutex and a spinlock?")
         log("gemma: ${m.stats}: ${m.text.replace("\n", " / ")}"); assertEquals(Models.GEMMA.short, m.model); assertTrue(m.text, "spin" in m.text.lowercase())
-        assertEquals("short rewordings stay with the small one", Models.LFM.short, ask(then, "Reword this: I am hungry now").model)
+        ask(then, "Reword this: I am hungry now").let { assertEquals(Models.GEMMA.short, it.model); assertFalse(it.text, '\n' in it.text) }
         assertTrue(qwen.isFile)
         until("looking again") { then.oldQwen }
         inst.runOnMainSync { then.deleteOldModels() }

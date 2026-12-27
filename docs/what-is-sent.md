@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-The AI runs on the phone, and no cloud AI is used. When the phone is online, Thunai looks up small things that a small model can't know: "who is…", news, the weather in a town, prices and money rates. You can switch that off in Settings › Internet, "Look things up online". The rest works as before.
+The AI runs on the phone, and no cloud AI is used. When the phone is online, Thunai looks up small things that the model can't know: "who is…", news, the weather in a town, prices and money rates. You can switch that off in Settings › Internet, "Look things up online". The rest works as before.
 
 Chats, notes, photos, your voice, your lists, your contacts and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
