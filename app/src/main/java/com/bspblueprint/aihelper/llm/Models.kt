@@ -35,7 +35,7 @@ object Models {
         "qwen3.5-2b" to "Qwen_Qwen3.5-2B-Q4_0.gguf", "qwen3.5-2b-before" to "Qwen3.5-2B-Q4_K_M.gguf",
     )
     /**
-     * LFM2.5 350M, which did short rewordings until version 1.0.207, by id and file. Gemma does them now. Everybody has this file, and it answered nothing else,
+     * LFM2.5 350M, which did short rewordings until the end of December 2026, by id and file. Gemma does them now. Everybody has this file, and it answered nothing else,
      * so the app deletes it by itself.
      */
     val LFM = "lfm2.5-350m" to "LFM2.5-350M-Q4_K_M.gguf"

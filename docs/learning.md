@@ -33,7 +33,7 @@ Measured on a server with the same model files, with sentences written for this 
 | **Second set:** Gemma, llama.cpp | 79 of 83 | 2 of 70 |
 | **Second set:** Gemma, Google's engine | 75 of 83 | 4 of 70 |
 
-So Gemma corrects. LFM2.5, a small model that the app also had until version 1.0.207, isn't in it any more. `Check.kt` then drops most of the wrong changes: of the 70 right sentences in the second set, 1 is still changed with either engine.
+So Gemma corrects. LFM2.5, a small model that the app also had until the end of December 2026, isn't in it any more. `Check.kt` then drops most of the wrong changes: of the 70 right sentences in the second set, 1 is still changed with either engine.
 
 What it can't do: it misses some mistakes (word order, "many works", wrong verbs like "make the homework"). Parakeet writes what it takes for likely, so about 1 spoken mistake in 12 is already put right before Thunai sees it (measured with computer voices, not with people), and pronunciation isn't judged at all.
 
