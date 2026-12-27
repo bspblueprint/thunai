@@ -8,7 +8,7 @@ Which AI models answer, how they are kept fast, and how they are tested.
 
 Thunai answers with one model, Gemma 4 E2B by Google (4-bit, 2.6 GB, thinking off), run by [llama.cpp](https://github.com/ggml-org/llama.cpp) on the phone's processor. On a Pixel 9 it runs in Google's engine, see [below](#pixel-9-phones). It is downloaded once from Hugging Face, loaded in the background when the app opens, and stays loaded. No API keys and no cloud AI. If it doesn't fit in the phone's memory, Thunai says so and can try again.
 
-LFM2.5 350M, a second, small model, did the short rewordings until version 1.0.207. Gemma does them now, see [Short rewordings](#short-rewordings). The app deletes its file (229 MB) by itself.
+LFM2.5 350M, a second, small model, did the short rewordings until the end of December 2026. Gemma does them now, see [Short rewordings](#short-rewordings). The app deletes its file (229 MB) by itself.
 
 Qwen3.5 2B, which answered until version 1.0.96, was taken out for now. Someone who has only that is asked to download Gemma once; the old file stays until its owner deletes it, in the chat or in Settings › Models. To bring it back, put its `ModelChoice` from the Git history (`git log -S"val QWEN" -- "*Models.kt"`) into `llm/Models.kt` with `noThink = true`, and add it to `Models.all`: Settings then offers the choice again.
 
