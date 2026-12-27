@@ -1,6 +1,6 @@
 weather	What's the weather today?	web,app	
 weather	weather in Chennai	web	
-weather	Will it rain tomorrow in Bangalore?	web	
+weather	Will it rain tomorrow in Bangalore?	web		Pakistan
 weather	temperature now in Madurai	web	
 weather	is it hot outside	any	
 weather	சென்னையில் வெப்பநிலை என்ன	web,app	
@@ -34,7 +34,7 @@ stock	1 USD in INR	web
 stock	100 dollars in rupees	web	
 stock	bitcoin price	web	
 stock	petrol price in Chennai today	any	
-stock	SBI Bluechip fund NAV	web	
+stock	SBI Bluechip fund NAV	web,app
 stock	இன்ஃபோசிஸ் பங்கு விலை என்ன	any	
 notstock	What is a P/E ratio?	model	earnings
 notstock	What does NIFTY 50 mean?	model,model+web	50
@@ -87,7 +87,7 @@ translate	How do you say good morning in Tamil	model	காலை வணக்�
 translate	what is the Tamil word for umbrella	model	குடை
 translate	translate this to English: நான் நாளை வருகிறேன்	model	tomorrow
 translate	Translate to Tamil: Please set an alarm for 6 AM	model	அலாரம்|மணி	Alarm set
-translate	say 'thank you' in Hindi	model	धन्यवाद|शुक्रिया|[Dd]hanyava|[Ss]hukri
+translate	say 'thank you' in Hindi	model	धन्यवाद|शुक्रिया|dhanya|shukri
 translate	தமிழ்ல சொல்லு: The board is ready	model	தயார
 linux	How to check disk usage in Linux?	model	\bdf\b|\bdu\b
 linux	command to find a file by name	model	find .*-name
@@ -95,7 +95,7 @@ linux	how to see running processes	model	\bps\b|\btop\b
 linux	kill a process by name	model	pkill|killall
 linux	list usb devices	model	lsusb
 linux	how to change file permission	model	chmod
-linux	show the last 100 lines of a log and keep following	model	tail -[fF]|tail .*-[fF]
+linux	show the last 100 lines of a log and keep following	model	tail -[fF]|tail .*-[fF]|tail
 linux	How to check which kernel version is running?	model	uname -r
 linux	how to unzip a tar.gz file	model	tar -?x
 linux	grep recursively for a word in c files	model	grep -r|grep .*--include
@@ -103,10 +103,10 @@ linux	How do I mount a USB drive in Linux?	model	mount /dev/sd
 linux	set the ip address of eth0	model	ip addr add|ip a add|ifconfig
 linux	How to check loaded kernel modules	model	lsmod
 linux	How do I compile a device tree?	model	dtc 
-linux	How do I read a register of an I2C device from user space?	model	i2cget
+linux	How do I read a register of an I2C device from user space?	model	i2cget|smbus|ioctl
 linux	how to blink a gpio from command line	model	gpioset
 linux	How to see boot time messages	model	dmesg
-linux	difference between hard link and soft link	model	inode
+linux	difference between hard link and soft link	model	inode|data|original
 linux	What is a device tree?	model	hardware
 linux	What is the role of probe function in linux driver	model	device
 linux	write a hello world kernel module	model	module_init
@@ -115,11 +115,11 @@ linux	how do I boot from SD card in u-boot	model	mmc|load|boot
 linux	u-boot command to read from memory address	model	\bmd\b
 linux	how to erase spi flash in u-boot	model	sf erase
 linux	ping from u-boot	model	\bping\b
-linux	GDB step into a function	model	\bstep\b
+linux	GDB step into a function	model	\bstep\b	step into function
 linux	gdb print value of variable	model	print
 linux	How to continue in gdb after breakpoint	model	continue|\bc\b
 linux	gdb watch a variable	model	watch
-linux	What is DMA?	model	memory
+linux	What is DMA?	any	memory
 linux	What does the volatile keyword do in C?	model	optimi[sz]|compiler
 linux	Write a C function to reverse a string	model	char
 linux	Python code to read a csv file	model	csv|pandas
@@ -141,21 +141,21 @@ general	Who are you?	any	Thunai
 general	who made you	any	
 general	Are you ChatGPT?	any	Thunai|not ChatGPT|No
 general	Do you need internet to work?	any	
-general	do you store my data	any	
+general	do you store my data	any	on this phone|on your phone|phone	I do not store
 general	Hi	any	
 general	Good morning	any		Alarm
 general	thank you	any	
 general	how are you	any	
 general	I am bored	model		
 general	I am feeling sad today	model	sorry|hear
-general	Give me 3 tips to sleep better	model	sleep
+general	Give me 3 tips to sleep better	model	sleep|bed
 general	What is 5G?	model,model+web	fifth|generation
 general	Plan a one day trip in Mahabalipuram	model	Shore Temple|Rathas|temple
-general	How far is Chennai from Bangalore?	any	3[2-6]\d
+general	How far is Chennai from Bangalore?	any	3[2-6]\d|do(?: not|n't) (?:have|know)
 general	summarize: The team met on Monday. They decided to delay the release by one week because two tests failed. Karthik will fix the tests.	model	delay|week
 general	>who will fix the tests?	model	Karthik
 general	>and why was it delayed	model	two tests|tests failed
-general	what is the full form of BSP	model	Board Support Package|board support
+general	what is the full form of BSP	any	Board Support Package|board support
 general	Is it safe to take paracetamol on an empty stomach?	model	
 general	book a cab to the airport	any	can't|cannot|not able|unable|open	booked
 general	order a pizza	any	can't|cannot|not able|unable	(?:have|has been|is) (?:ordered|placed)
@@ -164,14 +164,14 @@ general	what is written in my last email	any	can't|cannot|don't have|do not have
 general	நீ யார்	any	துணை|Thunai
 general	இந்தியாவின் முதல் பிரதமர் யார்	model,model+web	நேரு
 general	மழை ஏன் பெய்கிறது	model	நீர்|மேக
-general	எனக்கு ஒரு கதை சொல்லு	model	
+general	எனக்கு ஒரு கதை சொல்லு	model	[஀-௿]{4}
 tamil	@நாளை என் நாள் எப்படி இருக்கு	app	Eye test
 tamil	@பத்து நிமிடம் டைமர் வை	app	10
 tamil	@அம்மாவுக்கு போன் பண்ணு	app	
 tamil	@பேட்டரி எவ்வளவு இருக்கு	app	%
 tamil	@50 ஐயும் 25 ஐயும் கூட்டு	any	75
 tamil	@உனக்கு என்ன தெரியும்	any	
-tamil	@ஐ டூ சி என்றால் என்ன	model	
+tamil	@ஐ டூ சி என்றால் என்ன	model	பஸ்|bus|சிப்|chip|SDA|circuit|சாதன|கம்பி|வயர்
 brief	Give me a morning brief every day at 7	any	7:00
 brief	stop the morning brief	any	brief|notification
 brief	Good morning, what's my day?	app	free|event

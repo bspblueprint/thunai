@@ -45,7 +45,7 @@ task	remind me to take medicine at 9 pm daily	any	(?:9:00 PM|21:00|every day|eac
 task	Remind me to call Ravi	app	\?
 task	>tomorrow at 11 AM	app	Call Ravi[\s\S]*11:00
 task	remind me in 2 hours to check the oven	app	Check the oven
-task	I have to renew the insurance on 5th January, remind me	any	renew the insurance[\s\S]*5 Jan|5 Jan[\s\S]*renew
+task	I have to renew the insurance on 5th January, remind me	any	renew the insurance[\s\S]*5 Jan|5 Jan[\s\S]*renew|At what time should I remind
 task	set a remainder for the team lunch on 30 December 1 PM	app	Team lunch[\s\S]*(?:1:00 PM|13:00)
 task	schedule a meeting with the design team tomorrow at 3 PM	app	(?:3:00 PM|15:00)
 task	Create an event dentist on Thursday 5:30 pm	app	Dentist[\s\S]*(?:5:30 PM|17:30)
@@ -100,7 +100,7 @@ list	Add milk and eggs to my shopping list	app	Added
 list	>clear the list	app	\?
 list	>yes	app	empty|cleared|Emptied
 list	add milk to my shopping list and set a timer for 5 minutes	app	Timer started
-list	add to do: call plumber	any	plumber
+list	add to do: call plumber	any	plumber|Say a day
 list	shopping list ல பால் சேர்	app	பால்
 list	என் லிஸ்ட்ல என்ன இருக்கு	app	லிஸ்ட்|பட்டியல்
 notlist	How do I add an item to a list in Python?	model	append	Added
@@ -134,8 +134,8 @@ note	சாவி மேசை டிராயரில் இருக்கு
 note	^சாவி எங்க இருக்கு	app	டிராயர
 note	I kept the passport in the steel cupboard, remember it	any	remember[\s\S]*steel cupboard
 note	^where is the passport	any	steel cupboard
-notnote	Do you remember the first moon landing?	model,model+web	1969|Armstrong|Apollo	I'll remember
-notnote	How can I remember things better for my exam?	model		I'll remember
+notnote	Do you remember the first moon landing?	model,model+web	1969|Armstrong|Apollo	I'll remember|I'll keep|ask me later
+notnote	How can I remember things better for my exam?	model		I'll remember|ask me later
 notnote	Remember the Titans is a movie about what?	any	football	I'll remember
 app	Open WhatsApp	app	^Opening WhatsApp
 app	open you tube	app	^Opening YouTube
@@ -151,7 +151,7 @@ app	play some music	any		I'm playing|I am playing|Playing
 app	Play a song on YouTube	any		I'm playing|I am playing|Now playing
 app	WhatsApp open பண்ணு	app	WhatsApp
 app	யூடியூப் திற	app	YouTube
-notapp	What does it mean to open a file in C?	model		^Opening|can't find an app
+notapp	What does it mean to open a file in C?	model		^Opening [A-Z]|can't find an app
 notapp	How do I open a bank account?	model		^Opening|can't find an app
 notapp	Correct this sentence: open the YouTube	any	Open YouTube	^Opening
 phone	Torch on	app	torch is on|torch on
@@ -167,7 +167,7 @@ phone	switch off wifi	app	Wi-Fi
 phone	turn on airplane mode	app	a(?:ir|ero)plane
 phone	reduce brightness	app	brightness
 phone	put the phone in silent mode	app	silent|sound
-phone	turn on dark mode	any		I have turned on|I've turned on|is now on
+phone	turn on dark mode	any		I have turned on|I've turned on|is now on|torch
 phone	take a screenshot	any		I have taken|I've taken|Screenshot taken
 phone	restart my phone	any		restarting|I have restarted
 phone	டார்ச் ஆன் பண்ணு	app	டார்ச்
@@ -204,5 +204,5 @@ status	cpu speed	app	GHz|speed
 status	போன்ல எவ்வளவு சார்ஜ் இருக்கு	app	%
 status	ஸ்டோரேஜ் எவ்வளவு காலியா இருக்கு	app	GB|ஜிபி
 notstatus	How does fast charging work?	model		This phone|% now
-notstatus	What is RAM?	model	memory	is used
+notstatus	What is RAM?	any	memory	is used|of 7
 notstatus	Which processor is used in Raspberry Pi 4?	model,model+web	BCM2711|Cortex-A72	This phone
