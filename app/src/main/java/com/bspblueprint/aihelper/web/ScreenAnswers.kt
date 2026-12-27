@@ -120,9 +120,12 @@ internal object TickertapeQuestion {
     private val sectors = r("\\bsectors?(?:[- ]wise)? (?:split|exposure|allocation|break ?down|mix)\\b|\\b(?:split|exposure|allocation|break ?down)\\b.*\\bsectors?\\b|\\b(?:which|what) sectors?\\b")
     private val screens = r("^(?:(?:please )?(?:show|list|what are|which are)(?: me)? )?(?:my )?(?:saved |tickertape )(?:stock )?screen(?:er)?s?$|^(?:(?:please )?(?:show|list)(?: me)? )?my (?:stock )?screeners?$")
 
+    /** Those are about a reminder, a note or an app, whatever else is in them. */
+    private val elsewhere = r("\\b(?:remind|remember|alarm|timer)\\b|^(?:please )?(?:open|note|save|set|launch|add)\\b")
+
     fun of(question: String): Lookup? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
-        if (q.length !in 6..120 || '\n' in q || "://" in q) return null
+        if (q.length !in 6..120 || '\n' in q || "://" in q || elsewhere.containsMatchIn(q)) return null
         if (screens.matches(q)) return Yours(Account.Screens)
         val named = Companies.inside(q).filter { m -> m.of.none { it.index } }
         if (named.isEmpty()) {

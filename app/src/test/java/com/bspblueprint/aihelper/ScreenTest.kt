@@ -65,7 +65,7 @@ class ScreenTest {
     }
 
     @Test fun otherThingsStayWhereTheyWere() {
-        for (q in listOf("I want to invest 25,000 today", "Which stocks should I buy?", "suggest some IT stocks", "What is ITC share price?", "P/E ratio of Infosys", "what is the PE ratio of a stock", "add TCS to my watchlist", "latest news on bank stocks", "best mutual funds by return", "lock my screen", "1 gram of gold", "is milk in stock")) assertNull(q, ScreenQuestion.of(q))
+        for (q in listOf("I want to invest 25,000 today", "Which stocks should I buy?", "suggest some IT stocks", "What is ITC share price?", "P/E ratio of Infosys", "what is the PE ratio of a stock", "add TCS to my watchlist", "latest news on bank stocks", "best mutual funds by return", "lock my screen", "1 gram of gold", "is milk in stock", "remind me to check my stocks by PE tomorrow", "open the Tickertape screener")) assertNull(q, ScreenQuestion.of(q))
     }
 
     @Test fun whatIsAskedAfterAList() {
@@ -86,7 +86,7 @@ class ScreenTest {
         assertEquals(Look("ITC", "ITC", Detail.Overview), TickertapeQuestion.of("scorecard of ITC")); assertEquals(Detail.Peers, (TickertapeQuestion.of("peers of Infosys") as Look).detail)
         assertEquals(Detail.Dividends, (TickertapeQuestion.of("ITC dividend history") as Look).detail); assertEquals(Yours(Account.Flags), TickertapeQuestion.of("any red flags in my stocks?"))
         assertEquals(Yours(Account.Screens), TickertapeQuestion.of("show my saved screens")); assertEquals(Yours(Account.Sectors), TickertapeQuestion.of("sector wise split of my portfolio"))
-        for (q in listOf("What is ITC's dividend yield?", "Who owns Infosys?", "connect Tickertape", "red flags in a marriage")) assertNull(q, TickertapeQuestion.of(q))
+        for (q in listOf("What is ITC's dividend yield?", "Who owns Infosys?", "connect Tickertape", "red flags in a marriage", "remind me to see Infosys dividend history", "open Tickertape")) assertNull(q, TickertapeQuestion.of(q))
     }
 
     private fun row(s: String, pe: Double?, price: Double, trade: String = "Private Banks") = ScreenRow(s, "$s Ltd", s, listOfNotNull(pe?.let { Metric.Pe to it }, Metric.Price to price, Metric.Cap to price * 1000).toMap(), trade)
