@@ -90,7 +90,7 @@ class TamilOnPhoneTest {
         val listener = Listener(File(app.filesDir, "models/parakeet"), 2, app.assets)
         for ((name, tape) in listOf("Tamil" to tamilTape, "English" to englishTape)) for (how in listOf(Speaks.Auto, if (name == "Tamil") Speaks.Tamil else Speaks.English)) {
             val both = TwoTongues({ how }, listener::transcribe) { tamil::transcribe }
-            val ears = object : Ears by listener { override suspend fun hear(sound: FloatArray, pause: Boolean) = both.hear(sound, pause) }
+            val ears = object : Ears by listener { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean) = both.hear(sound, pause) }
             val h = Hearing(ears, Tape(tape)); val start = SystemClock.elapsedRealtime(); val shown = mutableListOf<String>()
             val text = h.run(onText = { shown += it })
             log("tamil: $name spoken, button on ${how.label}: ${SystemClock.elapsedRealtime() - start - tape.size / 16} ms after the last word, first words ${h.firstWordsAt} ms into ${tape.size / 16} ms, waited ${h.waitedMs} ms: $text")
@@ -101,7 +101,7 @@ class TamilOnPhoneTest {
         val b = SystemClock.elapsedRealtime(); tamil.transcribe(tamilTape)
         log("tamil: loaded in $loaded ms, the app then used ${Debug.getPss() / 1000 - before} MB more; ${SystemClock.elapsedRealtime() - b} ms for ${tamilTape.size / 16} ms of speech")
         // rather nothing than words made of noise
-        val none = Hearing(object : Ears by listener { override suspend fun hear(sound: FloatArray, pause: Boolean) = tamil.transcribe(sound) }, Tape(FloatArray(100)), maxSeconds = 4).run()
+        val none = Hearing(object : Ears by listener { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = tamil.transcribe(sound) }, Tape(FloatArray(100)), maxSeconds = 4).run()
         assertEquals("", none)
         tamil.release(); listener.release()
     }

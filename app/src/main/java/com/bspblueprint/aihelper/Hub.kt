@@ -71,10 +71,16 @@ import com.bspblueprint.aihelper.phone.TamilTalk
 import com.bspblueprint.aihelper.route.Route
 import com.bspblueprint.aihelper.ui.Bubble
 import com.bspblueprint.aihelper.update.Updater
+import com.bspblueprint.aihelper.voice.Came
 import com.bspblueprint.aihelper.voice.DamagedPack
 import com.bspblueprint.aihelper.voice.Ears
+import com.bspblueprint.aihelper.voice.GoogleSpeech
+import com.bspblueprint.aihelper.voice.GoogleWay
+import com.bspblueprint.aihelper.voice.HeardText
 import com.bspblueprint.aihelper.voice.Hearing
+import com.bspblueprint.aihelper.voice.Likely
 import com.bspblueprint.aihelper.voice.Listener
+import com.bspblueprint.aihelper.voice.Listens
 import com.bspblueprint.aihelper.voice.Microphone
 import com.bspblueprint.aihelper.voice.PhoneVoice
 import com.bspblueprint.aihelper.voice.TamilVoice
@@ -198,7 +204,7 @@ class Hub(private val app: Application) {
     private var voiceJob: Job? = null
     private var answerJob: Job? = null
     private var speakJob: Job? = null
-    private var hearing: Hearing? = null
+    private var hearing: Listens? = null
     private var listener: Listener? = null
 
     // ---------- the models ----------
@@ -602,6 +608,7 @@ class Hub(private val app: Application) {
         if (!yes) { trialJob?.cancel(); if (!store.keepReady) stopSelfTest(); return }
         // a voice may have been installed meanwhile
         if (tamilMissing || lookAgain) { lookAgain = false; startVoice() }
+        google.look()
         if (resting) { resting = false; startModels() }
         stayReady()
         measureWhenIdle()
@@ -1708,7 +1715,7 @@ class Hub(private val app: Application) {
             return withContext(Dispatchers.Default) {
                 val sound = Recording.read(file)
                 val began = SystemClock.elapsedRealtime()
-                val heard = TwoTongues({ Speaks.Auto }, l::transcribe) { tamil::transcribe }.hear(sound, pause = true)
+                val heard = TwoTongues({ Speaks.Auto }, l::transcribe) { tamil::transcribe }.hear(sound, pause = true).orEmpty()
                 SelfTest.Answer(heard, if (WhichTongue.isTamil(heard)) "Tamil speech to text" else "English speech to text", firstWord = (SystemClock.elapsedRealtime() - began) / 1000.0, note = "%.1f seconds of speech. Tamil was loaded $tamilHow".format(sound.size / 16000f))
             }
         } finally { leaveTamil() }
@@ -1746,16 +1753,19 @@ class Hub(private val app: Application) {
         stopSpeaking()
         firstSound = early
         callOn = true; callPhase = CallPhase.Listening; callHeard = ""; callReply = ""
-        if (speaks != Speaks.English) loadTamil()
+        silences = 0
+        if (speaks != Speaks.English && !wouldHearOnline()) loadTamil()
         callUsedAt = SystemClock.elapsedRealtime()
         if (!locked) TalkService.start(app)
         callJob = scope.launch {
             try {
-                while (callOn && listener == null && (voice == VoiceState.Loading || voice == VoiceState.Ready)) delay(30)
-                val l = listener ?: return@launch
-                while (callOn) callTurn(l)
+                while (callOn) {
+                    // Google's app needs nothing of Thunai's own speech to text
+                    if (listener == null && !wouldHearOnline()) { if (voice != VoiceState.Loading && voice != VoiceState.Ready) return@launch; delay(30); continue }
+                    callTurn()
+                }
             } finally {
-                callOn = false; callWaits = false; listening = false; micLevel = 0f
+                callOn = false; callWaits = false; listening = false; micLevel = 0f; hearsOnline = false; sayAgain = false; silences = 0
                 firstSound?.stop(); firstSound = null; forUnlocked = null
                 if (locked) { locked = false; beforeLock?.let(::openChat); lockedOver?.invoke() }
                 TalkService.stop()
@@ -1836,11 +1846,11 @@ class Hub(private val app: Application) {
         return callOn
     }
 
-    private suspend fun callTurn(l: Listener) {
+    private suspend fun callTurn() {
         callPhase = CallPhase.Listening
         // Android asks for the code
         if (forUnlocked != null && locked) { delay(100); return }
-        val clean = forUnlocked?.also { forUnlocked = null } ?: hearTurn(l) ?: return
+        val clean = forUnlocked?.also { forUnlocked = null } ?: hearTurn() ?: return
         callHeard = clean; callReply = ""
         callPhase = CallPhase.Thinking
         callUsedAt = SystemClock.elapsedRealtime()
@@ -1858,20 +1868,25 @@ class Hub(private val app: Application) {
     }
 
     /** The next words, or null when there were none. */
-    private suspend fun hearTurn(l: Listener): String? {
+    private suspend fun hearTurn(): String? {
         if (onScreen && !locked) callUsedAt = SystemClock.elapsedRealtime()
         // forgotten behind another app: it doesn't listen for the rest of the day. Over the lock screen the button may have been held in a pocket
         else if (SystemClock.elapsedRealtime() - callUsedAt > if (locked) POCKET_MS else FORGOTTEN_MS) { callOn = false; return null }
         callWaits = othersAreHeard()
         if (callWaits) { delay(500); return null }
-        val both = TwoTongues({ if (tamilReady) speaks else Speaks.English }, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
-        val ears = object : Ears by l { override suspend fun hear(sound: FloatArray, pause: Boolean) = if (l.live) both.hear(sound, pause) else l.transcribe(sound) }
-        // a video that begins meanwhile isn't a question
-        val watch = scope.launch { while (!othersAreHeard()) delay(500); callWaits = true; hearing?.stop() }
-        val clean = try { hear(ears, 30, onEnd = { if (callOn) callPhase = CallPhase.Hearing }) { callHeard = it; callReply = "" } } finally { watch.cancel() }
+        // a video that begins meanwhile isn't a question. The short sound with which Google's app begins to listen isn't one either
+        val watch = scope.launch { while (true) { if (othersAreHeard()) { delay(500); if (othersAreHeard()) break }; delay(500) }; callWaits = true; hearing?.stop() }
+        val clean = try { hear(if (tamilReady) speaks else Speaks.English, 30, onEnd = { if (callOn) callPhase = CallPhase.Hearing }) { callHeard = it; callReply = "" } } finally { watch.cancel() }
         if (!callOn || callWaits) return null
-        if (clean.isEmpty()) { delay(100); return null }
+        if (clean.isEmpty()) { silences++; delay(100); return null }
+        silences = 0
         return clean
+    }
+
+    /** Thunai's own speech to text for the live chat, which tells Tamil from English. */
+    private fun ownEars(l: Listener, speaks: () -> Speaks): Ears {
+        val both = TwoTongues(speaks, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
+        return object : Ears by l { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (l.live) both.hear(sound, pause, left) else l.hear(sound, pause, left) }
     }
 
     /** Only behind another app: with Thunai on the screen it listens in any case. */
@@ -1881,7 +1896,11 @@ class Hub(private val app: Application) {
 
     var speaks by mutableStateOf(Speaks.of(store.speaks)); private set
     /** The button in the live chat: Auto, Tamil, English. It counts from the next words on. */
-    fun nextSpeaks() { speaks = speaks.next; store.speaks = speaks.id; if (callOn && speaks != Speaks.English) loadTamil() }
+    fun nextSpeaks() {
+        speaks = speaks.next; store.speaks = speaks.id; silences = 0
+        // Google's app is told the language before it listens, so it begins again
+        if (callOn && hearsOnline) { if (callPhase == CallPhase.Listening) hearing?.stop() } else if (callOn && speaks != Speaks.English) loadTamil()
+    }
 
     private val tamilDir get() = File(voiceDir, TamilFiles.KEY).apply { mkdirs() }
     /** Whether its files are on the phone. */
@@ -1945,7 +1964,7 @@ class Hub(private val app: Application) {
                     if (part.length() != TamilFiles.files[name] || !withContext(Dispatchers.IO) { part.renameTo(File(dir, name)) }) { SplitDownload.delete(part); throw IOException("$name came incomplete") }
                 }
                 tamilReady = TamilFiles.ready(dir)
-                if (callOn && speaks != Speaks.English) loadTamil()
+                if (callOn && speaks != Speaks.English && !hearsOnline) loadTamil()
             } catch (e: CancellationException) { throw e } catch (e: Exception) {
                 Log.w("AiHelper", "Tamil download", e)
                 tamilProblem = (e as? DownloadStopped)?.message ?: "The download stopped (${e.message}). Try again."
@@ -2320,35 +2339,93 @@ class Hub(private val app: Application) {
 
     /** Records a question, turns it into text and asks it. Needs the microphone permission first. */
     fun listen() {
-        val l = listener ?: return
-        if (busy || listening || transcribing) return
+        if (listener == null || busy || listening || transcribing) return
         stopSpeaking()
         scope.launch {
-            val text = hear(l, 60, onEnd = { transcribing = true }) { hearingText = it }
+            val text = hear(null, 60, onEnd = { transcribing = true }) { hearingText = it }
             // not when the assistant button ended it
             if (text.isNotEmpty() && talkJob?.isActive != true) send(text, spoken = true)
         }
     }
 
+    // ---------- Google's speech to text ----------
+
+    val google = GoogleSpeech(app)
+    /** Whether it may hear, where this phone has one that suits. Thunai's own hears whenever that one can't. */
+    var useGoogle by mutableStateOf(store.useGoogle); private set
+    fun chooseGoogle(yes: Boolean) { useGoogle = yes; store.useGoogle = yes; google.tryAgain(); if (yes) google.look() }
+
+    /** True while Google's app listens, which sends the voice to Google. In a live chat it stays so between two questions. */
+    var hearsOnline by mutableStateOf(false); private set
+    /** The internet broke off before the words had come. */
+    var sayAgain by mutableStateOf(false); private set
+    /** How often in a row nothing was said to Google's app. Each time it stops listening after some seconds, and most versions make a sound when they begin again. */
+    private var silences = 0
+    /** Whether the next words go to Google: only on a phone without an engine of its own, when there is internet. */
+    fun wouldHearOnline() = useGoogle && google.way == GoogleWay.Online && !google.rests && silences < MAX_SILENCES && phone.network() != null
+
+    /** Whether the voice goes to Google when there is internet. */
+    val sendsVoice get() = useGoogle && google.way == GoogleWay.Online
+
+    /** The names of the apps, for the engine on the phone, so that it knows "Claude" from "cloud". They are looked up again for each question, for the next one. */
+    private var appNames = emptyList<String>()
+    private fun lookUpApps() { scope.launch { appNames = withContext(Dispatchers.IO) { runCatching { apps.all().map { it.label }.distinct().take(MAX_HINTS) }.getOrDefault(emptyList()) } } }
+
+    /** What was most likely meant. Contacts never leave the phone, and over the lock screen they don't count. */
+    private suspend fun likeliest(all: List<String>) = withContext(Dispatchers.IO) { val own = locked; Likely.pick(all, apps::all) { if (own) emptyList() else daily.contactsIfAllowed() } }
+
     /** Where the sound comes from. A test on a phone puts a recording here. */
     internal var sound: () -> Sound = ::Microphone
 
-    /** Records one question and gives its text. [onText] gets the words while they are being said. */
-    private suspend fun hear(l: Ears, maxSeconds: Int, onEnd: () -> Unit, onText: (String) -> Unit): String {
-        hearingText = ""
+    /** Hears one question and gives its text. [onText] gets the words while they are being said. [speaks] is the language in the live chat, or null for the microphone in the chat, which hears English. */
+    private suspend fun hear(speaks: Speaks?, maxSeconds: Int, onEnd: () -> Unit, onText: (String) -> Unit): String {
+        hearingText = ""; sayAgain = false
         listening = true
+        var before = ""
+        if (firstSound == null && wouldHearOnline()) {
+            val g = google.byApp(if (speaks == Speaks.Tamil) "ta-IN" else "en-IN")
+            hearing = g; hearsOnline = true
+            var broke: Came.Broke? = null
+            try {
+                when (val came = g.hear({ micLevel = it }, { listening = false; micLevel = 0f; onEnd() }, onText)) {
+                    is Came.Words -> { google.worked(g.tookMs); return HeardText.fix(likeliest(came.all)) }
+                    Came.Nothing -> return ""
+                    is Came.Broke -> { google.failed(came.error); if (g.stopped) return HeardText.fix(came.soFar); broke = came }
+                }
+            } finally {
+                hearing = null; listening = false; transcribing = false; micLevel = 0f; hearingText = ""
+                if (!callOn || broke != null) hearsOnline = false
+            }
+            // Thunai's own goes on from here, with the words that had come
+            before = HeardText.fix(broke?.soFar.orEmpty()); sayAgain = before.isEmpty() && broke?.spoke == true
+            if (callOn) callPhase = CallPhase.Listening
+            listening = true
+            delay(150)
+        }
+        hearsOnline = false
+        while (listener == null && voice == VoiceState.Loading) delay(30)
+        val l = listener ?: run { listening = false; return before }
+        if (speaks != null && speaks != Speaks.English) loadTamil()
+        val tag = if (useGoogle && google.way == GoogleWay.OnPhone && !google.rests) google.tag(if (speaks == Speaks.Tamil) "ta" else "en") else null
+        // it changes with the button while someone speaks, but not away from what Google's engine was told
+        val ears: Ears = if (speaks == null) l else if (speaks == Speaks.Tamil && tag != null) ownEars(l) { Speaks.Tamil }.let { own -> object : Ears by own { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (left) null else own.hear(sound, pause) } }
+            else ownEars(l) { if (tag != null) speaks else if (tamilReady) this.speaks else Speaks.English }
+        val names = appNames; if (tag != null) lookUpApps()
         // what the recording's own threads report about a question that is over must not show for the next one
-        val h = try { Hearing(l, firstSound?.also { firstSound = null } ?: sound(), maxSeconds) } catch (e: Exception) { Log.w("AiHelper", "microphone", e); listening = false; return "" }
+        val h = try { Hearing(ears, firstSound?.also { firstSound = null } ?: sound(), maxSeconds, tag?.let { t -> { piece -> google.follow(t, names, piece) } }, ::likeliest, if (before.isEmpty()) maxSeconds else 3) } catch (e: Exception) { Log.w("AiHelper", "microphone", e); listening = false; return before }
         hearing = h
         fun show(what: () -> Unit) { main.post { if (hearing === h) what() } }
         return try {
-            h.run(
+            val text = h.run(
                 onLevel = { lv -> show { micLevel = lv } },
                 onEnd = { show { listening = false; micLevel = 0f; onEnd() } },
-                onText = { t -> show { onText(t) } },
+                onText = { t -> show { onText("$before $t".trim()) } },
             )
-        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "speech to text", e); "" } finally {
-            hearing = null; listening = false; transcribing = false; micLevel = 0f; hearingText = ""
+            // a cough that neither made words of is no failure
+            if (h.byGoogle) google.worked(h.waitedMs) else if (text.isNotEmpty()) h.googleFailed?.let(google::failed)
+            "$before $text".trim()
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "speech to text", e); before } finally {
+            hearing = null; listening = false; transcribing = false; micLevel = 0f; hearingText = ""; sayAgain = false
         }
     }
 
@@ -2385,6 +2462,7 @@ class Hub(private val app: Application) {
         }
         resumeVoice()
         startVoice()
+        google.look(); lookUpApps()
         scope.launch { docs = withContext(Dispatchers.IO) { notes.docs() } }
         updater.checkQuietly()
         // some phones hold back what an app that isn't open has planned
@@ -2416,6 +2494,10 @@ class Hub(private val app: Application) {
         private const val FORGOTTEN_MS = 10 * 60_000L
         /** The same over the lock screen. */
         private const val POCKET_MS = 40_000L
+        /** After so many times without a word, about 15 seconds, Thunai's own speech to text waits for the next one, without a sound. */
+        private const val MAX_SILENCES = 3
+        /** So many names of apps are given to the engine on the phone. */
+        private const val MAX_HINTS = 150
         /** Free memory from which the Tamil model is loaded in its quick form, see [TamilRoom]: that takes about 460 MB, and 700 MB during a sentence of 28 seconds. */
         private const val TAMIL_MEMORY = 1_200_000_000L
         const val TRY_TAMIL = "வணக்கம். உங்கள் பதில்களை நான் இப்படித்தான் படிப்பேன்."

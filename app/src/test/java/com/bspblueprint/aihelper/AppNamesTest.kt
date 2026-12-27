@@ -38,6 +38,17 @@ class AppNamesTest {
         assertTrue(AppNames.request("open the banking app")!!.sure)
     }
 
+    @Test fun findsAMisheardName() {
+        val some = apps + listOf("Claude Duet", "Claude", "Clock Widget", "Google Drive", "Google Docs").map { AppName(it, it) }
+        fun ask(said: String) = AppNames.find(AppNames.request(said)!!.name, some)
+        for (t in listOf("open cloud duet", "Open Claud Duet.", "open Claude duet", "open cloud do it")) assertEquals(t, "Claude Duet", (ask(t) as? Found.One)?.app?.label ?: (ask(t) as? Found.Ask)?.apps?.singleOrNull()?.label)
+        assertEquals("it sounds the same, so it opens", "Claude Duet", (ask("open cloud duet") as Found.One).app.label)
+        assertEquals("further off, so it asks", listOf("Claude Duet"), (ask("open clone duet") as Found.Ask).apps.map { it.label })
+        assertEquals("as Google's engine on a test phone heard it", listOf("Claude Duet"), (ask("open clock duet") as Found.Ask).apps.map { it.label })
+        assertEquals("this could be any of them", Found.None, ask("open google desk"))
+        assertEquals(Found.None, ask("open device tree")); assertEquals(Found.None, ask("open cloud storage")); assertEquals(Found.None, ask("open source code"))
+    }
+
     @Test fun understandsTheAnswer() {
         val asked = listOf(AppName("Google Maps", "a"), AppName("Maps Go", "b"))
         assertEquals("b", AppNames.answer("the second one", asked)?.id)

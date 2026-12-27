@@ -2,11 +2,11 @@
 
 [Back to the README](../README.md)
 
-How Thunai speaks and listens. All of it happens on the phone, but for the one case named under "The voice".
+How Thunai speaks and listens. All of it happens on the phone, but for two cases: the one named under "The voice", and [Google's speech to text](google-speech.md) on phones that have no engine for it.
 
 ## Speaking a question
 
-Answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See [The voice](#the-voice). To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English.
+Answers are read aloud while the model is still writing, starting with the first few words, by the phone's own voice, in English and Tamil. See [The voice](#the-voice). To speak your questions, tap the microphone; the words show while you speak, and it stops when you pause. Parakeet 110M (108 MB), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx), turns speech into text, in English, wherever [Google's speech to text](google-speech.md) can't.
 
 ## Live voice chat
 

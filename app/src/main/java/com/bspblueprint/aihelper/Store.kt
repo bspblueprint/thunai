@@ -79,6 +79,10 @@ class Store(context: Context) {
     var tamilVoice: String?
         get() = p.getString("tamilVoice", null)
         set(v) = p.edit().putString("tamilVoice", v).apply()
+    /** Let Google's speech to text hear, where there is one that suits, see [com.bspblueprint.aihelper.voice.GoogleSpeech]. */
+    var useGoogle: Boolean
+        get() = p.getBoolean("useGoogle", true)
+        set(v) = p.edit().putBoolean("useGoogle", v).apply()
     /** What is spoken in the live chat, see [com.bspblueprint.aihelper.voice.Speaks]. */
     var speaks: String?
         get() = p.getString("speaks", null)
