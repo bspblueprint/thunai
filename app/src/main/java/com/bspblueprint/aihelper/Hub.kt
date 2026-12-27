@@ -20,6 +20,7 @@ import com.bspblueprint.aihelper.daily.DayTalk
 import com.bspblueprint.aihelper.daily.Skills
 import com.bspblueprint.aihelper.english.Check
 import com.bspblueprint.aihelper.english.Practice
+import com.bspblueprint.aihelper.english.Reword
 import com.bspblueprint.aihelper.llm.ChatResult
 import com.bspblueprint.aihelper.llm.Cores
 import com.bspblueprint.aihelper.llm.Measured
@@ -67,7 +68,6 @@ import com.bspblueprint.aihelper.phone.CpuTest
 import com.bspblueprint.aihelper.phone.ProcessorTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
-import com.bspblueprint.aihelper.route.Route
 import com.bspblueprint.aihelper.ui.Bubble
 import com.bspblueprint.aihelper.update.Updater
 import com.bspblueprint.aihelper.voice.Came
@@ -127,7 +127,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -196,19 +195,18 @@ class Hub(private val app: Application) {
     private var listener: Listener? = null
 
     // ---------- the models ----------
-    // Two models at a time, loaded once in the background when the app opens: the small one, and the picked one of the big ones.
-    // They stay in memory for as long as the app runs, see ReadyService.
+    // One model at a time, loaded once in the background when the app opens. It stays in memory for as long as the app runs, see ReadyService.
 
-    /** The model that answers what isn't a short correction. */
-    var big by mutableStateOf(Models.big.firstOrNull { it.id == store.bigModel } ?: Models.big.first()); private set
+    /** The model that answers. */
+    var big by mutableStateOf(Models.all.firstOrNull { it.id == store.bigModel } ?: Models.all.first()); private set
     /** The models that must be there to answer. */
-    val inUse get() = listOf(Models.LFM, big)
+    val inUse get() = listOf(big)
     /** Why another model than the picked one is in use. */
     var pickProblem by mutableStateOf<String?>(null); private set
 
-    /** Lets [m] answer from now on. It takes the place of the other big model in memory. */
+    /** Lets [m] answer from now on. It takes the place of the other one in memory. */
     fun pick(m: ModelChoice) {
-        if (m == big || m !in Models.big || m.id !in haveModels) { if (m == big && Tensor.here) store.bigModel = m.id; return }
+        if (m == big || m !in Models.all || m.id !in haveModels) { if (m == big && Tensor.here) store.bigModel = m.id; return }
         pickProblem = null; store.loadsCutShort = 0
         scope.launch {
             // not in the middle of an answer
@@ -221,9 +219,9 @@ class Hub(private val app: Application) {
 
     private fun haveAll() = inUse.all { it.id in haveModels }
 
-    /** Frees the space of a big model that isn't needed to answer. */
+    /** Frees the space of a model that isn't needed to answer. */
     fun delete(m: ModelChoice) {
-        if (busy || model == ModelState.Loading || m == big || m !in Models.big) return
+        if (busy || model == ModelState.Loading || m == big || m !in Models.all) return
         haveModels = haveModels - m.id; store.setMeasured(m.id, null)
         if (m == Models.GEMMA_LITE) { keepTried(tried.filter { it.way.engine != Way.LITE }); scope.launch(Dispatchers.IO) { WayTrial.cache(app).deleteRecursively() } }
         scope.launch(Dispatchers.IO) { File(fetcher.dir, m.file).delete() }
@@ -237,9 +235,9 @@ class Hub(private val app: Application) {
     var haveModels by mutableStateOf<Set<String>>(emptySet()); private set
     var downloadProblem by mutableStateOf<String?>(null); private set
     private val watchers = mutableMapOf<String, Job>()
-    /** How much of both models has been loaded, 0 to 1, while [model] is Loading. */
+    /** How much of the model has been loaded, 0 to 1, while [model] is Loading. Google's engine doesn't say: it stays 0. */
     var loadPart by mutableStateOf(0f); private set
-    /** How long the last load took, until both models could answer, and the memory the app then used. */
+    /** How long the last load took, until the model could answer, and the memory the app then used. */
     var loadedInMs by mutableStateOf<Long?>(null); private set
     var memoryUsed by mutableStateOf<Long?>(null); private set
 
@@ -286,8 +284,8 @@ class Hub(private val app: Application) {
         if (ok) {
             haveModels = haveModels + m.id
             if (m == Models.GEMMA_LITE) { if (haveAll() && model == ModelState.Missing) startModels() }
-            // whoever downloads another big model wants to use it
-            else if (m in Models.big && m != big) pick(m) else if (haveAll() && model != ModelState.Loading) startModels()
+            // whoever downloads another model wants to use it
+            else if (m in Models.all && m != big) pick(m) else if (haveAll() && model != ModelState.Loading) startModels()
         }
         else downloadProblem = "The downloaded file of ${m.name} isn't a model. Download it again."
     }
@@ -379,31 +377,27 @@ class Hub(private val app: Application) {
         }
         if (!haveAll()) { model = ModelState.Missing; return@coroutineScope }
         val began = SystemClock.elapsedRealtime()
-        val two = inUse
-        val all = two.sumOf { it.bytes }.toFloat()
-        val before = MutableStateFlow(0f); val share = MutableStateFlow(0f)
-        val showing = launch(Dispatchers.Default) { while (true) { val p = before.value + share.value * Llm.progress(); main.post { if (p > loadPart) loadPart = p }; delay(100) } }
+        val m = big
         val r = withContext(Dispatchers.Default) {
             Llm.init(app.applicationInfo.nativeLibraryDir)
             store.loadBegan = System.currentTimeMillis()
             // first the room that the model before it took
-            Llm.unload(big.slot)
+            Llm.unload(m.slot)
             if (Tensor.here) Lite.unload()
-            var bad = 0
-            for (m in two) {
-                share.value = 0f; before.value = two.takeWhile { it != m }.sumOf { it.bytes } / all
-                val showShare = launch { delay(60); share.value = m.bytes / all }
-                bad = if (m == Models.GEMMA_LITE) (if (Lite.load(fileOf(m).path, WayTrial.cache(app), way(), CONTEXT, photosOnGpu = false) == null) 0 else 2) else Llm.load(m.slot, fileOf(m).path, if (m == Models.LFM) SMALL_CONTEXT else CONTEXT, threads(), noThink = m.noThink, lean = m == Models.GEMMA && !Tensor.here)
-                showShare.cancel()
-                if (bad != 0) break
-                if (m == Models.LFM) warm(m, Route.START, listOf("system" to Prompt.SMALL)) else if (m != Models.GEMMA_LITE) {
+            if (m == Models.GEMMA_LITE) {
+                if (Lite.load(fileOf(m).path, WayTrial.cache(app), way(), CONTEXT, photosOnGpu = false) == null) { agentRead = true; 0 } else 2
+            } else {
+                // what was loaded before says 1 until this one begins
+                val showing = launch { delay(60); while (true) { val p = Llm.progress(); main.post { if (p > loadPart) loadPart = p }; delay(100) } }
+                val bad = Llm.load(m.slot, fileOf(m).path, CONTEXT, threads(), noThink = m.noThink, lean = m == Models.GEMMA && !Tensor.here)
+                if (bad == 0) {
                     warm(m, listOf("system" to Prompt.SYSTEM))
                     agentRead = readFile(m, Agent.START).exists().also { if (it) warm(m, Agent.START) }
-                } else agentRead = true
+                }
+                showing.cancel()
+                bad
             }
-            bad
         }
-        showing.cancel()
         store.loadsCutShort = 0; store.loadBegan = 0
         if (r != 0 && big == Models.GEMMA_LITE) { wayFailed("it couldn't be loaded"); return@coroutineScope load() }
         loadedInMs = SystemClock.elapsedRealtime() - began
@@ -411,13 +405,13 @@ class Hub(private val app: Application) {
         Log.i("AiHelper", "models loaded ($r) in $loadedInMs ms, the app uses ${memoryUsed!! / 1_000_000} MB")
         model = when (r) {
             0 -> ModelState.Ready
-            1 -> ModelState.Problem("A model file couldn't be read. Delete the models and download them again.")
-            else -> ModelState.Problem("There wasn't enough memory for both models. Close other apps, then tap Try again.")
+            1 -> ModelState.Problem("The model's file couldn't be read. Delete the model and download it again.")
+            else -> ModelState.Problem("There wasn't enough memory for the model. Close other apps, then tap Try again.")
         }
         if (onScreen) stayReady()
     }
 
-    /** After "Close other apps": loads the models once more. */
+    /** After "Close other apps": loads the model once more. */
     fun tryAgain() { if (model is ModelState.Problem && haveAll()) startModels() }
 
     /** Google's engine doesn't work on this phone: Gemma then answers with llama.cpp, for which it is another file. */
@@ -461,8 +455,8 @@ class Hub(private val app: Application) {
 
     /** The model that answers: the one picked in Settings, or else the usual one, if it works here. */
     private fun usual(): ModelChoice {
-        store.bigModel?.let { id -> Models.big.firstOrNull { it.id == id }?.let { return it } }
-        return if (Tensor.here && liteWay() == null) Models.GEMMA else Models.big.first()
+        store.bigModel?.let { id -> Models.all.firstOrNull { it.id == id }?.let { return it } }
+        return if (Tensor.here && liteWay() == null) Models.GEMMA else Models.all.first()
     }
 
     /** The way at work can't be used on this phone: the next one takes its place, in the end llama.cpp. */
@@ -474,7 +468,7 @@ class Hub(private val app: Application) {
         if (liteWay() == null) useOtherForm()
     }
 
-    /** One answer of the big model, on whatever it works. */
+    /** One answer of the model, on whatever it works. */
     private fun bigChat(turns: List<Turn>, max: Int, temp: Float = TEMPERATURE, onText: (String) -> Boolean): ChatResult {
         val w = way()
         if (big != Models.GEMMA_LITE) {
@@ -567,7 +561,7 @@ class Hub(private val app: Application) {
         loadNow()
     }
 
-    /** Loads the models in the middle of an answer. That goes on when the answer or the self-test is stopped meanwhile, or no model would be there afterwards. */
+    /** Loads the model in the middle of an answer. That goes on when the answer or the self-test is stopped meanwhile, or no model would be there afterwards. */
     private suspend fun loadNow() {
         model = ModelState.Loading; loadPart = 0f
         scope.launch { load() }.also { modelJob = it }.join()
@@ -577,14 +571,14 @@ class Hub(private val app: Application) {
 
     /** What llama.cpp did on the graphics chip there. It never answers with it. */
     val gpuResult: GpuResult? get() { measuredNow; return GpuResult.of(store.gpu(big.id)) }
-    /** True while something is being tried. The models are out of memory for that time. */
+    /** True while something is being tried. The model is out of memory for that time. */
     var trying by mutableStateOf(false); private set
     private var trialJob: Job? = null
 
     // ---------- another app in front ----------
 
     var onScreen = false; private set
-    /** True while the models have been put out of memory until the app is opened again. */
+    /** True while the model has been put out of memory until the app is opened again. */
     private var resting = false
 
     /** Called when the app comes to the screen, and when it leaves it. */
@@ -619,7 +613,7 @@ class Hub(private val app: Application) {
     fun deleteModels() {
         if (busy || model == ModelState.Loading) return
         model = ModelState.Missing; loadedInMs = null; memoryUsed = null; haveModels = emptySet()
-        store.bigModel = null; big = Models.big.first(); pickProblem = null
+        store.bigModel = null; big = Models.all.first(); pickProblem = null
         ReadyService.stop(app)
         aheadJob?.cancel(); modelJob?.cancel()
         scope.launch(Dispatchers.Default) { stopMeasuring(); Models.all.forEach { Llm.unload(it.slot); File(fetcher.dir, it.file).delete() }; if (Tensor.here) { Lite.unload(); WayTrial.cache(app).deleteRecursively() } }
@@ -632,12 +626,16 @@ class Hub(private val app: Application) {
     /** True when Qwen3.5, which answered until version 1.0.96, is still on the phone. */
     var oldQwen by mutableStateOf(false); private set
     /** The models themselves, and what is left of downloads that were begun. */
-    private fun oldFiles() = Models.OLD.values.flatMap { listOf(it, "$it.part", "$it.split", "$it.split.parts") }.map { File(fetcher.dir, it) }.filter { it.isFile }
+    private fun filesOf(name: String) = listOf(name, "$name.part", "$name.split", "$name.split.parts").map { File(fetcher.dir, it) }.filter { it.isFile }
+    private fun oldFiles() = Models.OLD.values.flatMap(::filesOf)
 
     private suspend fun lookForOldModels() {
         val old = withContext(Dispatchers.IO) {
+            // LFM2.5 goes by itself, with what it had read
+            filesOf(Models.LFM.second).forEach { it.delete() }
+            File(app.cacheDir, "read").listFiles()?.forEach { if (it.name.startsWith(Models.LFM.first)) it.delete() }
             // a download that an older version began is of no use any more
-            Models.OLD.keys.forEach { id -> store.downloadId(id).takeIf { it >= 0 }?.let { fetcher.cancel(it); store.setDownloadId(id, -1) } }
+            (Models.OLD.keys + Models.LFM.first).forEach { id -> store.downloadId(id).takeIf { it >= 0 }?.let { fetcher.cancel(it); store.setDownloadId(id, -1) } }
             oldFiles().map { it.name to it.length() }
         }
         oldModelBytes = old.sumOf { it.second }
@@ -735,7 +733,7 @@ class Hub(private val app: Application) {
             } finally {
                 // one block for all: coming back from another thread, a cancelled job would not get to the last line
                 withContext(NonCancellable) {
-                    withContext(Dispatchers.Default) { if (big == m) { val t = picked ?: threads(); Llm.use(m.slot, t); Llm.use(Models.LFM.slot, t) } }
+                    withContext(Dispatchers.Default) { if (big == m) { Llm.use(m.slot, picked ?: threads()) } }
                     measuring = null
                 }
             }
@@ -783,7 +781,7 @@ class Hub(private val app: Application) {
     }
 
     @Volatile private var halts = 0
-    /** Ends what the models are writing. */
+    /** Ends what the model is writing. */
     private fun halt() { halts++; Llm.stop(); if (Tensor.here) Lite.stop() }
 
     fun send(text: String, spoken: Boolean = false) {
@@ -809,16 +807,6 @@ class Hub(private val app: Application) {
         }
     }
 
-    /** Has the big model answer the last question, when the small one's answer wasn't good enough. */
-    fun askBig() {
-        val last = messages.lastOrNull() ?: return
-        val q = messages.getOrNull(messages.size - 2)?.takeIf { it.role == "user" && last.model == Models.LFM.short } ?: return
-        if (busy || waiting != null || checking || model != ModelState.Ready) return
-        stopSpeaking()
-        askedAt = SystemClock.elapsedRealtime()
-        answerJob = scope.launch { if (store.speak) answerAloud(q.text, again = true) else answer(q.text, again = true) }
-    }
-
     /** A question that was asked while the model was still being loaded. */
     var waiting by mutableStateOf<String?>(null); private set
 
@@ -826,16 +814,6 @@ class Hub(private val app: Application) {
 
     /** The apps that were asked about: "Which one, Maps or Google Maps?" */
     private var whichApp: List<AppName>? = null
-
-    /** The model for [q]: the small one, only for a short correction or rewording that it calls SIMPLE itself. */
-    private suspend fun route(q: String): ModelChoice {
-        if (!Route.maybeSimple(q)) return big
-        val began = SystemClock.elapsedRealtime()
-        val label = StringBuilder()
-        withContext(Dispatchers.Default) { Llm.chat(Models.LFM.slot, Route.question(q), 4, 0f) { label.append(it); true } }
-        Log.i("AiHelper", "label '$label' in ${SystemClock.elapsedRealtime() - began} ms")
-        return if (Route.isSimple(label.toString())) Models.LFM else big
-    }
 
     /** Does what [q] asks for, if the app can do that itself. False when it is a question for the model. */
     private suspend fun act(q: String, aloud: Boolean): Boolean {
@@ -1237,31 +1215,31 @@ class Hub(private val app: Application) {
     }
 
     /** Asks the model and says the answer while it is being written, starting with its first words. */
-    private suspend fun answerAloud(q: String, inCall: Boolean = false, again: Boolean = false, with: String? = null, tamil: Boolean = false, onPiece: (String) -> Unit = {}, onFirst: () -> Unit = {}) = coroutineScope {
+    private suspend fun answerAloud(q: String, inCall: Boolean = false, with: String? = null, tamil: Boolean = false, onPiece: (String) -> Unit = {}, onFirst: () -> Unit = {}) = coroutineScope {
         val feed = SpeechFeed()
         val said = Channel<String>(Channel.UNLIMITED)
         speakJob = launch { sayAloud(said, answers = true, onFirst = onFirst) }
         try {
-            val (_, ok) = answer(q, inCall, again, with, tamil) { piece -> onPiece(piece); feed.feed(piece).forEach { said.trySend(it) } }
+            val (_, ok) = answer(q, inCall, with, tamil) { piece -> onPiece(piece); feed.feed(piece).forEach { said.trySend(it) } }
             if (ok) feed.finish().forEach { said.trySend(it) }
         } finally { said.close() }
     }
 
-    /** Asks a model, shows the answer as it is written, and keeps the chat. With [again], the big model answers the last question once more. [onPiece] gets each new piece, off the main thread. */
-    private suspend fun answer(q: String, inCall: Boolean = false, again: Boolean = false, with: String? = null, tamil: Boolean = false, onPiece: ((String) -> Unit)? = null): Pair<String, Boolean> {
+    /** Asks the model, shows the answer as it is written, and keeps the chat. [onPiece] gets each new piece, off the main thread. */
+    private suspend fun answer(q: String, inCall: Boolean = false, with: String? = null, tamil: Boolean = false, onPiece: ((String) -> Unit)? = null): Pair<String, Boolean> {
         val asked = SystemClock.uptimeMillis()
         val system = Prompt.SYSTEM
-        val history = if (again) messages.dropLast(2) else messages.toList()
-        val user = if (again) messages[messages.size - 2] else Msg("user", q, photo = with)
+        val history = messages.toList()
+        val user = Msg("user", q, photo = with)
         val reply = Msg("assistant", "")
         // first, so that nobody sees the empty answer and takes it for a finished one
         busy = true; agentLast = false
-        if (!again) messages += user
+        messages += user
         messages += reply
         try {
             stopMeasuring()
             rightModelFor(withPhoto = with != null || history.any { it.photo != null })
-            if (with == null && !again) when (val w = Practice.wish(q, history)) {
+            if (with == null) when (val w = Practice.wish(q, history)) {
                 is Practice.Wish.Check -> if (w.said != null && w.stored == null) return checkEnglish(w.said, w, history, user, reply, asked, onPiece)
                 is Practice.Wish.Talk -> return talk(w.about, history, user, reply, asked, inCall, onPiece)
                 else -> {}
@@ -1270,26 +1248,25 @@ class Hub(private val app: Application) {
                 reply.text = "The photo couldn't be read on this phone just now."
                 return reply.text to false
             }
-            val by = if (again || with != null || tamil) big else route(q)
-            reply.model = by.short
-            val small = by == Models.LFM
-            // what is to be translated is a text, not something to look up or to work out
-            val toTamil = !small && !tamil && Prompt.wantsTamil(q)
+            reply.model = big.short
+            // what is to be reworded or translated is a text, not something to look up or to work out
+            val rewording = with == null && !tamil && Reword.asked(q)
+            val toTamil = !rewording && !tamil && Prompt.wantsTamil(q)
             // a maths problem is explained in steps, in a chat of its own; nothing is looked up for it
             val before = history.takeLast(2).takeIf { it.size == 2 && it[1].maths }
-            if (!small && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
+            if (!rewording && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
             // "why step 2?"
-            val step = if (small || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
-            val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !small && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
+            val step = if (rewording || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
+            val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !rewording && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
             // someone who is waiting in a live chat gets the best part of the notes; reading three takes the model three times as long
             val hits = if (inCall) found.take(1) else found
             // "How should I prepare for my exam?" comes with the note about that exam
-            val told = if (step != null || locked || small || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
+            val told = if (step != null || locked || rewording || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
-            val added = (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
-            val listed = if (small || toTamil || with != null || step != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
-            // small things that a small model can't know are looked up, when the phone is online; the notes come first
-            val lookup = if (step != null || !store.useWeb || small || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
+            val added = if (rewording) "" else (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
+            val listed = if (rewording || toTamil || with != null || step != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
+            // small things that the model can't know are looked up, when the phone is online; the notes come first
+            val lookup = if (step != null || !store.useWeb || rewording || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
             val web = if (lookup != null && withContext(Dispatchers.IO) { phone.network() } != null) Web.find(lookup, brief = inCall) else null
             if (web == null && lookup is Lookup.News) {
                 val said = "News isn't available right now, because I can't reach it on the internet."
@@ -1298,7 +1275,7 @@ class Hub(private val app: Application) {
             }
             // a percentage, total, difference or average: the model finds the numbers, the code does the sum
             val given = WebQuestion.given(asked(history))
-            val sum = if (step != null || small || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
+            val sum = if (step != null || rewording || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
             if (sum != null) {
                 val wanted = StringBuilder(); var enough = false
                 val r = withContext(Dispatchers.Default) {
@@ -1318,7 +1295,7 @@ class Hub(private val app: Application) {
                 // the numbers weren't there, or not where the model looked: an ordinary answer then
             }
             val ofPhoto = with != null && Tutor.inPhoto(q)
-            val withNotes = if (step != null) q + step else if (ofPhoto) q + MathPrompt.PHOTO else Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
+            val withNotes = if (step != null) q + step else if (ofPhoto) q + MathPrompt.PHOTO else if (rewording) q + Prompt.REWORD else Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
             user.sent = withNotes
             reply.maths = step != null || ofPhoto
             reply.commands = listed.map { it.text }
@@ -1341,18 +1318,17 @@ class Hub(private val app: Application) {
             suspend fun ask(chat: List<Turn>) = withContext(Dispatchers.Default) {
                 val wrong = wrongFirst; wrongFirst = null
                 if (wrong != null) { onText(wrong); ChatResult(ChatResult.DONE, 0, 0, 1, 0, 0) }
-                else if (small) Llm.chat(by.slot, chat.map { it.role to it.text }, MAX_SMALL, 0f, onText = onText) else bigChat(chat, MAX_ANSWER, onText = onText)
+                else bigChat(chat, MAX_ANSWER, onText = onText)
             }
             fun turns(before: List<Msg>, words: String) = Prompt.turns(before, words, system = system, newPhoto = with ?: user.photo, photoFile = ::photoFile)
-            // a short correction needs nothing that was said before
-            var r = ask(if (small) listOf(Turn("system", Prompt.SMALL), Turn("user", q)) else turns(history, withNotes))
+            var r = ask(turns(history, withNotes))
             if (r.code == ChatResult.TOO_LONG) r = ask(turns(emptyList(), withNotes))
             if (r.code == ChatResult.TOO_LONG && hits.isNotEmpty()) {
                 user.sent = q + added; reply.sources = emptyList()
                 r = ask(turns(emptyList(), q + added))
             }
             // Gemma's way of working failed in the middle: the same question once more, with the next one that works here
-            while (r.code == ChatResult.FAILED && !small && big == Models.GEMMA_LITE) {
+            while (r.code == ChatResult.FAILED && big == Models.GEMMA_LITE) {
                 wayFailed("it stopped in an answer", photo = forPhoto)
                 loadNow()
                 written.clear(); firstAt = 0L
@@ -1381,7 +1357,7 @@ class Hub(private val app: Application) {
                 }
             }
             // one or two words come at once from Gemma: that says nothing about its speed
-            if (r.done && r.newTokens in 1..7 && by == Models.GEMMA_LITE) reply.stats = "first word %.1f s".format((firstAt - asked) / 1000f)
+            if (r.done && r.newTokens in 1..7 && big == Models.GEMMA_LITE) reply.stats = "first word %.1f s".format((firstAt - asked) / 1000f)
             else if (r.done && r.newTokens > 0) reply.stats = "first word %.1f s · %.1f words/s".format((firstAt - asked) / 1000f, r.tokensPerSecond * 0.75)
             // a source is named only when the answer came from it; what was sent is always shown
             if (web != null) reply.web = if (lookup is Lookup.News || WebAnswers.used(reply.text, web.text, q)) from(web) else "nothing that answers this. Sent: \u201c${web.sent}\u201d"
@@ -1602,7 +1578,7 @@ class Hub(private val app: Application) {
                 // the open chat may have a photo, which keeps Gemma: the questions go to the model that answers without one
                 rightModelFor(withPhoto = false)
                 if (!agentRead) { readForAgent(); measureJob?.join() }
-                selfTest.run(listOf(Models.LFM.name, big.name), voices = Tongue.entries.filter(phoneVoice::has), ask = ::testOne)
+                selfTest.run(big.name, voices = Tongue.entries.filter(phoneVoice::has), ask = ::testOne)
                 problem = ""
             } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "self-test", e); problem = "stopped: ${e.message}" } finally {
                 withContext(NonCancellable) {
@@ -1799,7 +1775,7 @@ class Hub(private val app: Application) {
     /** The first question can come before the models. False when they don't come. */
     private suspend fun modelsCame(q: String): Boolean {
         while (callOn && model == ModelState.Loading) delay(50)
-        if (callOn && model != ModelState.Ready) { reply(q, "I can't answer now, because the models couldn't be loaded.", aloud = true); callOn = false }
+        if (callOn && model != ModelState.Ready) { reply(q, "I can't answer now, because the model couldn't be loaded.", aloud = true); callOn = false }
         return callOn
     }
 
@@ -2437,9 +2413,6 @@ class Hub(private val app: Application) {
         const val TIME_FOR_MORE_MS = 20_000L
         /** How often the model goes on after a wrong sum. */
         const val MAX_GOES = 3
-        /** The small model works on one sentence at a time. */
-        const val SMALL_CONTEXT = 1024
-        const val MAX_SMALL = 120
         const val TEMPERATURE = 0.3f
         /** An answer in a practice talk is one or two sentences and a question. */
         const val MAX_TALK = 160

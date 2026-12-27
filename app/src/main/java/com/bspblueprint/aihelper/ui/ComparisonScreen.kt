@@ -91,7 +91,7 @@ internal fun ComparisonScreen(hub: Hub) {
     val context = LocalContext.current
     var begun by rememberSaveable { mutableStateOf(hub.store.comparison == 1) }
     var done by remember { mutableStateOf(hub.store.comparison == 2) }
-    val needed = listOf(Models.LFM, Models.GEMMA_LITE)
+    val needed = listOf(Models.GEMMA_LITE)
     val here = needed.all { it.id in hub.haveModels }
     // goes on by itself, also after the app was left in the middle
     LaunchedEffect(begun, here) { while (begun && !done) { if (here && !hub.trying) hub.tryWays(); delay(1000); done = hub.store.comparison == 2 } }
@@ -106,7 +106,7 @@ internal fun ComparisonScreen(hub: Hub) {
                     Text("Thunai tries every way to answer on this phone, one after the other, and shows one result to send. It takes about 15 minutes after the download.")
                     Text("Before you begin: close your other Thunai, switch battery saver off, and leave the phone on a table with this screen open. The screen stays on by itself.")
                     Button(onClick = { begun = true; hub.store.comparison = 0; hub.download(needed) }) { Text("Begin" + needed.filter { it.id !in hub.haveModels }.sumOf { it.bytes }.let { if (it > 0) " (downloads ${mb(it)})" else "" }) }
-                } else if (!here) { Text("Downloading the models."); ModelDownload(hub, needed) }
+                } else if (!here) { Text("Downloading the model."); ModelDownload(hub, needed) }
                 else {
                     val now = hub.tryingWay
                     LinearProgressIndicator(progress = { now?.let { (it.step - 1f) / it.of } ?: 0f }, modifier = Modifier.fillMaxWidth())

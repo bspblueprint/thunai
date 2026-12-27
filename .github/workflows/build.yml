@@ -124,7 +124,6 @@ jobs:
       - name: Models
         run: |
           mkdir -p models
-          curl -fsSL --retry 3 -o models/LFM2.5-350M-Q4_K_M.gguf https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf
           curl -fsSL --retry 3 -o models/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/main/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf
           mkdir -p models/whisper models/packs
           curl -fsSL --retry 3 -o models/packs/whisper.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.en.tar.bz2
@@ -184,8 +183,10 @@ jobs:
             adb push aihelper.xml /data/local/tmp/aihelper.xml > /dev/null; adb shell chmod 644 /data/local/tmp/aihelper.xml; adb shell run-as $p mkdir -p shared_prefs; adb shell run-as $p cp /data/local/tmp/aihelper.xml shared_prefs/aihelper.xml
             adb logcat -c
             adb shell am start -W -n $p/.MainActivity > /dev/null
-            timeout 120 bash -c 'until adb logcat -d -s AiHelper | grep -q "models loaded"; do sleep 1; done'
-            sleep 3; pid=$(adb shell pidof $p | tr -d '\r')
+            pid=$(adb shell pidof $p | tr -d '\r')
+            # only this process: clearing the log can leave the last lines of the one before, and the app would then be left while it is still loading
+            timeout 120 bash -c "until adb logcat -d -s AiHelper --pid=$pid | grep -q 'models loaded'; do sleep 1; done"
+            sleep 3
             adb shell am start -W -a android.settings.SETTINGS > /dev/null
             for i in 1 2 3 4; do adb shell am start -W -n com.android.chrome/com.google.android.apps.chrome.Main > /dev/null 2>&1; adb shell am start -W -a android.intent.action.DIAL > /dev/null; done
             sleep 15
@@ -247,7 +248,6 @@ jobs:
       - name: Models
         run: |
           mkdir -p models
-          curl -fsSL --retry 3 -o models/LFM2.5-350M-Q4_K_M.gguf https://huggingface.co/LiquidAI/LFM2.5-350M-GGUF/resolve/main/LFM2.5-350M-Q4_K_M.gguf
           curl -fsSL --retry 3 -o models/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf https://huggingface.co/unsloth/gemma-4-E2B-it-qat-GGUF/resolve/main/gemma-4-E2B-it-qat-UD-Q4_K_XL.gguf
           curl -fsSL --retry 3 -o models/gemma-4-E2B-it.litertlm https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm
           ls -l models; df -h . | tail -1

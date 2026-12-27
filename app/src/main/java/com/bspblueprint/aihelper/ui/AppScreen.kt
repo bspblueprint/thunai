@@ -240,8 +240,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             itemsIndexed(hub.messages, key = { i, _ -> "${hub.chatId}-$i" }) { i, m ->
                 Box(Modifier.animateItem()) {
                     if (m.role == "user") UserMessage(m, hub::photoFile)
-                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text, m.maths) }) else null,
-                        onAskBig = if (i == hub.messages.lastIndex && m.model == Models.LFM.short) (hub.big.short to { hub.askBig() }) else null)
+                    else AnswerMessage(m, writing = hub.busy && i == hub.messages.lastIndex, onSpeak = if (hub.speakingAs != null) ({ hub.speak(m.text, m.maths) }) else null)
                 }
             }
         }
@@ -294,7 +293,7 @@ private fun UserMessage(m: Msg, photoFile: (String) -> String) {
 /** Answers sit on the page itself, without a bubble, with small actions under them. */
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAskBig: Pair<String, () -> Unit>? = null) {
+private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?) {
     val context = LocalContext.current
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -314,7 +313,6 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?, onAs
         if (m.web.isNotEmpty()) Text("Looked up online: " + m.web, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         if (!writing && m.text.isNotBlank()) {
             FlowRow(verticalArrangement = Arrangement.Center) {
-                if (onAskBig != null) OutlinedButton(onClick = onAskBig.second, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 2.dp)) { Text("Ask ${onAskBig.first}", style = MaterialTheme.typography.labelMedium) }
                 SmallAction("Copy") { copy(context, m.text) }
                 SmallAction("Share") { share(context, m.text) }
                 if (onSpeak != null) SmallAction("Listen", onSpeak)
@@ -420,7 +418,7 @@ private fun VoiceLine(hub: Hub) {
         hub.listening -> "Listening… tap stop when you're done, or just pause."
         hub.transcribing -> "Turning your words into text…"
         hub.speaking -> "Speaking… tap stop to end it."
-        hub.waiting != null -> "Your question waits until the models are loaded: ${hub.waiting}"
+        hub.waiting != null -> "Your question waits until the model is loaded: ${hub.waiting}"
         hub.checking -> hub.checkingWhat.ifEmpty { "Getting the latest value…" }
         else -> null
     } ?: return
@@ -510,12 +508,12 @@ private fun RoundButton(icon: Int, description: String, enabled: Boolean = true,
     ) { Icon(painterResource(icon), contentDescription = description, tint = if (enabled) colors.onPrimary else colors.onSurfaceVariant, modifier = Modifier.size(24.dp)) }
 }
 
-/** A thin bar while the model is loaded in the background. Everything else on the screen can be used meanwhile. */
+/** A thin bar while the model is loaded in the background. Everything else on the screen can be used meanwhile. Google's engine doesn't say how far it is: the bar then only moves. */
 @Composable
 internal fun LoadingBar(part: Float) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-        LinearProgressIndicator(progress = { part }, modifier = Modifier.fillMaxWidth().height(3.dp))
-        Text(if (part < 0.995f) "Loading the models… ${(part * 100).toInt()}%" else "Almost ready…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (part > 0f) LinearProgressIndicator(progress = { part }, modifier = Modifier.fillMaxWidth().height(3.dp)) else LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(3.dp))
+        Text(if (part <= 0f) "Loading the model…" else if (part < 0.995f) "Loading the model… ${(part * 100).toInt()}%" else "Almost ready…", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -524,12 +522,12 @@ private fun ModelCard(hub: Hub) {
     Surface(color = MaterialTheme.colorScheme.secondaryContainer, shape = MaterialTheme.shapes.large, modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             when (val s = hub.model) {
-                is ModelState.Problem -> { Text(s.message, color = MaterialTheme.colorScheme.error); Row { TextButton(onClick = { hub.tryAgain() }) { Text("Try again") }; TextButton(onClick = { hub.deleteModels() }) { Text("Delete the models") } } }
+                is ModelState.Problem -> { Text(s.message, color = MaterialTheme.colorScheme.error); Row { TextButton(onClick = { hub.tryAgain() }) { Text("Try again") }; TextButton(onClick = { hub.deleteModels() }) { Text("Delete the model") } } }
                 else -> {
-                    val gemma = Models.big.first().name; val lfm = Models.LFM.id in hub.haveModels
+                    val gemma = Models.all.first().name
                     Text(
-                        (hub.pickProblem ?: if (hub.oldQwen) "$gemma now answers in place of Qwen3.5." else if (lfm) "Thunai needs $gemma to answer." else "Download the two models to start.") +
-                            " " + (if (lfm) "It is" else "They are") + " downloaded once, and then " + (if (lfm) "answers" else "answer") + " without internet. Wi-Fi is best, and the download goes on if you leave the app.",
+                        (hub.pickProblem ?: if (hub.oldQwen) "$gemma now answers in place of Qwen3.5." else "Thunai needs $gemma to answer.") +
+                            " It is downloaded once, and then answers without internet. Wi-Fi is best, and the download goes on if you leave the app.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     ModelDownload(hub)
