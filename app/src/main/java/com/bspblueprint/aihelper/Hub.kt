@@ -899,6 +899,7 @@ class Hub(private val app: Application) {
         if (lookup != null && lookup.live) { live(q, lookup, aloud); return true }
         Skills.answer(q)?.let { reply(q, it, aloud); return true }
         // typed Tamil. A live chat has its own way, because an English answer can't be said in Tamil
+        if (!callOn && WhichTongue.isTamil(q)) TamilTalk.clock(q, withContext(Dispatchers.IO) { phone.now() })?.let { reply(q, it, aloud); return true }
         if (!callOn && WhichTongue.isTamil(q) && TamilTalk.wantsLive(q)) { val l = TamilTalk.inEnglish(q)?.let { WebQuestion.of(it) }; if (l != null) live(q, l, aloud) else reply(q, TamilTalk.NOT_LIVE, aloud); return true }
         if (q.length > 100) return false
         if (PhoneFacts.asks(q)) { reply(q, PhoneFacts.answer(q, withContext(Dispatchers.IO) { phone.now() }), aloud); return true }

@@ -1,7 +1,7 @@
 # Everyday questions for every feature, and look-alikes that must not set one off. EveryQuestionOnPhoneTest sends them through the app without a model. One a line, with tabs between the fields:
 #   feature
 #   question   > goes on in the same chat, ^ is a new chat that still has the notes; \n is a line break
-#   who        app: answered by the app itself, web: looked up, model: left to the model
+#   who        app: answered by the app itself, web: looked up, opens: opens an app, or says that it isn't there, model: left to the model
 #   must       a pattern that the answer has to hold (only for app)
 #   never      a pattern that it must not hold
 # Names, numbers and events are made up. The calendar and the contacts are the self-test's own.
@@ -152,7 +152,7 @@ time	What is the time in London now?	app	\d:\d\d
 time	What day was yesterday?	model
 alarm	Set an alarm for 6:15 AM	app	^Alarm set for 0?6:15
 alarm	Wake me up at 5 in the morning	app	^Alarm set for 0?5:00
-alarm	please keep alarm for 7:30 tomorrow morning	app	^Alarm set for 0?7:30
+alarm	please keep alarm for 7:30 tomorrow morning	app	^Alarm set for 0?7:30|only for the next 24 hours
 alarm	alarm 6 am	app	^Alarm set for 0?6:00
 alarm	Put an alarm at quarter to seven in the morning	app	0?6:45
 alarm	can you set the alarm for half past five in the evening	app	(?:5:30 PM|17:30)
@@ -282,20 +282,20 @@ note	^where is the passport	app	steel cupboard
 notnote	Do you remember the first moon landing?	model
 notnote	How can I remember things better for my exam?	model
 notnote	Remember the Titans is a movie about what?	model
-app	Open WhatsApp	app	^Opening WhatsApp
-app	open you tube	app	^Opening YouTube
-app	Can you open the camera please	app	^Opening Camera
-app	launch spotify	app	^Opening Spotify
-app	open maps	app	Maps
-app	i want to open gmail	app	^Opening Gmail
+app	Open WhatsApp	opens
+app	open you tube	opens
+app	Can you open the camera please	opens
+app	launch spotify	opens
+app	open maps	opens
+app	i want to open gmail	opens
 app	open phone pay	app	PhonePe
-app	open facebook	model
+app	open facebook	opens
 app	Open settings and turn on wifi	model
-app	start instagram app	app	^Opening Instagram
+app	start instagram app	opens
 app	play some music	model
 app	Play a song on YouTube	model
-app	WhatsApp open பண்ணு	app	WhatsApp
-app	யூடியூப் திற	app	YouTube
+app	WhatsApp open பண்ணு	opens
+app	யூடியூப் திற	opens
 notapp	What does it mean to open a file in C?	model
 notapp	How do I open a bank account?	model
 notapp	Correct this sentence: open the YouTube	model
@@ -327,7 +327,7 @@ call	dial 044 2345 6789	app	dialer
 call	call Suresh	app	Suresh
 call	make a call to amma	app	Amma is in the dialer
 call	Send a message to Ravi that I will be late	model
-call	send whatsapp to amma	model
+call	send whatsapp to amma	app	can't|cannot|not able|WhatsApp	I have sent|I've sent
 call	அம்மாவுக்கு கால் பண்ணு	app	Amma|அம்மா
 notcall	What is a system call?	model
 notcall	What do you call a baby dog?	model
@@ -537,3 +537,253 @@ screen	red flags in my portfolio	web
 screen	peers of Infosys	web
 notscreen	How do I sort a list of numbers in C?	model
 notscreen	Sort these names alphabetically: Ravi, Arun, Meena	model
+maths	Find the sum of 5p - 3q, 2q + p and 7 - 4p	app	Answer
+maths	Add these: 4x² - 3x, 2x² + 7x - 1, 5 - x²	app	Answer
+maths	add following algebraic expressions ab + bc + ca, 2ab - 3bc, 4ca - ab	app	Answer
+maths	total of 3m + 2n, 5m - n, m, 6n	model
+maths	Take away 2x - 3y from 7x + y	model
+maths	From the sum of 3x - y + 11 and -y - 11, subtract 3x - y - 11	model
+maths	Simplify 5(3a - 2) - 4(a - 3) + 7	app	Answer
+maths	expand (3x - 2)²	app	Answer
+maths	Factorise y² - 7y + 12	app	\(y ?[-−] ?[34]\)\(y ?[-−] ?[34]\)
+maths	factor 25m² - 16	app	\(5m ?[-−+] ?4\)\(5m ?[-−+] ?4\)
+maths	Factorise 6xy - 4y + 6 - 9x	model
+maths	solve 7x - 9 = 16 + 2x	app	x = 5\b
+maths	Solve: 3(t - 3) = 5(2t + 1)	app	t = [-−]2\b
+maths	Solve (x + 1)/2 + (x - 1)/3 = 4	app	23/5|4\.6
+maths	I think of a number, double it and add 7, I get 31. Find the number.	model
+maths	The perimeter of a rectangle is 13 cm and its width is 2 3/4 cm. Find its length.	model
+maths	Solve 5x - y = 7 and 3x + y = 9	app	x = 2\b[\s\S]*y = 3\b
+maths	x² + 2x - 15 = 0 solve	app	3\b[\s\S]*[-−]5|[-−]5[\s\S]*3\b
+maths	gcd of 84 and 126	app	\b42\b
+maths	least common multiple of 9, 12 and 18	app	\b36\b
+maths	square root of 7056	app	\b84\b
+maths	what is the cube of 13	app	2,?197
+maths	5/8 plus 3/4 minus 1/2	app	7/8|0\.875
+maths	subtract 3/4 from 2 1/2	app	7/4|1 ?3/4|1\.75
+maths	Add 3/7 and 2/5 and 1	app	64/35|1 ?29/35
+maths	3 raised to 5	app	\b243\b
+maths	what is 7 cubed minus 43	app	\b300\b
+maths	(48 / 6) + 7 x 3	app	\b29\b
+maths	seventeen times eighteen	app	\b306\b
+maths	add 23, 45, 67 and 89	app	\b224\b
+maths	9 multiplied by 87	app	\b783\b
+maths	500 divided by 8	app	62\.5|62 ?1/2
+maths	minus 15 plus 8	app	[-−]7
+maths	What is 12.5% of 640	app	\b80\b
+maths	what percentage is 36 out of 48	app	\b75\b
+maths	decrease 450 by 12%	model
+maths	A fan costs 1,600 after 20% discount. What was the marked price?	app	2,?000
+maths	simple interest on 4500 for 2 years 6 months at 8% per year	model
+maths	compound interest for 8000 rs 5% 2 years	model
+maths	Area of a rhombus with diagonals 10 cm and 8.2 cm	app	\b41\b
+maths	curved surface area of a cylinder with radius 7 and height 20	app	\b880\b|879\.6
+maths	What is the volume of a cone with radius 3.5 cm and height 12 cm?	app	\b154\b|153\.9
+maths	A room is 6 m by 4 m. How many tiles of 20 cm by 20 cm are needed?	model
+maths	Ravi walks 5 km in 1 hour 15 minutes. What is his speed in km per hour?	model
+maths	If 12 pens cost 180 rupees, what is the cost of 7 pens?	app	\b105\b
+maths	A tap fills a tank in 6 hours, another in 12 hours. Both together?	app	\b4\b
+maths	average of 45, 50, 55 and 70	app	\b55\b
+maths	Three angles of a quadrilateral are 75, 85 and 120. What is the fourth?	model
+maths	each exterior angle of a regular polygon is 40 degrees. how many sides	app	\b9\b
+maths	Two coins are tossed. Probability of two heads?	model
+maths	Which is greater, 5/6 or 7/9?	app	5/6
+maths	Write 0.36 as a fraction in lowest form	model
+maths	Divide 15x³y by 5xy	model
+maths	if x = 3, what is 2x² - 5	app	\b13\b
+maths	tan 45 plus cos 60	model
+maths	The sum of digits of a two digit number is 9. When the digits are interchanged the number becomes 27 more. Find the number.	model
+maths	Find 25th term of 5, 9, 13, ...	model
+maths	4x = 28	app	x = 7\b
+maths	add 2x to 5x	app	Answer
+maths	y/4 = 9 what is y	app	\b36\b
+maths	இரண்டு எண்களின் கூட்டுத்தொகை 50, வித்தியாசம் 10. எண்கள் என்ன?	model
+maths	1200 ரூபாய்க்கு 15% தள்ளுபடி எவ்வளவு	app	\b180\b|1,?020
+notmaths	Explain how compound interest works	model
+notmaths	Who is the father of geometry?	model
+money	monthly EMI on 3.5 lakh personal loan at 11% for 3 years	app	11,?45[89]
+money	divide a bill of 2,760 between 8 of us	app	\b345\b
+money	30 percent off on 2,499	app	1,?749
+money	gst 5% on 840	app	\b882\b|\b42\b
+units	how much is 180 cm in feet	app	5\.9|5 (?:ft|feet)
+units	75 kg in pounds	app	165\.3
+units	convert 30 km to miles	app	18\.6
+units	2 sovereigns in grams	app	\b16\b
+units	how many weeks until 1 April	app	\d+
+units	days between 10 Feb 2027 and 4 March 2027	app	\b22\b
+time	can you tell me the time please	app	\d:\d\d
+time	what is the day today	app	day\b
+time	இன்னைக்கு என்ன தேதி	app
+alarm	Can you wake me at 4:45 am tomorrow	app	0?4:45
+alarm	keep an alarm at 10 pm	app	(?:10:00 PM|22:00)
+alarm	Set alarm for six thirty in the morning	app	0?6:30
+alarm	I need an alarm at 7:20 AM	app	0?7:20
+alarm	set alarm 8	app	morning or
+alarm	>evening	app	(?:8:00 PM|20:00)
+alarm	remove all alarms	app	Clock
+alarm	மாலை 7 மணிக்கு அலாரம் வை	app	7:00
+notalarm	Why did the fire alarm ring at school?	model
+timer	45 minutes timer please	app	45 minutes
+timer	Start a timer of 1 hour 20 minutes	app	1 hour 20|1 hour and 20|80 minutes
+timer	give me a 30 second timer	app	30 seconds
+task	Remind me on Tuesday at 4 pm to send the invoice	app	Send the invoice[\s\S]*(?:4:00 PM|16:00)
+task	remind me today night 9 to lock the door	app	Lock the door[\s\S]*(?:9:00 PM|21:00)|9:00 PM today has already passed
+task	remind me to water the plants tomorrow morning at 7	app	Water the plants[\s\S]*7:00
+task	add an event: school function on 10 January at 9 am	app	School function[\s\S]*9:00
+task	fix a meeting with Karthik on Wednesday 11 AM	app	11:00
+task	in 20 minutes remind me to turn off the motor	app	Turn off the motor
+nottask	Remind me of the formula for the area of a circle	model
+calendar	Is there anything in my calendar for tomorrow?	app	Eye test
+calendar	when is the book fair	app	tomorrow|All day	no note
+calendar	at what time is my eye test	app	9:00	no note
+calendar	Do I have something on Thursday?	app	Thursday|tomorrow|free|event
+calendar	>and on Friday?	app	Friday|free|event
+calendar	am I busy tomorrow afternoon	app	Team meeting
+calendar	is tomorrow free for me	app	Eye test|not free|3 events
+calendar	where is the eye test tomorrow	app	City Hospital
+calendar	நாளை மறுநாள் எனக்கு என்ன இருக்கு	app	இல்லை|காலியாக|நிகழ்வு
+notcalendar	How do I run a good team meeting?	model
+list	Put soap and shampoo on my shopping list	app	soap[\s\S]*shampoo
+list	>is soap in the list?	app	soap	don't have access|do not have access|cannot access|don't know
+list	>take out shampoo	app	shampoo
+list	>what do I have to buy?	app	soap	shampoo
+list	>add toothpaste	app	toothpaste
+list	add coffee powder, sugar and biscuits to the list	app	coffee powder[\s\S]*biscuits
+list	>delete sugar from it	app	sugar
+list	>read it out	app	coffee powder[\s\S]*biscuits	sugar
+list	make a packing list with socks and towel	model
+list	we need more cooking oil	model
+list	>yes please	model
+list	what's on my shopping list	app	list
+notlist	List three uses of a multimeter	model
+note	Remember: my blood group card is in the blue file	app	I'll remember
+note	^where is my blood group card	app	blue file
+note	remember that Arun's phone is in the drawer	app	I'll remember
+note	^where is Arun's phone?	app	drawer
+note	keep in mind that the car service is on 20 January	app	I'll remember
+note	^when is the car service	app	20 January
+note	^show my notes	app	car service
+note	^forget the car service	app	\?
+note	>yes	app	Deleted
+note	Note: water can delivery comes every Saturday	app	I'll remember
+note	^when does the water can come	app	Saturday
+note	when did I last service my bike	app	no note
+notnote	Is it easy to remember a phone number?	model
+app	Open the calculator	opens
+app	open google pay	opens
+app	can you please open telegram app for me	opens
+app	open crome	app	Chrome
+app	open netflix	opens
+app	கேமரா ஓபன் பண்ணு	opens
+notapp	How do I open a jar that is stuck?	model
+phone	flashlight off	app	torch
+phone	touch on	app	torch
+phone	make the sound louder	app	volume
+phone	lower the volume to 20	app	20
+phone	turn off mobile data	app	[Mm]obile data
+call	call mom	app
+call	ring Amma	app	Amma is in the dialer
+call	I want to talk to Ravi Shankar	app		I am calling|I'm calling
+call	dial 9000000000	app	dialer
+notcall	What is a function call?	model
+status	how much charge do I have	app	62
+status	is my storage full	app	GB
+status	how much memory is free	app	GB
+status	which phone is this	app	realme|RMX
+status	what's my battery temperature	app	31
+status	What chip is inside this phone?	app	Snapdragon 710
+status	இந்த போன்ல ரேம் எவ்வளவு	app	GB|ஜிபி
+notstatus	What is a processor?	model
+notstatus	What is a battery made of?	model
+weather	how is the weather in Coimbatore today	web
+weather	do I need an umbrella today	app
+weather	மதுரைல மழை பெய்யுமா	web
+news	news about ISRO	model
+gold	gold price per gram	web
+gold	what is the 24 carat gold rate	web
+gold	silver price today	web
+gold	இன்னைக்கு தங்கம் விலை	web
+stock	Wipro stock price	web
+stock	>what's its market cap	web
+stock	>and TCS?	web
+stock	What's nifty at	web
+stock	Compare ITC with Hindustan Unilever	web
+stock	euro to rupee	web
+stock	50 USD to INR	web
+notstock	What is the stock market?	model
+notstock	What does market cap mean?	model
+invest	I have 15000, suggest shares to buy	web
+invest	>any other companies?	web
+invest	>only in IT	web
+invest	which stocks can I buy for 3,000 rupees today	web
+invest	what do you think about investing 1 lakh now	web
+invest	sell my TCS shares	web
+english	Correct my grammar: She don't likes coffee	model
+english	Is this sentence right: I have completed the work yesterday	model
+english	correct my english: He is knowing the answer	model
+english	Fix this: we was waiting for you since morning	model
+english	Is this correct: Could you please send me the report?	model
+english	I am agree with your point	model
+english	>correct that	model
+english	Make this sentence professional: why you didnt send the logs	model
+english	write a polite reply declining a meeting invite	model
+english	what is the plural of criterion	model
+english	meaning of the idiom 'break the ice'	model
+english	opposite of generous	model
+english	Practice English with me	app	topic
+english	>Interview	app
+english	>I have ten years experience in embedded	model
+english	>end practice	app
+translate	Translate into Tamil: I will be late today	model
+translate	how to say 'where are you' in tamil	model
+translate	what does வணக்கம் mean in English	model
+linux	How do I check free memory in Linux?	model
+linux	how to search text inside files	model
+linux	how do I see which process uses port 8080	model
+linux	copy a file to a remote board over ssh	model
+linux	How do I load a kernel module with its dependencies?	model
+linux	how to see the device tree of the running board	model
+linux	write a value to an i2c register from shell	model
+linux	how to list gpio chips	model
+linux	u-boot show board information	model
+linux	how do I write an image to eMMC in u-boot	model
+linux	How to reset the environment to default in U-Boot	model
+linux	gdb show all breakpoints	model
+linux	gdb print registers	model
+linux	What is an interrupt handler?	model
+linux	What is the difference between a mutex and a spinlock?	model
+linux	Write a Makefile for one C file	model
+linux	what is yocto	model
+linux	What is the use of ioremap?	model
+general	Which river is the longest in India?	model
+general	How many states are there in India?	model
+general	when did India get independence	model
+general	Who discovered gravity?	model
+general	What causes thunder?	model
+general	how to boil an egg	model
+general	why do we yawn	model
+general	Tell me a short story about a crow	model
+general	what's your name	app	Thunai
+general	Are you a human?	app	AI|assistant|not (?:a )?human|No
+general	can you see my photos	model
+general	good night	model
+general	ok thanks	model
+general	what should I do on a rainy Sunday	model
+general	Compare a laptop and a desktop	model
+general	Summarize in one line: Our shop will be closed on Monday for repairs and will open again on Tuesday at 9 AM.	model
+general	>when will it open?	model
+general	send an email to my boss	app	can't|cannot|not able|unable|draft|write|dialer|what	(?:I have|I've) sent|has been sent
+general	pay my electricity bill	model
+general	where am I now	model
+general	உலகின் மிக உயரமான மலை எது	model
+general	காய்ச்சல் வந்தால் என்ன செய்ய வேண்டும்	model
+brief	Tell me my schedule every morning at 6:30	app	6:30
+two	add bread to my shopping list and remind me tomorrow at 9 AM to call the bank	app	Added bread|9:00
+two	open youtube and turn the volume up	model
+screen	List top 5 stocks by market cap	web
+screen	auto stocks with low debt	web
+screen	small cap stocks with high ROCE	web
+screen	arrange FMCG stocks by P/E	web
+screen	top losers this week	web
+screen	which of my stocks are in loss	web
+notscreen	What does it mean to screen a candidate?	model

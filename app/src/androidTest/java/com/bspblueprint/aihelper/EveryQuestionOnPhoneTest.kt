@@ -18,12 +18,14 @@ import org.junit.runner.RunWith
 class EveryQuestionOnPhoneTest {
     private val test = InstrumentationRegistry.getInstrumentation()
 
-    /** [who]: "app" answers by itself, "offer" asks before it does something, "web" looks it up, "model" is left to the model. [must] and [never] are patterns for the answer. */
+    /** [who]: "app" answers by itself, "opens" opens an app, "web" looks it up, "model" is left to the model. [must] and [never] are patterns for the answer. */
     private class Asked(line: String) {
         private val f = line.split('\t')
         val feature = f[0]; val goesOn = f[1].startsWith(">"); val sameNotes = f[1].startsWith("^")
         val q = f[1].trimStart('>', '^').replace("\\n", "\n"); val who = f[2]; val must = f.getOrElse(3) { "" }; val never = f.getOrElse(4) { "" }
     }
+
+    private val opened = Regex("Opening |திறக்கிறேன்|can't find an app|Which one:|Do you mean")
 
     @Test fun theAppAnswersWhatItKnows() {
         val app = test.targetContext.applicationContext as Application
@@ -39,6 +41,8 @@ class EveryQuestionOnPhoneTest {
                 val got = runBlocking { h.ownAnswer(a.q, newChat = !a.goesOn, forget = !a.goesOn && !a.sameNotes) }
                 val why = when (a.who) {
                     "web" -> if (got == null && WebQuestion.of(a.q, emptyList()) == null) "wasn't looked up" else null
+                    // which apps there are differs from phone to phone, and nothing is opened here
+                    "opens" -> if (got == null || opened.containsMatchIn(got)) null else "neither opens an app nor says why"
                     "model" -> if (got != null) "the app answered" else null
                     // run after midnight, "tomorrow" is asked about first
                     else -> if (got == null) "went to the model" else if ("It is past midnight. Do you mean" in got) null else if (a.must.isNotEmpty() && !Regex(a.must, RegexOption.IGNORE_CASE).containsMatchIn(got)) "lacks ${a.must}" else if (a.never.isNotEmpty() && Regex(a.never, RegexOption.IGNORE_CASE).containsMatchIn(got)) "has ${a.never}" else null

@@ -27,9 +27,15 @@ object Order {
     private val prime = r("^(?:(?:please|tell me|check|find out|can you tell me|do you know)[ ,]+)*(?:if |whether )?(?:is )?(\\d{1,9})(?: is)?(?: an?)? (prime|composite)(?: number)?(?: or (?:not|composite|prime))?$")
     private val factors = r("^(?:(?:please|find|write|give|what is|what are|the|express|do|show)[ ,]+)*prime factori[sz]ation (?:of |for )?(\\d{1,9})$|^(?:(?:please|find|write|give|what is|what are|the|list)[ ,]+)*prime factors (?:of |for )(\\d{1,9})$|^express (\\d{1,9}) as (?:a |the )?product of (?:its )?prime(?: factor)?s?$")
 
+    private val power = r("^(?:(?:please|find|calculate|what is|what's|whats|tell me|the)[ ,]+)*(?:the )?(square|cube) of (\\d{1,6}(?:\\.\\d{1,4})?)$|^(?:(?:please|find|calculate|what is|what's|whats|tell me)[ ,]+)*(\\d{1,6}(?:\\.\\d{1,4})?) ?(squared|cubed)$")
+
     fun answer(question: String): String? {
         val q = question.trim().trimEnd('?', '.', '!', ':', ' ').replace(Regex("(?<=\\d),(?=\\d{3}(?!\\d))"), "").replace(Regex("\\s+"), " ")
         if (q.length > 160) return null
+        power.find(q)?.let { m ->
+            val n = BigDecimal(m.groupValues[2] + m.groupValues[3]); val cube = (m.groupValues[1] + m.groupValues[4]).startsWith("cube", true)
+            return "$n${if (cube) "³" else "²"} = ${(if (cube) n * n * n else n * n).stripTrailingZeros().toPlainString()}"
+        }
         prime.find(q)?.let { m -> val n = m.groupValues[1].toLong(); if (n < 2) return "$n is neither prime nor composite."
             val f = split(n); return if (f.size == 1) "Yes, $n is a prime number: only 1 and $n divide it.".let { if (m.groupValues[2].equals("composite", true)) "No, $n is a prime number: only 1 and $n divide it." else it } else (if (m.groupValues[2].equals("composite", true)) "Yes, $n is a composite number: " else "No, $n is not a prime number: ") + "${f[0]} × ${n / f[0]} = $n." }
         factors.find(q)?.let { m -> val n = m.groupValues.drop(1).first { it.isNotEmpty() }.toLong(); if (n < 2) return null

@@ -157,7 +157,7 @@ object DailySums {
     )
     private const val TAX = "(?:gst|vat|tax|tip|service charge|ஜி\\.?எஸ்\\.?டி|வரி)"
     private val plus = listOf(
-        r("$START(?:add )?$N ?$PERCENT(?: $TAX)? to $MONEY$END") to false, r("$START$N ?$PERCENT $TAX (?:on|of|for) $MONEY$END") to false,
+        r("$START(?:add )?$N ?$PERCENT(?: $TAX)? to $MONEY$END") to false, r("$START$N ?$PERCENT $TAX (?:on|of|for) $MONEY$END") to false, r("$START$TAX(?: (?:of|at|is))? $N ?$PERCENT (?:on|of|for) $MONEY$END") to false,
         r("$START$MONEY (?:plus|with|and|\\+)(?: a)? $N ?$PERCENT(?: $TAX)?$END") to true, r("$START$MONEY(?: ?(?:க்கு|ல|இல்|ல்))? $N ?$PERCENT $TAX(?: $W){0,4}$") to true,
     )
     private val part = r("$START$MONEY ?(?:ல்|ல|இல்|ஓட|உடைய|யில்|வில்|க்கு)? $N ?$PERCENT(?: $W){0,3}$")

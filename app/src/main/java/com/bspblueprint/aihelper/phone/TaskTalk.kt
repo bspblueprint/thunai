@@ -23,7 +23,7 @@ object TaskTalk {
     private val listed = r("^$POLITE(?:add|put|write|note|save|create|make|schedule|set)(?: down)? (.+?),? (?:to|in|into|on|as) (?:a |my |the |google |phone )*$LIST$E(.*)$")
     /** "Schedule a meeting with the team tomorrow at 3 PM", "Create an event dentist on Thursday". It goes into the user's own calendar, and nobody is invited. */
     private val event = r("^$POLITE(?:schedule|set up|add|create|make|fix|put|plan|arrange|mark|block|note)(?: down)?(?: an?| the| my| new| one)* (?:(?:calendar )?(events?|entry)|((?:[\\p{L}]+ )?(?:meeting|appointment|catch-?up|interview|(?:phone |video )?call)))(?: (?:called|named|for|titled|:))?$E(.+)$")
-    private val remind = r("^$POLITE(?:remind me|give me a reminder)(?: again)?$E(?!\\s*(?:how|what|which|why|where|who|whether|if|when)$E)(.*)$")
+    private val remind = r("^$POLITE(?:remind me|give me a reminder)(?: again)?$E(?!\\s*(?:how|what|which|why|where|who|whether|if|when)$E|\\s*(?:of|about) (?:the |a |an )?(?:[\\p{L}]+ ){0,2}(?:formula|definition|meaning|syntax|command|difference|theorem|rules?|steps|spelling|word|name)$E(?!.*(?:\\d|tomorrow|today|tonight|morning|evening)))(.*)$")
 
     private const val PUT = "(?:சேர்|சேர்க்க$W|சேர்த்து$W|வை|வைங்க|வையுங்கள்|வைக்கவும்|போடு|போடுங்க|உருவாக்கு$W|(?:add|ஆட்|set|செட்|create) ?(?:பண்|செய்)$W|add pannu|vai|podu|pannu)"
     private val tamilRemind = r("^(.*?)$B(?:என்று |னு |ன்னு )?(?:எனக்கு |என்னை )?(?:நினைவூட்$W|நினைவு ?படுத்$W|ஞாபகப் ?படுத்$W|ஞாபகம் ?படுத்$W|(?:remind|ரிமைண்ட்|ரிமைன்ட்) ?பண்$W)(?: ?(?:விடு|விடுங்க|விடுங்கள்|வேண்டும்|வேணும்))?$E(.*)$")

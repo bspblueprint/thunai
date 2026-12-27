@@ -43,13 +43,16 @@ object Tutor {
             if (p.any { it.isLetterOrDigit() }) parts += p
             now.clear()
         }
-        for (raw in text.split(Regex("\\s+"))) {
+        val all = text.split(Regex("\\s+"))
+        for ((at, raw) in all.withIndex()) {
+            // "ab + bc": the sign behind it shows that "ab" is no word
+            val signed = Regex("[-+−–×÷=].*").matches(all.getOrNull(at + 1).orEmpty())
             var w = raw.trimEnd('?', '!', ';', ':', '"', '”').trimStart('"', '“')
             val stop = w.length < raw.length || w.endsWith(",") || w.endsWith(".")
             w = w.trimEnd(',', '.')
             if (w.isEmpty()) { end(); continue }
             val letters = Regex("[A-Za-z]+").findAll(w).map { it.value }.toList()
-            val signs = token.matches(w) && letters.all { l -> l.length == 1 || l.length <= 3 && l.lowercase() !in known && (l.length < w.length || l.length == 2 && now.isNotEmpty()) }
+            val signs = token.matches(w) && letters.all { l -> l.length == 1 || l.length <= 3 && l.lowercase() !in known && (l.length < w.length || l.length == 2 && (now.isNotEmpty() || signed)) }
             if (signs) { now += w; if (stop) end() } else { end(); words += Regex("[\\p{L}\\p{M}\\p{N}]+").findAll(w.lowercase()).map { it.value } }
         }
         end()
@@ -86,7 +89,7 @@ object Tutor {
         val read = s.parts.map { Ex.read(it) }
         // several numbers with commas between them are one part for each
         if (take("hcf", "gcd", "lcm", "மீ", "சி", "பொ", "ம", "கா", "மீசிம", "மீபொகா", "மீபொவ", "வ", "மீப்பெரு", "மீச்சிறு", "பொது", "வகுத்தி", "காரணி", "மடங்கு")) {
-            val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?(?:கா|வ)|மீப்பெரு").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம|மீச்சிறு").containsMatchIn(low)
+            val low = text.lowercase(); val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?(?:கா|வ)|மீப்பெரு").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம|மீச்சிறு").containsMatchIn(low)
             take("prime", "factorisation", "factorization", "factors", "highest", "lowest")
             val n = s.parts.flatMap { it.split(',', ' ') }.filter { it.isNotBlank() }.map { Exact.read(it) ?: return null }
             return if (common.containsAll(words)) solver.hcfLcm(n, hcf, lcm) else null

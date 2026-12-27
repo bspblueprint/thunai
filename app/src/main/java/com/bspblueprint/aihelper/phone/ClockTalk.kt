@@ -82,7 +82,7 @@ object ClockTalk {
 
     /** What to do about [question], or null when it isn't for the clock. [before] is what was asked about last. */
     fun step(question: String, now: PhoneNow, before: Pending? = null): Step? {
-        val q = question.trim().trimEnd('.', '!', '?', ' ').replace(Regex("\\s+"), " ")
+        val q = question.trim().trimEnd('.', '!', '?', ' ').replace(r("[ ,]+(?:please|pls|plz)$"), "").replace(Regex("\\s+"), " ")
         if (before != null) answered(q, before, now)?.let { return it }
         if (!mayBe(q)) return null
         val r = Rewording.of(q, now)

@@ -44,7 +44,7 @@ internal object Words {
     private val joined = listOf(
         "u[ -]?boot" to "uboot", "core[ -]?(?:dump|file)s?" to "coredump", "device[ -]?tree" to "devicetree", "break[ -]?point" to "breakpoint", "watch[ -]?point" to "watchpoint", "back[ -]?trace" to "backtrace",
         "call stack|stack trace" to "backtrace", "k[ -]gdb" to "kgdb", "gdb[ -]server" to "gdbserver", "i2c[ -]?tools" to "i2c", "file ?systems?" to "filesystem", "environment" to "env", "command[ -]?line" to "cmdline",
-        "boot ?loader" to "uboot", "e[ -]?mmc" to "emmc", "sd[ -]?card" to "sdcard", "wi-?fi" to "wifi", "real[ -]time" to "realtime", "open ?ocd" to "openocd", "root ?fs" to "rootfs", "dead ?lock" to "deadlock", "multi-?arch" to "multiarch", "multi[ -]?thread(?:ed|ing)?" to "threads",
+        "boot ?loader" to "uboot", "board[ -]?info(?:rmation)?" to "bdinfo", "e[ -]?mmc" to "emmc", "sd[ -]?card" to "sdcard", "wi-?fi" to "wifi", "real[ -]time" to "realtime", "open ?ocd" to "openocd", "root ?fs" to "rootfs", "dead ?lock" to "deadlock", "multi-?arch" to "multiarch", "multi[ -]?thread(?:ed|ing)?" to "threads",
     ).map { (a, b) -> Regex("\\b(?:$a)", RegexOption.IGNORE_CASE) to b }
 
     private val same = mapOf(

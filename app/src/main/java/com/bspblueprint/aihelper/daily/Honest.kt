@@ -16,6 +16,9 @@ object Honest {
     private const val APPS = "(?:sms|texts?|messages?|msgs?|whats ?app(?: messages?| chats?)?|e-?mails?|mails?|gmail|inbox|notifications?|telegram)"
     private val reads = r("^$POLITE(?:read(?: out)?|check|show(?: me)?|open and read|tell me|summari[sz]e|go through|are there|do i have|have i got|any|is there|what are|what're) (?:any |my |the |all |me |to me |new |unread |latest |last |recent |today's |out )*$APPS(?: (?:for me|please|now|today|aloud|out|to me|i got|from .{2,25}|in my inbox))*$")
 
+    /** Only the wish: with what it should say, the model writes the text. */
+    private val sends = r("^${POLITE}send (?:an? |the |my |one )*(?:new |quick |short )*$APPS(?: (?:to|for) (?:my |the |our )?(?!say|tell|ask|inform)[\\p{L}\\p{N}'.@-]+(?: [\\p{L}\\p{N}'.@-]+)?)?(?: (?:now|please))?$|^${POLITE}send (?:my |the )?(?!me\\b)[\\p{L}'-]+ (?:an? |the )(?:new |quick |short )*$APPS$")
+
     private val who = r("^$POLITE(?:who are you|what are you|what is your name|what's your name|your name|tell me about yourself|introduce yourself|who (?:made|created|built|developed|trained) (?:you|thunai|this app)|are you (?:chat ?gpt|gemini|gemma|claude|siri|alexa|google(?: assistant)?|an? (?:ai|robot|bot|human|person|real person|llm|language model))|which (?:ai |llm |language )?model (?:are you|do you use|is this|are you using)|what (?:ai |llm |language )?model (?:are you|do you use|is this|are you using)|(?:what|who) is thunai|what does thunai mean)(?: (?:really|exactly|based on|using|called))*$")
     private val whoTamil = r("^(?:நீ|நீங்கள்|நீங்க|உன்|உங்க|உங்கள்|உன்னோட) ?(?:யார்|யாரு|பெயர் என்ன|பேர் என்ன|பேரு என்ன|பெயர்|பேரு)[ ?.!]*$|^துணை என்றால் (?:யார்|என்ன)[ ?.!]*$")
     private val keeps = r("^$POLITE(?:do|does|will|are|is|can) (?:you|thunai|this app|the app|my (?:data|chats?|messages?|notes?|voice|contacts?|calendar)|anyone|someone|google|anybody)\\b.{0,30}\\b(?:stor(?:e|ed|ing)|sav(?:e|ed|ing)|collect(?:ing)?|shar(?:e|ed|ing)|send(?:ing)?|sent|record(?:ing|ed)?|keep(?:ing)?|upload(?:ed|ing)?|see|read|private|safe|secure|listening)\\b.{0,20}\\b(?:data|chats?|messages?|conversations?|information|info|details|voice|anything|everything|private|safe|secure|internet|cloud|servers?|stored|sent|me)\\b.{0,20}$|^$POLITE(?:is|are) (?:my|this|the) (?:data|chats?|conversations?|voice|information|notes?)(?: (?:here|with you))? (?:private|safe|secure|stored|sent|saved|shared).{0,30}$|^$POLITE(?:where|how) (?:do you|is my|are my|does (?:this app|thunai)) (?:store|save|keep|data|chats?|notes?|messages?)\\b.{0,30}$")
@@ -36,6 +39,7 @@ object Honest {
             "If your phone uses Google's hearing online, what you say goes to Google while I listen; Settings › Speech to text shows that."
         if (moves.containsMatchIn(q)) return "I can't move, change or delete what is in your calendar, so nothing has changed. Say \u201copen Calendar\u201d to do it there. I can add a new reminder and read your days out."
         if (movesTamil.containsMatchIn(q)) return "காலண்டரில் உள்ளதை என்னால் மாற்றவோ நீக்கவோ முடியாது, எதுவும் மாறவில்லை. அதை Calendar app இல் செய்யலாம். புதிய நினைவூட்டலைச் சேர்க்கவும், உங்கள் நாளைப் படிக்கவும் என்னால் முடியும்."
+        if (sends.containsMatchIn(q)) return "I can't send emails or messages, so nothing has been sent. Tell me what it should say, and I'll write it for you to copy."
         if (reads.containsMatchIn(q)) return Skills.Skill.Messages.says
         return null
     }

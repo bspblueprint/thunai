@@ -184,7 +184,7 @@ uboot	mmc dev 0	Selects MMC device 0 for the mmc commands that follow. mmc dev 0
 uboot	mmc info	Shows the maker, size, bus width and speed of the selected MMC device.	mmc emmc sd card information size details	U-Boot doc/usage/cmd/mmc.rst
 uboot	mmc part	Shows the partition table of the selected MMC device.	mmc emmc sd card partitions show table	U-Boot doc/usage/cmd/mmc.rst
 uboot	mmc read ${loadaddr} 0x800 0x100	Reads 0x100 blocks, starting at block 0x800, into memory. The numbers are hexadecimal.	mmc emmc sd card read raw blocks sectors	U-Boot doc/usage/cmd/mmc.rst
-uboot	mmc write ${loadaddr} 0x800 0x100	Writes 0x100 blocks from memory to the MMC device, starting at block 0x800. What was there is lost.	mmc emmc sd card write flash raw blocks sectors	U-Boot doc/usage/cmd/mmc.rst
+uboot	mmc write ${loadaddr} 0x800 0x100	Writes 0x100 blocks from memory to the MMC device, starting at block 0x800. What was there is lost.	mmc emmc sd card write flash image raw blocks sectors	U-Boot doc/usage/cmd/mmc.rst
 uboot	sf probe	Finds the SPI flash and gets it ready. It must come before the other sf commands.	spi nor flash detect init find	U-Boot doc/usage/cmd/sf.rst
 uboot	sf read ${loadaddr} 0x100000 0x80000	Reads 0x80000 bytes from offset 0x100000 of the SPI flash into memory.	spi nor flash read	U-Boot doc/usage/cmd/sf.rst
 uboot	sf erase 0x100000 0x10000	Erases 0x10000 bytes of the SPI flash from offset 0x100000 on. Both must fit the erase size of the chip, and sf probe comes first.	spi nor flash erase delete clear sector	U-Boot doc/usage/cmd/sf.rst
