@@ -146,7 +146,7 @@ class GoogleSpeech(private val app: Context) {
         failures++
         last = "Thunai's own engine heard you. Google: ${why(error)}"
         Log.w("AiHelper", "Google's speech to text: ${why(error)} ($error)")
-        if (error in NETWORK) restsUntil = SystemClock.elapsedRealtime() + 60_000 else if (failures >= 3 || error in STAYS) restsUntil = SystemClock.elapsedRealtime() + 10 * 60_000
+        if (error in NETWORK && way == GoogleWay.Online) restsUntil = SystemClock.elapsedRealtime() + 60_000 else if (failures >= 3 || error in STAYS) restsUntil = SystemClock.elapsedRealtime() + 10 * 60_000
         if (error in NO_LANGUAGE) look()
     }
     fun tryAgain() { failures = 0; restsUntil = 0 }
@@ -372,8 +372,11 @@ class GoogleSpeech(private val app: Context) {
                         }
                         override fun onError(error: Int) {
                             if (came.isCompleted) return
-                            // it hasn't let go of the last question yet
-                            if (error in BUSY && !ready && tries++ < 2) { main.postDelayed({ if (r != null && !came.isCompleted) { r?.destroy(); start(onLevel, onEnd, onText) } }, 300); return }
+                            // it hasn't let go of the last question yet, or Android has closed the way to it with that question
+                            if ((error in BUSY || error == DISCONNECTED) && !ready && tries++ < 2) {
+                                r?.destroy()
+                                main.postDelayed({ if (r != null && !came.isCompleted) start(onLevel, onEnd, onText) }, 300); return
+                            }
                             if (error in SILENCE) came.complete(if (partial.isEmpty()) Came.Nothing else Came.Words(listOf(partial))) else broke(error)
                         }
                         override fun onBufferReceived(b: ByteArray?) {}
@@ -409,7 +412,9 @@ class GoogleSpeech(private val app: Context) {
         /** Google's app, and Google's speech services. */
         private val BY_GOOGLE = listOf("com.google.android.googlequicksearchbox", "com.google.android.tts")
 
-        private val NETWORK = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER, 11)
+        /** SpeechRecognizer.ERROR_SERVER_DISCONNECTED, from Android 12 on. */
+        private const val DISCONNECTED = 11
+        private val NETWORK = setOf(SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER, DISCONNECTED)
         private val SILENCE = setOf(SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT)
         private val BUSY = setOf(SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT)
         private val NO_LANGUAGE = setOf(12, 13)
@@ -419,7 +424,7 @@ class GoogleSpeech(private val app: Context) {
         fun why(error: Int): String = when (error) {
             0 -> "it didn't answer in time"
             SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> "the internet broke off"
-            SpeechRecognizer.ERROR_SERVER, 11 -> "its server didn't answer"
+            SpeechRecognizer.ERROR_SERVER, DISCONNECTED -> "its server didn't answer"
             SpeechRecognizer.ERROR_AUDIO -> "it got no sound"
             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "it made out no words"
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY, 10 -> "it was busy"
