@@ -2,6 +2,7 @@ package com.bspblueprint.aihelper.web
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.IOException
 import java.net.ServerSocket
 import java.net.URL
 
@@ -13,17 +14,19 @@ interface KeyBox { fun load(): Access?; fun save(a: Access?) }
  * depend on each other: the sign-in asks for market data, and for the portfolio only when the owner wants that, but never for trades; and [READS] and [MINE] are the whole
  * list of tools that this code will ever call.
  */
-class Tickertape(private val box: KeyBox, private val server: String = "https://mcp.tickertape.in/mcp", ours: (URL) -> Boolean = { it.protocol == "https" && (it.host == "tickertape.in" || it.host.endsWith(".tickertape.in")) }) {
-    private val signIn = SignIn(server, "Thunai", ours)
+class Tickertape(private val box: KeyBox, private val server: String = "https://mcp.tickertape.in/mcp", /** See [SignIn]. */ home: String? = null, ours: (URL) -> Boolean = { it.protocol == "https" && (it.host == "tickertape.in" || it.host.endsWith(".tickertape.in")) }) {
+    private val signIn = SignIn(server, "Tickertape", "Thunai", home, ours)
     @Volatile private var access: Access? = runCatching { box.load() }.getOrNull()
     private val talk = ToolServer(server, ::key)
     val connected get() = access != null
 
     /** Whether the owner lets it read the shares that they own. */
-    val seesMine get() = access?.scope.orEmpty().split(' ').contains("portfolio")
+    val seesMine get() = access?.scope.orEmpty().split(' ').contains(PORTFOLIO)
 
-    /** See [SignIn.run]. With [mine], it asks to read the owner's shares as well. */
-    fun connect(door: ServerSocket, mine: Boolean = false, open: (String) -> Unit) { val a = signIn.run(door, if (mine) "market_data portfolio" else "market_data", open); box.save(a); access = a }
+    /** See [SignIn.begin]. With [mine], it asks to read the owner's shares as well. */
+    fun begin(port: Int, mine: Boolean, wait: Long = SignIn.WAIT) = signIn.begin(port, if (mine) "market_data $PORTFOLIO" else "market_data", wait)
+    /** See [SignIn.finish]. */
+    fun finish(door: ServerSocket, begun: Begun) = signIn.finish(door, begun) { a -> try { box.save(a) } catch (e: Exception) { throw IOException("this phone couldn't lock the key away") }; access = a }
     fun disconnect() { access = null; box.save(null) }
 
     @Synchronized private fun key(refused: Boolean): String {
@@ -71,6 +74,9 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
 
         /** The same, for what the owner has. Only called when the owner allowed that at the sign-in. */
         val MINE = setOf("pf_stocks_holdings_read")
+
+        /** What the sign-in asks for so that the owner's shares can be read. */
+        const val PORTFOLIO = "portfolio"
 
         internal val FIELDS = listOf("subindustry", "lastPrice", "mrktCapf", "roe", "5Yroe", "roce", "5YrevChg", "epsGwth", "dbtEqt", "aint", "ttmPe", "pbr", "pePremSi", "promShrPled", "breco", "totalAnalysts", "divDps", "strown")
         private val lenders = setOf("Private Banks", "Public Banks", "Consumer Finance", "Specialized Finance", "Home Financing", "Diversified Financials", "Insurance")

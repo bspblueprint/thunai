@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the test phones: a stand-in for Tickertape on the computer that runs the test (10.0.2.2 from there), see tools/test-sign-in.sh. No released app has this. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:networkSecurityConfig="@xml/test_network" />
+</manifest>

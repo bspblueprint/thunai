@@ -119,6 +119,8 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
         var part by rememberSaveable { mutableStateOf<SettingsPart?>(null) }
         val back: () -> Unit = { if (page == Page.Settings && part != null) part = null else page = Page.Chat }
         val settings: (SettingsPart?) -> Unit = { part = it; page = Page.Settings }
+        // Android closed the app during a sign-in: back to where it began, which says how to go on
+        LaunchedEffect(Unit) { if (hub.tapeLink.goesOn) { hub.tapeLink.goesOn = false; settings(SettingsPart.Shares) } }
         BackHandler(page != Page.Chat) { back() }
         BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
         val go: (Page) -> Unit = { p -> page = p; part = null; scope.launch { drawer.close() } }
