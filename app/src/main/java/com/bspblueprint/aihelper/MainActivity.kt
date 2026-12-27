@@ -20,6 +20,8 @@ class AiApp : Application() {
     /** Made when a screen or a service first needs it, on the main thread, and not with the process: Android also starts the app for the morning brief, and the models have no part in that. */
     val hub: Hub get() = made ?: if (Looper.getMainLooper().isCurrentThread) Hub(this).also { made = it } else runBlocking(Dispatchers.Main) { hub }
     @Volatile private var made: Hub? = null
+    /** The Tickertape account. Its sign-in goes on without the hub and its models. */
+    val tape by lazy(LazyThreadSafetyMode.NONE) { TapeLink(this) }
 }
 
 class MainActivity : ComponentActivity() {

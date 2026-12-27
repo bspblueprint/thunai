@@ -4,7 +4,7 @@
 
 How the app is built, tested and released.
 
-GitHub Actions builds the APK for each pull request and each change to `main` (`.github/workflows/build.yml`). Builds of `main` are published as releases, signed with a permanent key that is locked with the `KEYSTORE_PASSWORD` secret (at least 16 characters). Builds of pull requests also run on two virtual phones with real models: one with Android 11, and one with Android 15 that takes itself for a Pixel 9. Their APK, "Thunai test" with the number of the pull request, installs beside the released app and has its own chats and models. On a Pixel 9 it has a speed test under Settings › About, which starts only when it is asked for. It compares every way to answer, and says on which cores and at which clock the phone really worked.
+GitHub Actions builds the APK for each pull request and each change to `main` (`.github/workflows/build.yml`). Builds of `main` are published as releases, signed with a permanent key that is locked with the `KEYSTORE_PASSWORD` secret (at least 16 characters). Builds of pull requests also run on two virtual phones with real models: one with Android 11, and one with Android 15 that takes itself for a Pixel 9. Two more, with Android 11 and 16, [sign in](sign-in.md) with their real browser. The pull request's APK, "Thunai test" with the number of the pull request, installs beside the released app and has its own chats and models. On a Pixel 9 it has a speed test under Settings › About, which starts only when it is asked for. It compares every way to answer, and says on which cores and at which clock the phone really worked.
 
 ## Updates in the app
 
