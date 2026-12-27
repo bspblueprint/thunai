@@ -44,7 +44,7 @@ internal object Reasons {
         return w.trimEnd('e')
     }
     fun sameVerb(a: String, b: String) = a == b || stem(a) == stem(b)
-    private fun isPast(w: String) = w in pastForms || w.endsWith("ed") && w.length > 4
+    fun isPast(w: String) = w in pastForms || w.endsWith("ed") && w.length > 4
     private fun isVerb(w: String) = w in base || verbs.any { stem(it) == stem(w) }
     private fun plain(w: String) = w == stem(w) || w == base[w] || verbs.contains(w)
 

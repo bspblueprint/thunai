@@ -67,6 +67,10 @@ class Store(context: Context) {
     var town: String?
         get() = p.getString("town", null)
         set(v) = p.edit().putString("town", v).apply()
+    /** The NSE symbols of the last plan's picks, and of those before that were left out for it: "other stocks" in a new chat means others than these. */
+    var lastPicks: List<String>
+        get() = p.getString("lastPicks", null)?.split(',')?.filter { it.isNotEmpty() }.orEmpty()
+        set(v) = p.edit().putString("lastPicks", v.joinToString(",")).apply()
     /** Look small things up online when the phone has internet. */
     var useWeb: Boolean
         get() = p.getBoolean("useWeb", true)

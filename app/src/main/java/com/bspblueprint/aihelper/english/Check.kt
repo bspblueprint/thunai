@@ -1,8 +1,8 @@
 package com.bspblueprint.aihelper.english
 
 /** What a mistake is about. [title] and [tamil] name it in the summary of a practice talk. */
-enum class Kind(val title: String, val tamil: String) {
-    Ing("am, is or are with -ing", "am, is, are உடன் -ing"),
+enum class Kind(val title: String, val tamil: String, /** For the voice, when the title has signs in it. */ private val said: String? = null) {
+    Ing("am, is or are with -ing", "am, is, are உடன் -ing", "verbs that end in ing"),
     Tense("the time of the verb", "வினைச்சொல்லின் காலம்"),
     Plain("the plain verb after did, can or to", "did, can, to பிறகு வரும் வினைச்சொல்"),
     Agree("the verb for he, she, it or many", "he, she, it அல்லது பன்மைக்கு ஏற்ற வினைச்சொல்"),
@@ -12,9 +12,10 @@ enum class Kind(val title: String, val tamil: String) {
     Order("the order of the words", "சொற்களின் வரிசை"),
     Plural("one or many", "ஒருமை, பன்மை"),
     VerbForm("the form of a second verb", "இரண்டாவது வினைச்சொல்லின் வடிவம்"),
-    Comparing("comparing with more and -er", "more, -er வைத்து ஒப்பிடுவது"),
+    Comparing("comparing with more and -er", "more, -er வைத்து ஒப்பிடுவது", "comparing two things"),
     Twice("saying a thing twice", "ஒன்றை இருமுறை சொல்வது"),
-    Word("another word", "வேறு சொல்"),
+    Word("another word", "வேறு சொல்");
+    val aloud get() = said ?: title
 }
 
 /** One difference between what was said and the right sentence. [from] or [to] can be empty. [next] is the word before which something is missing. [why] and [tamil] are the reason, when there is a rule that certainly fits, and else empty. */
@@ -37,11 +38,12 @@ object Check {
     private val numbers = "zero one two three four five six seven eight nine ten eleven twelve".split(' ').withIndex().associate { (i, w) -> w to "$i" }
     private val isAfter = setOf("he", "she", "it", "that", "what", "where", "who", "there", "here", "how", "when", "why")
 
+    private const val WORD = "[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}'’_./:%-]*"
     /** One word as it was written, and what it counts as: "didn't" is "did", "not". */
     private class Token(val shown: String, val keys: List<String>)
 
     private fun tokens(s: String): List<Token> {
-        val raw = Regex("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N}'’_./:%-]*").findAll(s).map { it.value.trimEnd('.', ':', '\'', '’', '-', '/') }.filter { it.isNotEmpty() }.toList()
+        val raw = Regex(WORD).findAll(s).map { it.value.trimEnd('.', ':', '\'', '’', '-', '/') }.filter { it.isNotEmpty() }.toList()
         return raw.map { w ->
             val k = w.lowercase().replace('’', '\'')
             val whole = same[k] ?: numbers[k]
@@ -79,13 +81,19 @@ object Check {
         "missed call", "marriage hall", "function", "tiffin", "itself", "only", "also", "do one thing", "got over", "gets over", "on leave", "batchmate", "batchmates", "today morning", "yesterday night", "today evening", "doubt", "doubts", "same", "schooling", "reached", "reach", "shall", "off", "timepass", "auto", "mobile", "current", "take rest", "full", "sir", "madam",
     ).map { it.split(' ') }
     /** What a sentence begins with when "I" or "it" is left out, as people do among friends. */
-    private val casualStart = setOf("had", "could", "might", "must", "should", "would", "was", "went", "got", "just", "will", "can", "sounds", "looks", "hope", "sorry", "thank", "see", "need", "not", "too", "maybe", "running", "been", "woke", "met")
+    private val casualStart = setOf("had", "could", "might", "must", "should", "would", "was", "went", "got", "just", "will", "can", "going", "sounds", "looks", "hope", "sorry", "thank", "see", "need", "not", "too", "maybe", "running", "been", "woke", "met")
+
+    /** One talks with someone, or to them. */
+    private val withOrTo = setOf("with", "to"); private val talking = listOf("talk", "speak", "chat")
+    /** Two ways to say the same, both right. */
+    private val either = listOf("all / all the / the whole / the entire", "till / until", "get / become", "maybe / perhaps", "also / too", "start / begin", "begin / start", "each other / one another", "like / such as", "a lot / very much").map { l -> l.split(" / ").map { it.split(' ') } }
 
     /** Takes back what only makes casual or Indian English formal. */
     private fun isStyle(from: List<String>, to: List<String>, before: List<String>, at: Int): Boolean {
         // names such as "i2cdetect", "kernel_init" and "v6.12" have no grammar
         if (from.isNotEmpty() && from.all { w -> w.any { it.isDigit() || it in "_/." } }) return true
-        if (from.isEmpty()) return at == 0 && before.firstOrNull() in casualStart && to.firstOrNull() in setOf("i", "it", "that", "we") && to.size <= 2
+        if (from.isEmpty()) return at == 0 && before.firstOrNull() in casualStart && to.first() in setOf("i", "it", "that", "we") && to.drop(1).all { it in Reasons.be } && to.size <= 2
+        if (either.any { from in it && to in it } || from.size == 1 && to.size == 1 && from != to && from[0] in withOrTo && to[0] in withOrTo && at > 0 && before.subList(maxOf(0, at - 2), at).any { w -> talking.any { Reasons.sameVerb(w, it) } }) return true
         val around = before.subList(maxOf(0, at - 3), minOf(before.size, at + from.size + 3))
         return indian.any { p -> around.windowed(p.size).any { it == p } && from.any { it in p } && from.all { f -> f in p || f == "the" || f == "a" } }
     }
@@ -103,6 +111,38 @@ object Check {
             if (a[i] == b[j]) { flush(); i++; j++; si = i; sj = j } else if (n[i + 1][j] >= n[i][j + 1]) i++ else j++
         }
         i = a.size; j = b.size; flush()
+        return out
+    }
+
+    private val timeFirst = "at in on by today yesterday tomorrow every last next after before this now sometimes usually daily tonight during".split(' ').toSet()
+    private val once = "yesterday ago last earlier before when while once then after already since previously ended finally".split(' ').toSet()
+    private val askedPast = Regex("\\b(?:did|was|were|yesterday|last (?:night|week|weekend|month|year|sunday))\\b", RegexOption.IGNORE_CASE)
+
+    /**
+     * [right] without the changes that the model only guessed. "I just talk with my friends" is right, and nothing in it says that it is over: the model sees the sentence by itself, and still
+     * makes "talked" of it now and then. After a question about the past, [asked], or with a word like "yesterday", it stays. So do "to" in place of "with" and the like, which were no mistake.
+     */
+    fun settle(said: String, right: String, asked: String? = null): String {
+        if (same(said, right)) return right
+        val a = tokens(said); val b = tokens(right); val ka = a.flatMap { it.keys }; val kb = b.flatMap { it.keys }
+        val over = ka.any { it in once || Reasons.isPast(it) } || asked != null && askedPast.containsMatchIn(asked)
+        // "At night I watch a movie" is as right as "I watch a movie at night"
+        if (ka.size == kb.size && ka.firstOrNull() in timeFirst && (1..minOf(4, ka.size - 2)).any { ka.drop(it) + ka.take(it) == kb }) return said
+        val back = edits(ka, kb).filter { e ->
+            val from = ka.subList(e.at, e.until); val to = kb.subList(e.to, e.toUntil)
+            from.isNotEmpty() && to.isNotEmpty() && isStyle(from, to, ka, e.at) ||
+                !over && from.size == 1 && to.size == 1 && (Reasons.sameVerb(from[0], to[0]) && Reasons.isPast(to[0]) || to[0] == from[0] + "ed" || to[0] == from[0] + "d" || from[0].endsWith("y") && to[0] == from[0].dropLast(1) + "ied") && !Reasons.isPast(from[0]) && !from[0].endsWith("ing") && from[0] !in Reasons.be && ka.subList(maxOf(0, e.at - 3), e.at).none { it in Reasons.helpers || it == "to" }
+        }
+        if (back.isEmpty()) return right
+        // the words are put back as they were written, and the marks around them stay
+        val ia = a.flatMapIndexed { i, t -> t.keys.map { i } }; val ib = b.flatMapIndexed { i, t -> t.keys.map { i } }
+        val spots = Regex(WORD).findAll(right).toList().filter { m -> m.value.trimEnd('.', ':', '\'', '’', '-', '/').isNotEmpty() }
+        if (spots.size != b.size) return right
+        var out = right
+        for (e in back.sortedByDescending { it.to }) {
+            val first = spots[ib[e.to]]; val last = spots[ib[e.toUntil - 1]]; val end = last.range.first + b[ib[e.toUntil - 1]].shown.length
+            out = out.replaceRange(first.range.first, end, (ia[e.at]..ia[e.until - 1]).joinToString(" ") { a[it].shown })
+        }
         return out
     }
 

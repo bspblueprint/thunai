@@ -46,12 +46,12 @@ object NoteTalk {
 
     // ---- to remember ----
     private val save = r(
-        "^$POLITE(?:remember(?: this| it)?|memori[sz]e(?: this| it)?|(?:keep|bear) (?:this |it )?in mind|(?:do not|don['’]?t|never) forget|(?:do not|don['’]?t) let me forget|note(?: this| it| that)? down|note(?=:| that | this)(?: this)?|take (?:a )?note(?: down)?(?= that | of |:|$)|" +
+        "^$POLITE(?:remember(?: this| it)?|memori[sz]e(?: this| it)?|(?:keep|bear|store|save|put|have) (?:this |it |that )?in (?:your |my |the )?(?:mind|memory)|(?:add|save|store) (?:this |it |that )?to (?:your |my |the )?memory|(?:do not|don['’]?t|never) forget|(?:do not|don['’]?t) let me forget|note(?: this| it| that)? down|note(?=:| that | this)(?: this)?|take (?:a )?note(?: down)?(?= that | of |:|$)|" +
             "make (?:a )?note(?= that | of |:|$)|(?:save|add|write|keep|take|make)(?: down)? (?:this as )?(?:a |this )?(?:new |quick |small )?note(?=:| that | saying | to |$)|new note(?=:)|(?:write|jot)(?: this| it)? down(?=:| that |$)|save (?:this|that|it)(?=:|$))(?: for me)?$E(.*)$",
     )
     private val saveTo = r("^$POLITE(?:save|add|put|write|keep|store)(?: down)? (.+?),? (?:(?:to|in|into|on|under) my notes?|as a note)(?: please)?$")
     /** "My name is Meena, remember that." */
-    private val saveAfter = r("^(.{6,}?)(?:[,.;]| and| so)+ $POLITE(?:remember|note|keep|save|don['’]?t forget)(?: (?:it|this|that))(?: down| in mind)?(?: for me)?(?: please)?$")
+    private val saveAfter = r("^(.{6,}?)(?:[,.;]| and| so)+ $POLITE(?:remember|note|keep|save|don['’]?t forget)(?: (?:it|this|that))(?: down| in (?:your |my |the )?(?:mind|memory)| (?:in|to) my notes)?(?: for me)?(?: please)?$")
     private val lead = r("^[ ,:;.–-]*(?:(?:that|this|saying)$E[ ,:-]*)?")
     /** Then it is a question, a task for the model, or about how Thunai should behave. */
     private val notToKeep = r("^(?:me|when|how|what|why|who|where|which|whether|if|your?|the (?:difference|rule|formula|syntax|steps?)|to (?:answer|reply|respond|speak|always|never|be|use|write|remind|explain|tell|give|show|include|mention|add)|always|never|set|remind|wake)$E")
@@ -95,6 +95,29 @@ object NoteTalk {
         val said = keepFirst.find(q)?.groupValues?.get(1) ?: keepLast.find(q)?.groupValues?.get(1)?.trim() ?: return null
         val s = tidy(said.replace(r("^(?:(?:துணை|ப்ளீஸ்|please|தயவுசெய்து|எனக்காக)[ ,]+)+"), "").replace(quoted, "").replace(r("(?<=ும்|ம்|ு|ி)(?:ன்னு|னு)$"), ""))
         return if (s.length < 3) Wish.SaveWhat else kept(s, tamilToDo.containsMatchIn(s))
+    }
+
+    private const val THEN = "(?:(?:and|then|now|so|please|also|next|after that|later(?: on)?|in (?:a|the|another) (?:(?:new|next|different|separate) )?(?:chat|conversation)|tell me|answer(?: me| this)?)$E[ ,:]*)*"
+    private val second = r("(?:[.!?,;]\\s*|\\s+(?=(?:and |then |now )))$THEN((?:when|where|what|who|whose|why|how|which|is|are|do|does|did|am|can you|could you|will|explain|write|give me|show me|translate|correct|summari[sz]e|help me|suggest|calculate|solve|open|call|set (?:an?|the)|remind me|wake me|turn (?:on|off)|switch (?:on|off)|play)$E.{3,})$")
+    private val secondTamil = r("^(.{8,}?$B$KEEP)(?:[ ,.;]+)(.{6,})$")
+    /** What is worth keeping by itself: something of the user's own, with a fact in it. "Note that I am a beginner. Explain pointers" only goes with its question. */
+    private val fact = r("\\b(?:is|are|was|will|has|have|at|on|in|costs?|due|expires?|called|likes?|lives?|needs?|parked|kept|put)\\b|[=:]|\\d")
+
+    /**
+     * "Remember that my exam is on 12 March, then in a new chat, when is my exam?" is two wishes in one go: the sentence to remember, and what comes after it. Null for one.
+     * The first part is a whole request to remember by itself, so that nothing is taken for one that isn't.
+     */
+    fun both(question: String): Pair<String, String>? {
+        val q = question.trim().replace(Regex("\\s+"), " ")
+        if ('\n' in question.trim() || q.length !in 20..LONGEST) return null
+        if (hasTamil(q)) return secondTamil.find(q)?.let { m -> val (a, b) = m.destructured; if (wish(a) is Wish.Save && (tamilQuestion.containsMatchIn(b) || b.trim().endsWith("?"))) a to b.trim() else null }
+        for (m in second.findAll(q)) {
+            val a = q.substring(0, m.range.first).trim(' ', ',', ';', '.', '!'); val b = m.groupValues[1].trim()
+            val w = wish(a)
+            if (w != Wish.Secret && (w !is Wish.Save || !(mine.containsMatchIn(w.text) || someones.containsMatchIn(w.text) || NoteDates.without(w.text) != w.text) || !fact.containsMatchIn(w.text))) continue
+            return a to b.replaceFirstChar(Char::uppercase)
+        }
+        return null
     }
 
     // ---- to forget ----

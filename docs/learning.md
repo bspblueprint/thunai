@@ -33,7 +33,7 @@ Measured on a server with the same model files, with sentences written for this 
 | **Second set:** Gemma, llama.cpp | 79 of 83 | 2 of 70 |
 | **Second set:** Gemma, Google's engine | 75 of 83 | 4 of 70 |
 
-So Gemma corrects. LFM2.5, a small model that the app also had until the end of December 2026, isn't in it any more. `Check.kt` then drops most of the wrong changes: of the 70 right sentences in the second set, 1 is still changed with either engine.
+So Gemma corrects. LFM2.5, a small model that the app also had until the end of December 2026, isn't in it any more. `Check.kt` then drops most of the wrong changes: of the 70 right sentences in the second set, 1 is still changed with Google's engine and 2 with llama.cpp. "I just talk with my friends" is no longer made "talked" or "talk to": a change of the time counts only if something in the sentence, or the question before it, speaks of the past, and two ways to say the same are both right.
 
 What it can't do: it misses some mistakes (word order, "many works", wrong verbs like "make the homework"). Parakeet writes what it takes for likely, so about 1 spoken mistake in 12 is already put right before Thunai sees it (measured with computer voices, not with people), and pronunciation isn't judged at all.
 
@@ -41,7 +41,9 @@ What it can't do: it misses some mistakes (word order, "many works", wrong verbs
 
 Ask a school problem, typed or spoken, in English or Tamil: Thunai says what is given, what is asked, and up to about five numbered steps, each with its reason, then the answer. "Why step 2?" explains that step alone. It works for any class; the tests hold problems of the 8th to 10th standard.
 
-1. `maths/Tutor.kt` looks first whether the code can solve it: equations with one or two unknowns, quadratic equations, fractions, powers and roots, factorising and expanding, HCF and LCM, interest, profit, discount, percentages, ratios, angles, areas and volumes, speed, work, averages and more (`SolveSigns.kt`, `SolveWords.kt`). It counts with exact fractions (`Exact.kt`), and the steps are there at once. It takes a problem only when every number and every word around it has its place. Anything else goes to Gemma.
+Words can allow two readings: "x plus 2 by 4" is x + 2/4 or (x + 2)/4. Then Thunai shows both and asks which one is meant (`maths/Readings.kt`); "1", "the second one" or "with brackets" is enough as an answer.
+
+1. `maths/Tutor.kt` looks first whether the code can solve it: equations with one or two unknowns, quadratic equations, fractions, powers and roots, factorising and expanding, HCF and LCM, interest, profit, discount, percentages, ratios, angles, areas and volumes, speed, work, averages and more; also adding, subtracting and multiplying several expressions (`SolveSigns.kt`, `SolveWords.kt`). It counts with exact fractions (`Exact.kt`), and the steps are there at once. It takes a problem only when every number and every word around it has its place. Anything else goes to Gemma.
 2. Gemma writes the steps in a fixed form (`MathLines.kt`). Each line is looked over before it shows: every sum in it is worked out again (`MathCheck.kt`). A wrong result is put right, and Gemma goes on from the right one.
 3. Then Gemma puts the problem into signs, as an equation or a calculation, without solving it, and the code works that out. The last line says how that went: the same answer, another one ("Careful"), or that it couldn't be checked.
 

@@ -13,11 +13,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bspblueprint.aihelper.commands.CommandList
 import com.bspblueprint.aihelper.agent.Agent
+import com.bspblueprint.aihelper.agent.Claims
 import com.bspblueprint.aihelper.agent.Jobs
 import com.bspblueprint.aihelper.daily.Daily
 import com.bspblueprint.aihelper.daily.DailySums
 import com.bspblueprint.aihelper.daily.DayTalk
+import com.bspblueprint.aihelper.daily.ListTalk
+import com.bspblueprint.aihelper.daily.PhoneTalk
 import com.bspblueprint.aihelper.daily.Skills
+import com.bspblueprint.aihelper.daily.Unfinished
 import com.bspblueprint.aihelper.english.Check
 import com.bspblueprint.aihelper.english.Practice
 import com.bspblueprint.aihelper.english.Reword
@@ -42,6 +46,7 @@ import com.bspblueprint.aihelper.maths.MathCheck
 import com.bspblueprint.aihelper.maths.MathLines
 import com.bspblueprint.aihelper.maths.MathPrompt
 import com.bspblueprint.aihelper.maths.MathText
+import com.bspblueprint.aihelper.maths.Readings
 import com.bspblueprint.aihelper.maths.Sums
 import com.bspblueprint.aihelper.maths.Tutor
 import com.bspblueprint.aihelper.notes.Hit
@@ -793,7 +798,7 @@ class Hub(private val app: Application) {
         val aloud = spoken || store.speak
         answerJob = scope.launch {
             opening?.join()
-            if (with == null && act(q, aloud)) return@launch
+            val q = if (with == null) begin(q, aloud) { act(it, aloud) } ?: return@launch else q
             if (with != null) photo = null
             if (model == ModelState.Loading) {
                 waiting = q
@@ -801,8 +806,8 @@ class Hub(private val app: Application) {
                 try { while (model == ModelState.Loading) delay(100) } finally { waiting = null }
             }
             if (busy) return@launch
-            if (model != ModelState.Ready) { reply(q, "I need the model for that, and it isn't ready. Opening apps, the time and live prices work without it.", aloud); return@launch }
-            if (with == null && agent(q, aloud)) return@launch
+            if (model != ModelState.Ready) { if (with == null && unseen(q, aloud)) return@launch; reply(q, "I need the model for that, and it isn't ready. Opening apps, the time and live prices work without it.", aloud); return@launch }
+            if (with == null && (agent(q, aloud) || unseen(q, aloud))) return@launch
             if (aloud) answerAloud(q, with = with) else answer(q, with = with)
         }
     }
@@ -814,6 +819,22 @@ class Hub(private val app: Application) {
 
     /** The apps that were asked about: "Which one, Maps or Google Maps?" */
     private var whichApp: List<AppName>? = null
+
+    /** [said] with the question that it answers: "2" picks the second way to read a sum, and "exam" ends "When is my". */
+    private fun goesOn(said: String): String = messages.lastOrNull()?.takeIf { it.role == "assistant" && Practice.of(messages.toList()) == null }?.text?.let { Readings.chosen(said, it) ?: Unfinished.joined(said, it) } ?: said
+
+    /** Hands [said] to [does], one wish at a time. What is left for the model, or null when all is done. */
+    private suspend fun begin(said: String, aloud: Boolean, does: suspend (String) -> Boolean): String? {
+        val q = goesOn(said)
+        // "Remember that my exam is on 12 March. When is my exam?" is something to keep, and then a question
+        val (first, second) = (if (Practice.of(messages.toList()) != null) null else NoteTalk.both(q)) ?: return if (does(q)) null else q
+        if (!remember(first, aloud)) return if (does(q)) null else q
+        speakJob?.join()
+        return if (does(second)) null else second
+    }
+
+    /** "Why is that?" after the calendar was read out: the model never saw what "that" is. */
+    private suspend fun unseen(q: String, aloud: Boolean): Boolean { reply(q, Skills.unseen(q, messages.lastOrNull()?.sent) ?: return false, aloud); return true }
 
     /** Does what [q] asks for, if the app can do that itself. False when it is a question for the model. */
     private suspend fun act(q: String, aloud: Boolean): Boolean {
@@ -839,6 +860,9 @@ class Hub(private val app: Application) {
         if (aboutPhone(q, aloud)) return true
         if (aboutProcessor(q, aloud)) return true
         val town = whichTown; whichTown = false
+        Unfinished.of(q)?.let { reply(q, it, aloud); return true }
+        // "x plus 2 by 4" has two readings: the app asks which one is meant
+        Readings.of(q)?.let { reply(q, it.text, aloud, maths = true, says = it.aloud); return true }
         if (everyday(q, aloud)) return true
         // a sum whose numbers are all in the question
         val sum = Sums.direct(q)
@@ -961,7 +985,9 @@ class Hub(private val app: Application) {
 
     /** Lists, the sums of a day, the torch, the volume and the dialer. */
     private suspend fun everyday(q: String, aloud: Boolean): Boolean {
-        tell(q, daily.answer(q, here()) ?: return false, aloud)
+        daily.answer(q, here())?.let { tell(q, it, aloud); return true }
+        val need = ListTalk.ranOut(q)?.let { Agent.Job.Listed(it) } ?: PhoneTalk.nearTorch(q)?.let { Agent.Job.Phone(PhoneTalk.Do.Torch(it, WhichTongue.isTamil(q))) } ?: return false
+        offer(q, listOf(need), withContext(Dispatchers.IO) { phone.now() }, aloud)
         return true
     }
     private fun here() = messages.lastOrNull().let { last -> Daily.Here(testing, onScreen, last?.text, last?.sent, asked(), { withContext(Dispatchers.IO) { phone.now() } }, ::mayReadContacts) }
@@ -978,7 +1004,17 @@ class Hub(private val app: Application) {
     /** What was offered: "Should I add milk to your shopping list?" It counts only right after that question. */
     private var offered: Pair<String, List<Agent.Job>>? = null
 
-    private suspend fun offer(q: String, jobs: List<Agent.Job>, now: PhoneNow, aloud: Boolean) { val text = Agent.offer(jobs, now); offered = text to jobs; tell(q, Daily.Said(text), aloud) }
+    private suspend fun offer(q: String, jobs: List<Agent.Job>, now: PhoneNow, aloud: Boolean) {
+        val (new, there) = notThere(jobs)
+        val all = together(there + if (new.isEmpty()) emptyList() else listOf(Daily.Said(Agent.offer(new, now))))
+        if (new.isNotEmpty()) offered = all.text to new
+        tell(q, all, aloud)
+    }
+    /** [jobs] without what is on the list already, and what to say about that: nobody wants to be asked for milk that is there. */
+    private fun notThere(jobs: List<Agent.Job>): Pair<List<Agent.Job>, List<Daily.Said>> {
+        val said = mutableListOf<Daily.Said>()
+        return jobs.mapNotNull { j -> val add = (j as? Agent.Job.Listed)?.d as? ListTalk.Do.Add; if (add == null) j else daily.unlisted(add, here()).let { (left, there) -> there?.let(said::add); left?.let { Agent.Job.Listed(it) } } } to said
+    }
 
     /** "Yes" or "no" to an offer. Null when there is none, or something else was said. */
     private suspend fun agreed(q: String, aloud: Boolean): Boolean? {
@@ -1011,7 +1047,8 @@ class Hub(private val app: Application) {
         } finally { checking = false; checkingWhat = "" }
         if (jobs.isEmpty()) return false
         val said = jobs.filter { it.reads }.map { run(it) }.toMutableList()
-        val changes = jobs.filter { !it.reads }
+        val (changes, there) = notThere(jobs.filter { !it.reads })
+        said += there
         val open = changes.firstNotNullOfOrNull { (it as? Agent.Job.Clock)?.step as? ClockTalk.Step.Ask }
         if (open != null) said += Daily.Said(Agent.ask(open)) else if (changes.isNotEmpty()) said += Daily.Said(Agent.offer(changes, now))
         val all = together(said)
@@ -1119,9 +1156,15 @@ class Hub(private val app: Application) {
     /** What is being done for that, when it takes longer. */
     var checkingWhat by mutableStateOf(""); private set
 
+    /** "Other stocks" are others than those of the plans in this chat, or of the last one that was given at all. */
+    private fun notAgain(l: Lookup.Plan): Lookup.Plan {
+        val last = messages.lastOrNull { it.plan != null }?.plan
+        return if (l.other && last == null && !testing) store.lastPicks.let { if (it.isEmpty()) l else l.copy(left = it, deep = 1) } else l.leaving(last)
+    }
+
     /** Weather and prices come straight from their source, with the time they were taken. When there is no source to ask, the app says so and gives no number. */
     private suspend fun live(q: String, asked: Lookup, aloud: Boolean) {
-        val l = if (asked == Lookup.WhichPlace) store.town?.let { Lookup.Weather(it) } ?: asked else asked
+        val l = if (asked == Lookup.WhichPlace) store.town?.let { Lookup.Weather(it) } ?: asked else if (asked is Lookup.Plan) notAgain(asked) else asked
         val now = withContext(Dispatchers.IO) { phone.now() }
         val tamil = WhichTongue.isTamil(q)
         val problem = when {
@@ -1146,6 +1189,7 @@ class Hub(private val app: Application) {
         if (long) tapeLink.look()
         wait?.join()
         if (f != null && l is Lookup.Weather) store.town = l.place
+        f?.plan?.takeIf { it.picks.isNotEmpty() && !testing }?.let { store.lastPicks = it.left + it.picked }
         if (f == null) reply(q, if (tamil) "அந்த எண்களை இப்போது பெற முடியவில்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன். சிறிது நேரம் கழித்து மீண்டும் கேளுங்கள்." else "I couldn't get that from ${if (l is Lookup.Weather) "the weather service" else if (l is Lookup.Share) "the stock price services for \u201c${l.words}\u201d" else if (long) "the services with the companies' numbers" else if (l is Lookup.Fund) "the mutual fund service for \u201c${l.name}\u201d" else "the price service"} just now, so I won't guess. Please try again in a moment.", aloud)
         else reply(q, f.tamil?.takeIf { tamil } ?: f.text, aloud, web = from(f), cards = f.cards, plan = f.plan, review = f.review)
     }
@@ -1305,10 +1349,18 @@ class Hub(private val app: Application) {
             var firstAt = 0L
             // a translation to Tamil shows, and is said, from its first Tamil letter on: without one it isn't a translation, see below
             var held = toTamil
+            // "I do not have access to your list" and "I have added it" are wrong whenever a model says them, see Claims
+            var unsure = !toTamil && with == null && step == null && !rewording && !WebQuestion.isWriting(q); var instead: String? = null
             val onText: (String) -> Boolean = onText@{ whole ->
                 val piece = if (tamil) Prompt.onlyTamil(whole) else whole
                 written.append(piece)
                 if (held && Tongue.of(written.toString()) != Tongue.Tamil) return@onText true
+                if (unsure) {
+                    if (Claims.wait(written.toString(), q)) return@onText true
+                    instead = Claims.instead(written.toString(), q)
+                    if (instead != null) return@onText false
+                    unsure = false; held = written.length > piece.length
+                }
                 onPiece?.invoke(if (held) written.toString() else piece); held = false
                 val now = SystemClock.uptimeMillis()
                 if (firstAt == 0L) firstAt = now
@@ -1346,6 +1398,14 @@ class Hub(private val app: Application) {
             }
             if (held && r.code == ChatResult.DONE) { firstAt = SystemClock.uptimeMillis(); onPiece?.invoke(written.toString()) }
             main.removeCallbacksAndMessages(null)
+            // a short answer can end before its first sentence was judged
+            if (unsure && instead == null && r.code == ChatResult.DONE && written.isNotBlank()) { instead = Claims.instead(written.toString(), q, ended = true); if (instead == null) { firstAt = SystemClock.uptimeMillis(); onPiece?.invoke(written.toString()) } }
+            instead?.let {
+                Log.i("AiHelper", "the model spoke for the app: put right")
+                onPiece?.invoke(it); reply.text = it; reply.sent = it
+                if (!testing) scope.launch { while (busy) delay(50); if (!callOn && model == ModelState.Ready) readAhead() }
+                return it to true
+            }
             if (r.done) reply.sent = written.toString()
             // signs that models write for a printer are made readable
             if (r.done) { val whole = written.toString(); val shape = if (ofPhoto) shaped(whole) else MathText.plain(whole); if (shape != whole) { written.clear(); written.append(shape); reply.maths = true } }
@@ -1390,7 +1450,7 @@ class Hub(private val app: Application) {
         when (val w = Practice.wish(q, messages.toList()) ?: return null) {
             is Practice.Wish.Start -> begin(w.about)
             is Practice.Wish.About -> begin(w.about)
-            Practice.Wish.Stop -> { reply(q, Practice.summary(messages.toList()), aloud, practice = Practice.ENDED); if (!callOn && !testing) readAhead() }
+            Practice.Wish.Stop -> { val chat = messages.toList(); reply(q, Practice.summary(chat), aloud, practice = Practice.ENDED, says = Practice.summary(chat, aloud = true)); if (!callOn && !testing) readAhead() }
             is Practice.Wish.Talk -> return false
             is Practice.Wish.Check -> {
                 val said = w.said; val known = w.stored
@@ -1421,7 +1481,7 @@ class Hub(private val app: Application) {
     }
 
     /** [said] in right English, the same words when nothing is wrong with them, or null when the model couldn't say. */
-    private suspend fun inRightEnglish(said: String): String? {
+    private suspend fun inRightEnglish(said: String, /** What was asked before it. */ asked: String? = null): String? {
         val one = said.replace(Regex("\\s+"), " ").trim()
         val start = listOf("system" to Practice.CHECK)
         // the model reads the rules once, and the open chat doesn't have to be read again afterwards
@@ -1429,7 +1489,7 @@ class Hub(private val app: Application) {
         val line = StringBuilder(); var enough = false
         val r = aside(start.map { (role, words) -> Turn(role, words) } + Turn("user", one), 40 + one.length / 2, 0f, { line.clear(); enough = false }) { line.append(it); enough = '\n' in line.trimStart(); !enough }
         if (!r.done || r.code == ChatResult.STOPPED && !enough || line.isBlank()) return null
-        return Practice.corrected(line.trimStart().lineSequence().first(), one)
+        return Check.settle(one, Practice.corrected(line.trimStart().lineSequence().first(), one), asked)
     }
 
     /** "What was wrong in what I just said?" and "Correct my English: ...": the model corrects, and the app says what changed and why. */
@@ -1460,7 +1520,7 @@ class Hub(private val app: Application) {
         if (confirmed != null) { user.sent = confirmed; user.right = q }
         else if (WhichTongue.isTamil(q)) { user.sent = q + Practice.IN_TAMIL; user.right = q }
         else if (q.length <= Practice.LONGEST) {
-            val right = inRightEnglish(q)
+            val right = inRightEnglish(q, history.lastOrNull { it.role == "assistant" }?.text?.substringAfterLast("\n\n"))
             if (right != null && inCall && Check.misheard(q, right)) {
                 // most likely other words than those that were said: they are no mistake
                 meant = right
@@ -1611,9 +1671,10 @@ class Hub(private val app: Application) {
         var late = false
         val watch = scope.launch { delay(SelfTest.LONGEST_MS); late = true; halt() }
         try {
-            if ((if (t.tamil) actInTamil(t.ask, aloud = false) else act(t.ask, aloud = false)) || agent(t.ask, aloud = false)) said += SpokenText.sentences(messages.last().let { if (it.maths) SpokenMaths.words(it.text) else it.text })
+            val left = begin(t.ask, aloud = false) { if (t.tamil) actInTamil(it, aloud = false) else act(it, aloud = false) }
+            if (left == null || agent(left, aloud = false) || unseen(left, aloud = false)) said += SpokenText.sentences(messages.last().let { if (it.maths) SpokenMaths.words(it.text) else it.text })
             else {
-                val (_, ok) = answer(t.ask, tamil = t.tamil) { piece -> val n = SystemClock.elapsedRealtime(); first.compareAndSet(0, n); last.set(n); said += feed.feed(piece) }
+                val (_, ok) = answer(left, tamil = t.tamil) { piece -> val n = SystemClock.elapsedRealtime(); first.compareAndSet(0, n); last.set(n); said += feed.feed(piece) }
                 if (ok) said += feed.finish()
             }
         } finally { watch.cancel() }
@@ -1757,6 +1818,7 @@ class Hub(private val app: Application) {
         if (aboutProcessor(q, aloud = true)) return true
         // so is how full the battery is on the lock screen
         if (aboutPhone(q, aloud = true)) return true
+        Readings.of(q)?.let { reply(q, it.text, aloud = true, maths = true, says = it.aloud); return true }
         Sums.direct(q)?.let { reply(q, it, aloud = true); return true }
         val now = withContext(Dispatchers.IO) { phone.now() }
         if (tamil) TamilTalk.clock(q, now)?.let { reply(q, it, aloud = true); return true }
@@ -1783,13 +1845,14 @@ class Hub(private val app: Application) {
         callPhase = CallPhase.Listening
         // Android asks for the code
         if (forUnlocked != null && locked) { delay(100); return }
-        val clean = forUnlocked?.also { forUnlocked = null } ?: hearTurn() ?: return
-        callHeard = clean; callReply = ""
+        val heard = forUnlocked?.also { forUnlocked = null } ?: hearTurn() ?: return
+        callHeard = heard; callReply = ""
         callPhase = CallPhase.Thinking
         callUsedAt = SystemClock.elapsedRealtime()
         askedAt = SystemClock.elapsedRealtime()
-        val tamil = tamilReady && (speaks == Speaks.Tamil || WhichTongue.isTamil(clean))
-        if (if (locked) actLocked(clean, tamil) else (if (tamil) actInTamil(clean, aloud = true) else act(clean, aloud = true)) || agent(clean, aloud = true)) { callUsedAt = SystemClock.elapsedRealtime(); return }
+        val tamil = tamilReady && (speaks == Speaks.Tamil || WhichTongue.isTamil(heard))
+        val clean = if (locked) goesOn(heard).takeIf { !actLocked(it, tamil) } else begin(heard, aloud = true) { if (tamil) actInTamil(it, aloud = true) else act(it, aloud = true) }?.takeIf { !agent(it, aloud = true) && !unseen(it, aloud = true) }
+        if (clean == null) { callUsedAt = SystemClock.elapsedRealtime(); return }
         if (!modelsCame(clean)) return
         val sb = StringBuilder()
         answerAloud(

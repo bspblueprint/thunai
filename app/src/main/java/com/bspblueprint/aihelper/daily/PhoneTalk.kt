@@ -86,6 +86,13 @@ object PhoneTalk {
         return null
     }
 
+    // the ear makes "dot on" of "torch on"
+    private const val NEAR = "(?:dots?|touch|tosh|dutch|porch|torque|doch|tort|tortch|tourch|torc|tarch|todge|church|dodge|scorch|thoughts?|taught|tots|torture|touch ?light)"
+    private const val TNEAR = "(?:டாட்|டச்|டோர்ச்|தார்ச்|டார்ஜ்|டாச்|டார்க்|டாச்சு)"
+    private val near = r("^$POLITE(?:turn |switch |put )?$THE$NEAR (on|off)$END|^$POLITE(?:turn|switch|put) (on|off) $THE$NEAR$END|^$TNEAR ?(?:லைட் ?)?(?:(ஆன்)|(ஆஃப்|ஆப்))(?: ?(?:பண்$W|செய்$W))?$")
+    /** "Dot on" says nothing by itself: most likely the torch was meant, so the app asks. True for on. */
+    fun nearTorch(question: String): Boolean? = near.find(question.trim().trimEnd('.', '!', '?', ' ').replace(Regex("\\s+"), " "))?.groupValues?.drop(1)?.firstOrNull { it.isNotEmpty() }?.let { it.equals("on", true) || it == "ஆன்" }
+
     enum class Result { Done, NoTorch, Busy, Refused, Behind }
 
     fun torch(on: Boolean, how: Result, tamil: Boolean) = when (how) {

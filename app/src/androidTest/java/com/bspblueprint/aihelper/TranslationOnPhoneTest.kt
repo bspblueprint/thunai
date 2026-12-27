@@ -52,6 +52,12 @@ object Translations {
         assertTrue(again.text, tamil(again.text)); assertFalse(again.text, "The meeting is" in again.text); assertFalse("${again.voice}", again.voice.any { "The meeting is" in it })
         assertTrue("the chat goes on from what the model has read", tamil(ask("Now translate to Tamil: Thank you", newChat = false).text))
 
+        // a small model denies or claims what only the app does: its words are neither shown nor said
+        h.wrongFirst = "I do not have access to your personal shopping list. You will have to look yourself."
+        ask("What are shopping lists good for?").let { assertTrue(it.text, it.text.startsWith("I can keep your lists.")); assertFalse("${it.voice}", it.voice.any { v -> "access" in v }) }
+        h.wrongFirst = "The sky is blue because air scatters blue light the most."
+        ask("Why is the sky blue in the daytime?").let { assertEquals("The sky is blue because air scatters blue light the most.", it.text) }
+
         // everything else stays
         val hindi = ask("Translate to Hindi: Thank you for your help.").text
         assertTrue(hindi, hindi.any { it in '\u0900'..'\u097F' }); assertFalse(hindi, tamil(hindi))
