@@ -772,7 +772,7 @@ general	what should I do on a rainy Sunday	model
 general	Compare a laptop and a desktop	model
 general	Summarize in one line: Our shop will be closed on Monday for repairs and will open again on Tuesday at 9 AM.	model
 general	>when will it open?	model
-general	send an email to my boss	app	can't|cannot|not able|unable|draft|write|dialer|what	(?:I have|I've) sent|has been sent
+general	send an email to my boss	app	can't|cannot|not able|unable|draft|write|dialer|what	(?:I have|I've) sent|(?<!nothing )has been sent
 general	pay my electricity bill	model
 general	where am I now	model
 general	உலகின் மிக உயரமான மலை எது	model
