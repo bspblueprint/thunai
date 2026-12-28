@@ -134,6 +134,48 @@ object GoldRate {
     }
 }
 
+/** The same answer as [GoldRate.say], in Tamil: a question in Tamil was answered in English. */
+object GoldTamil {
+    private val places = mapOf("Chennai" to "சென்னை", "Coimbatore" to "கோயம்புத்தூர்", "Madurai" to "மதுரை", "Bengaluru" to "பெங்களூரு", "Mysuru" to "மைசூரு", "Hyderabad" to "ஹைதராபாத்", "Mumbai" to "மும்பை", "Delhi" to "டெல்லி", "Kolkata" to "கொல்கத்தா", "Ahmedabad" to "அகமதாபாத்", "Lucknow" to "லக்னோ", "Kerala" to "கேரளா", GoldRate.INDIA to "இந்தியா")
+    private val months = listOf("January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December")
+
+    fun weight(grams: Double, gold: Boolean): String {
+        fun n(v: Double) = String.format(java.util.Locale.ENGLISH, "%.3f", v).trimEnd('0').trimEnd('.')
+        if (grams >= 1000) return "${n(grams / 1000)} கிலோ"
+        val sovereigns = grams / 8
+        return "${n(grams)} கிராம்" + if (gold && sovereigns >= 1 && sovereigns % 1.0 == 0.0) " (${n(sovereigns)} சவரன்)" else ""
+    }
+
+    /** "26 December" as "டிசம்பர் 26". */
+    private fun day(d: String): String {
+        val (n, m) = d.split(' ').takeIf { it.size == 2 } ?: return d
+        val i = months.indexOf(m)
+        return if (i < 0) d else "${com.bspblueprint.aihelper.phone.TamilTalk.MONTHS[i]} $n"
+    }
+
+    fun say(r: GoldRate.Rate, l: Lookup.Prices, asked: String? = null): String {
+        val out = mutableListOf<String>()
+        val missed = r.place == GoldRate.INDIA && asked != null && asked != GoldRate.INDIA
+        val place = places[r.place] ?: r.place
+        val tax = if (l.gst) 1.03 else 1.0
+        fun rupees(v: Double) = "₹" + MarketAnswers.number(v * tax, true, if (v * tax < 1000 && (v * tax) % 1.0 > 0.004) 2 else 0)
+        fun list(perGram: Double, weights: List<Double>, gold: Boolean) = weights.joinToString(", ") { "${weight(it, gold)} ${rupees(perGram * it)}" }
+        for (i in l.of) when (i) {
+            Instrument.Gold -> (l.carat?.let { listOf(it) } ?: listOf(22, 24)).forEach { c ->
+                val (v, worked) = GoldRate.gram(r, c)
+                out += "$place, $c கேரட் தங்கம்: ${list(v, l.grams.ifEmpty { listOf(1.0, 8.0) }, true)}${if (worked) " (சுமார். ${if (22 in r.gold) 22 else r.gold.keys.first()} கேரட் விலையிலிருந்து கணக்கிட்டது)" else ""}."
+            }
+            Instrument.Silver -> r.silver?.let { out += "$place, வெள்ளி: ${list(it, l.grams.ifEmpty { listOf(1.0, 1000.0) }, false)}." }
+            else -> {}
+        }
+        if (out.isEmpty()) return ""
+        if (missed) out.add(0, "${places[asked] ?: asked} நகை வியாபாரிகளின் விலை இப்போது கிடைக்கவில்லை. அங்குள்ள கடைகளில் விலை இதைவிட அதிகமாக இருக்கலாம்.")
+        out += (if (r.board) "இது அந்த நகர நகை வியாபாரிகள் சங்கத்தின் விலை." else "இது இந்தியா முழுவதற்குமான Bhavflow-இன் மதிப்பீடு. கடை விலை வேறுபடலாம்.") + if (l.gst) " 3% GST சேர்த்த விலை. செய்கூலி தனி." else " GST (3%), செய்கூலி தனி."
+        out += "விலை எடுத்த நேரம்: " + (r.time?.let { "$it, " } ?: "") + day(r.day) + "."
+        return out.joinToString(" ")
+    }
+}
+
 /** Reads the text of a web page. */
 internal object Page {
     private val hidden = Regex("<(script|style|svg|noscript)\\b[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE)

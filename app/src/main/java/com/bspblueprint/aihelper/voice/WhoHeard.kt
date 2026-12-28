@@ -13,7 +13,7 @@ object WhoHeard {
         val why = when {
             !picked -> ""
             way == GoogleWay.None -> if (refused) " Google's on this phone can use the internet, so it isn't used." else " This phone has no Google speech that Thunai can use."
-            tamil && way == GoogleWay.OnPhone -> " Google has no Tamil on this phone."
+            tamil && way != GoogleWay.None -> ""
             way == GoogleWay.Online && !online -> " There is no internet."
             failed != null -> " Google: $failed."
             way == GoogleWay.Online && quiet -> " Google stopped listening during the silence."

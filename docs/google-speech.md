@@ -2,12 +2,12 @@
 
 [Back to the README](../README.md)
 
-Thunai's own speech to text (Parakeet, and SraVaani for Tamil) works on every phone without internet, but it gets names and short commands wrong more often than Google's does. So Google's hears first where the phone has one that suits, and Thunai's own is the backup. This goes for the microphone in the chat, the live chat, its bubble over other apps, the assistant button and English practice. **Settings › Speech to text › Who hears you** says which one it is, and can switch Google's off.
+Thunai's own speech to text (Parakeet, and SraVaani for Tamil) works on every phone without internet, but it gets names and short commands wrong more often than Google's does. So **Google's hears English** first where the phone has one that suits, with Thunai's own as the backup, and **Thunai's own hears Tamil**. This goes for the microphone in the chat, the live chat, its bubble over other apps, the assistant button and English practice. **Settings › Speech to text › Who hears you** says which one it is, and can switch Google's off.
 
 | Phone | Who hears | Where your voice goes |
 |---|---|---|
-| Android 13 or newer with a speech engine on the phone that has no internet, such as a Pixel | English: Google's engine on the phone. Tamil: Thunai's own, because Google has no Tamil there. | Nowhere. It stays on the phone. |
-| Others with the Google app, **with internet** | Google's app, English or Tamil | **To Google**, over the internet, while Thunai listens |
+| Android 13 or newer with a speech engine on the phone that has no internet, such as a Pixel | English: Google's engine on the phone. Tamil: Thunai's own. | Nowhere. It stays on the phone. |
+| Others with the Google app, **with internet** | English: Google's app. Tamil: Thunai's own. | English goes **to Google**, over the internet, while Thunai listens. Tamil stays on the phone. |
 | Others, without internet | Thunai's own | Nowhere |
 | No Google app, or "Only Thunai's own" is picked | Thunai's own | Nowhere |
 
@@ -27,7 +27,7 @@ English (India) is taken if the phone has it, or else another English. If it isn
 
 There the Google app has to use the microphone itself, so Thunai can't hear along. When the internet breaks off, Thunai's own goes on from there and keeps the words that had already come. Only if the speaker had finished and nothing had come does it ask to say it again. For a minute after that Thunai's own hears.
 
-- The app has to be told the language before it listens. In the live chat, **Auto therefore means English** while Google hears. Tap the button for தமிழ். Without internet, Auto tells the two apart as before.
+- The app has to be told the language before it listens, and Thunai can't hear along. In the live chat, **Auto therefore means English** while Google hears. Tap the button once, to தமிழ், and Thunai's own hears on the phone; nothing is sent to Google then. Without internet, Auto tells the two apart as before.
 - It stops listening after about five seconds of silence, and may make a sound each time it begins. After three silences in a row, Thunai's own waits for the next words, without a sound.
 - Names of apps and contacts are not sent to it.
 

@@ -10,8 +10,18 @@ object MathText {
         "\\implies" to "→", "\\Rightarrow" to "→", "\\rightarrow" to "→", "\\to" to "→", "\\therefore" to "∴", "\\angle" to "∠", "\\triangle" to "△", "\\infty" to "∞", "\\quad" to " ", "\\left" to "", "\\right" to "", "\\%" to "%", "\\$" to "$", "\\," to " ", "\\;" to " ", "\\!" to "", "\\ " to " ", "\\&" to "&", "\\_" to "_")
     private val latex = Regex("\\\\(?:d?frac|sqrt|times|cdot|div|text|pi|left|right|circ|approx|implies|therefore|angle|begin|\\(|\\[)|\\$[^$\\n]*[\\^_\\\\][^$\\n]*\\$")
 
-    /** [s] with its LaTeX as plain signs: \frac{3}{4} is 3/4, x^2 is x². Text without any stays as it is. */
+    /** What is code, and no LaTeX: a block or a piece in backticks without a LaTeX command in it, and a variable of a shell, "${kernel_addr_r}". */
+    private val code = Regex("```(?:(?!```|\\\\(?:d?frac|sqrt|times|cdot|div|text))[\\s\\S])*```|`[^`\\n\\\\]+`|\\$\\{[A-Za-z_][A-Za-z0-9_]+\\}")
+
+    /** [s] with its LaTeX as plain signs: \frac{3}{4} is 3/4, x^2 is x². Text without any stays as it is, and so does code. */
     fun plain(text: String): String {
+        if ('`' !in text && "${'$'}{" !in text) return converted(text)
+        val held = mutableListOf<String>()
+        val rest = code.replace(text) { held += it.value; "\u0001${held.size - 1}\u0002" }
+        return Regex("\u0001(\\d+)\u0002").replace(converted(rest)) { held[it.groupValues[1].toInt()] }
+    }
+
+    private fun converted(text: String): String {
         // "$2a - 3b$" is maths, and "$5 and $6" is money
         val s = if ('$' !in text) text else text.replace(Regex("\\$(?=[^$\\n]*[A-Za-z])(?![^$\\n]*[A-Za-z]{3})([0-9A-Za-z+\\-*/=×÷().,²³ ]{1,60})\\$"), "$1")
         if (!latex.containsMatchIn(s)) return s

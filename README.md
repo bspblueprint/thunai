@@ -86,7 +86,7 @@ Thunai looks for new versions by itself; you find them in **Settings › About**
 
 **Is sent, only when a question needs it:** a few search words, such as a town, a company, or a city for the gold rate. They go to Wikipedia, Google News, Open-Meteo, Bhavflow, Yahoo Finance, Screener.in, MFapi.in or Frankfurter. The answer shows what was sent. You can switch this off in **Settings › Internet**.
 
-**Your voice:** on a Pixel it stays on the phone. On phones without a speech engine of Google's own, what you say goes to Google while Thunai listens and there is internet, because Google gets more words right. The live chat says so at its top. Switch it off in **Settings › Speech to text**, and Thunai's own hears you, as it does without internet. More in [Google's speech to text](docs/google-speech.md).
+**Your voice:** Google hears English and Thunai's own hears Tamil. On a Pixel your voice stays on the phone. On phones without a speech engine of Google's own, what you say in English goes to Google while Thunai listens and there is internet, because Google gets more words right. The live chat says so at its top. Switch it off in **Settings › Speech to text**, and Thunai's own hears you, as it does without internet. More in [Google's speech to text](docs/google-speech.md).
 
 **Only if you choose it:**
 
@@ -100,7 +100,7 @@ The whole list: [What is sent](docs/what-is-sent.md)
 ## What it can't do yet
 
 - It is a small AI and makes mistakes, mostly on difficult subjects. Check what matters, above all about health, money and law.
-- Prices, weather and news can be asked for only in English. What to invest, and a review of your shares, work in Tamil too.
+- Weather, news and share prices are answered in English. Gold and silver rates, what to invest, and a review of your shares are answered in Tamil too.
 - In spoken Tamil it often gets years and long numbers wrong.
 - It can't read scanned PDFs.
 - It doesn't wake up when you say its name.

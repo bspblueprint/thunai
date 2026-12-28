@@ -112,7 +112,7 @@ internal fun GoogleSection(way: GoogleWay, on: Boolean, packs: Packs?, hears: Bo
     }
     val online = way == GoogleWay.Online
     Section("Who hears you", if (online && on) "With internet, what you say goes to Google while Thunai listens. Without internet, Thunai's own speech to text hears you, and nothing is sent." else null) {
-        PickRow("Google's speech to text", if (online) "Usually gets more words right. Needs internet: your voice goes to Google." else "Usually gets more words right. It works on this phone: your voice stays here.", on, onPick = { onPick(true) })
+        PickRow("Google for English, Thunai for Tamil", if (online) "Google usually gets more English words right. It needs internet: your English goes to Google." else "Google usually gets more English words right. It works on this phone: your voice stays here.", on, onPick = { onPick(true) })
         PickRow("Only Thunai's own", "Always on this phone", !on, onPick = { onPick(false) })
         if (!online && on) {
             val here = packs?.of("en"); val better = packs?.better("en")
@@ -125,8 +125,8 @@ internal fun GoogleSection(way: GoogleWay, on: Boolean, packs: Packs?, hears: Bo
                     if (better != null) TextButton(onClick = onGet, modifier = Modifier.semantics { contentDescription = "Download Google's English" }) { Text("Get it") }
                 }
             }
-            if (packs?.of("ta") == null) InfoRow("Tamil", "Google has no Tamil for this phone itself, so Thunai's own hears it.")
         }
+        if (on) InfoRow("Tamil", if (online) "Thunai's own hears it, on this phone. In the live chat, tap Auto until it shows \u0BA4\u0BAE\u0BBF\u0BB4\u0BCD." else "Thunai's own hears it, on this phone.")
         if (on && last != null) InfoRow("Last time", last)
     }
 }

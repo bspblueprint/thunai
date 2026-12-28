@@ -39,6 +39,20 @@ class Command(val group: Group, val text: String, val what: String, words: Strin
     }
 }
 
+/** The U-Boot symbols command: its address is read from the board each time, so no number may stand in an answer for it. */
+object Relocation {
+    private const val COMMAND = "add-symbol-file u-boot"
+    private val number = Regex("($COMMAND )0x[0-9a-fA-F]+")
+    const val NOTE = "\n\nRun bdinfo in U-Boot first, and put the relocaddr it shows in place of <relocaddr>."
+
+    /** [answer] with no address that the user didn't give in [question], and with where to read it, when the list gave this command. */
+    fun put(answer: String, listed: List<Command>, question: String): String {
+        if (listed.none { it.text.startsWith(COMMAND) } || COMMAND !in answer) return answer
+        val t = if ("0x" in question) answer else number.replace(answer) { it.groupValues[1] + "<relocaddr>" }
+        return if ("bdinfo" in t && "relocaddr" in t.replace("<relocaddr>", "")) t else t.trimEnd() + NOTE
+    }
+}
+
 /** Turns a question into the words that count. */
 internal object Words {
     private val joined = listOf(

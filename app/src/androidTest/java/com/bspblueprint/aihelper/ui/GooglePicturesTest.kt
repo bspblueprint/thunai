@@ -70,7 +70,7 @@ class GooglePicturesTest {
             File(dir, "google-${c.name}-$l${if (t > 1) "-large-text" else ""}.png").outputStream().use { screen.onNodeWithTag("phone").captureToImage().asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
         case = cases[2]; text = 1f; screen.waitForIdle()
-        screen.onNodeWithText("Only Thunai's own").performClick(); screen.onNodeWithText("Google's speech to text").performClick(); screen.onNodeWithContentDescription("Download Google's English").performClick()
+        screen.onNodeWithText("Only Thunai's own").performClick(); screen.onNodeWithText("Google for English, Thunai for Tamil").performClick(); screen.onNodeWithContentDescription("Download Google's English").performClick()
         assertEquals(listOf(false, true, "get"), picked)
     }
 }

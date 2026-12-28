@@ -43,7 +43,11 @@ object TamilTalk {
     /** The same question in the English that the app can look up, for a typed question of [wantsLive]. Null when it names a thing or a town that isn't known here. */
     fun inEnglish(q: String): String? {
         if (Regex("பங்கு|ஷேர்|\\bshares?\\b|\\bstocks?\\b", RegexOption.IGNORE_CASE).containsMatchIn(q)) return (shares.entries.firstOrNull { it.key in q }?.value ?: Regex("[A-Za-z&]{2,}").findAll(q).map { it.value }.firstOrNull { !goods.containsMatchIn(it) && !price.containsMatchIn(it) })?.let { "$it share price" }
-        if (price.containsMatchIn(q)) return priced.firstOrNull { it.first.containsMatchIn(q) }?.second
+        if (price.containsMatchIn(q)) return priced.firstOrNull { it.first.containsMatchIn(q) }?.second?.let { asked ->
+            // gold and silver have a price of their own in each city
+            val town = if (asked.startsWith("gold") || asked.startsWith("silver")) towns.entries.firstOrNull { it.key in q }?.value else null
+            asked + town?.let { " in $it" }.orEmpty()
+        }
         if (!sky.containsMatchIn(q)) return null
         val at = towns.entries.firstOrNull { it.key in q }?.value ?: Regex("[A-Za-z]{4,}").findAll(q).map { it.value }.firstOrNull { !sky.containsMatchIn(it) }
         // a town that isn't in the list must not become the one that was asked about last

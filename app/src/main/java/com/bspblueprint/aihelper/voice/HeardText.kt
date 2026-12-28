@@ -26,6 +26,9 @@ object HeardText {
         r("\\bwhat(?:'?s|s) ?app\\b", "WhatsApp"),
         r("\\b(open|start|launch) what(?:'?s| is) up\\b", "$1 WhatsApp"),
     )
+    /** A sentence about embedded work has no boats in it: "load a kernel module on my boat" is a board. */
+    private val technical = Regex("\\b(?:kernel|modules?|drivers?|device tree|dts|flash(?:ing)?|boot(?:ing|loader)?|u-boot|uart|i2c|spi|gpios?|linux|jtag|rootfs|firmware|serial console|schematic)\\b", RegexOption.IGNORE_CASE)
+    private val boat = Regex("\\b(the|my|a|this|that|your|our|new|target|which|each) boat(s?)\\b", RegexOption.IGNORE_CASE)
     /** Letters said one by one: "G P I O". */
     private val spelled = Regex("\\b[A-Z](?:[ .-][A-Z]\\b\\.?){2,}")
     private val sounds = Regex("\\[[^]]*]|\\([^)]*\\)")
@@ -34,6 +37,7 @@ object HeardText {
         var t = heard.replace(sounds, "").replace(Regex("\\s+"), " ").trim()
         t = spelled.replace(t) { m -> m.value.filter { it.isLetter() } + if (m.value.endsWith(".") && m.range.last == t.lastIndex) "." else "" }
         for ((from, to) in fixes) t = from.replace(t, to)
+        if (technical.containsMatchIn(t)) t = boat.replace(t, "$1 board$2")
         return t
     }
 }

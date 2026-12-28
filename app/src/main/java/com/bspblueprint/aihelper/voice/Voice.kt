@@ -127,6 +127,9 @@ class Hearing(
     /** Ends the recording now; what was said is still turned into text. */
     override fun stop() { stopped = true; going = false }
 
+    /** Ends the recording if nobody has begun to speak, and makes nothing of it. */
+    fun drop() { synchronized(turn) { if (!turn.started) going = false } }
+
     /** The recorded sound from a place on, for Google's engine. */
     private fun piece(from: Int, max: Int): ShortArray = synchronized(turn) {
         val n = minOf(max, size - from).coerceAtLeast(0)

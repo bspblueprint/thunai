@@ -104,6 +104,17 @@ class StockDataTest {
         assertTrue(say(StockFact.Roe, s = s), "A one-time gain or loss is in the profit, so this number says little." in say(StockFact.Roe, s = s))
     }
 
+    /** A negative P/E ratio is explained, and doesn't count as a low one. */
+    @Test fun aLossIsSaidInPlainWords() {
+        val s = StockAnswers.Stock(Companies.of("ITC")[0], StockReader.readHistory(yahoo()), weekly(400.0), StockReader.fundamentals(page.replace(">19.7<", ">-37.4<")))
+        assertEquals(-37.4, s.numbers!!.pe!!, 0.0)
+        assertTrue(say(StockFact.Pe, s = s), say(StockFact.Pe, s = s).startsWith("ITC's P/E ratio is -37.4. A P/E ratio below zero means that the company's business lost money over the last year."))
+        val all = say(StockFact.Everything, s = s)
+        assertTrue(all, "P/E ratio -37.4" in all && "lost money over the last year" in all)
+        assertTrue(StockAnswers.checks(s).none { it.second.startsWith("P/E is") })
+        assertEquals("-37.4 (a loss)", StockAnswers.card(s, india, false)!!.facts.first { it.first == "P/E ratio" }.second)
+    }
+
     @Test fun neverMakesANumberUp() {
         val s = StockAnswers.Stock(Companies.of("ITC")[0], StockReader.readHistory(yahoo()), Prices.NONE, null)
         assertEquals("ITC is at ₹296.50, down 2.44% from the last close. Taken at 3:30 PM, 24 December. I couldn't get ITC's fundamentals just now, so I won't guess.", say(StockFact.Everything, s = s))
