@@ -55,7 +55,8 @@ object Web {
             val said = quotes.map { (i, q) -> if (i == Instrument.Nifty || i == Instrument.BankNifty || i == Instrument.Sensex) MarketAnswers.index(i, q.await(), zone, clock24) else MarketAnswers.plain(i, q.await(), zone, clock24) }
             val gold = inShops?.await()
             val text = (said + listOfNotNull(gold?.text)).joinToString("\n")
-            Found(text, (gold?.from ?: emptyList()) + if (quotes.isEmpty()) emptyList() else listOf("Yahoo Finance"), l.words, direct = text)
+            // Tamil only where the whole answer is about gold and silver
+            Found(text, (gold?.from ?: emptyList()) + if (quotes.isEmpty()) emptyList() else listOf("Yahoo Finance"), l.words, direct = text, tamil = gold?.tamil?.takeIf { quotes.isEmpty() })
         }
         is Lookup.Share -> shares(l, zone, clock24)
         is Lookup.Etfs -> etfs(l, zone, clock24)
@@ -362,11 +363,13 @@ object Web {
             val all = india.await()
             own?.await()?.takeIf { GoldRate.plausible(it, all) } ?: all
         }
-        rate?.let { r -> GoldRate.say(r, l, city).takeIf { it.isNotEmpty() }?.let { return Found(it, listOf(r.source ?: if (r.board) "the jewellers' association of ${r.place}, by Bhavflow (bhavflow.com)" else "Bhavflow (bhavflow.com), CC BY 4.0"), l.words) } }
+        rate?.let { r -> GoldRate.say(r, l, city).takeIf { it.isNotEmpty() }?.let { return Found(it, listOf(r.source ?: if (r.board) "the jewellers' association of ${r.place}, by Bhavflow (bhavflow.com)" else "Bhavflow (bhavflow.com), CC BY 4.0"), l.words, tamil = GoldTamil.say(r, l, city)) } }
         return coroutineScope {
             val rupees = async { price("INR=X") }
-            val said = l.of.map { i -> i to async { price(i.symbol) } }.map { (i, q) -> MarketAnswers.metal(i, q.await(), rupees.await(), zone, clock24, l.grams, l.carat) }
-            Found(said.joinToString("\n"), listOf("Yahoo Finance"), l.words)
+            val prices = l.of.map { i -> i to async { price(i.symbol) } }.map { (i, q) -> i to q.await() }
+            val inr = rupees.await()
+            val said = prices.map { (i, q) -> MarketAnswers.metal(i, q, inr, zone, clock24, l.grams, l.carat) }
+            Found(said.joinToString("\n"), listOf("Yahoo Finance"), l.words, tamil = prices.joinToString("\n") { (i, q) -> MarketAnswers.metalTamil(i, q, inr, zone, clock24, l.grams, l.carat) })
         }
     }
 

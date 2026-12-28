@@ -350,7 +350,7 @@ status	போன்ல எவ்வளவு சார்ஜ் இருக்�
 status	ஸ்டோரேஜ் எவ்வளவு காலியா இருக்கு	app	GB|ஜிபி
 notstatus	How does fast charging work?	model
 notstatus	What is RAM?	app	memory	is used|of 7
-notstatus	Which processor is used in Raspberry Pi 4?	model
+notstatus	Which processor is used in Raspberry Pi 4?	app	Cortex-A72	this phone
 weather	What's the weather today?	app
 weather	weather in Chennai	web
 weather	Will it rain tomorrow in Bangalore?	web
@@ -436,7 +436,7 @@ english	>I set an alarm for 6 every day	model
 english	>Stop practice	app
 english	I want to improve my English speaking	app
 translate	Translate to Tamil: Where is the railway station?	model
-translate	How do you say good morning in Tamil	model
+translate	How do you say good morning in Tamil	app	காலை வணக்கம்
 translate	what is the Tamil word for umbrella	model
 translate	translate this to English: நான் நாளை வருகிறேன்	model
 translate	Translate to Tamil: Please set an alarm for 6 AM	model

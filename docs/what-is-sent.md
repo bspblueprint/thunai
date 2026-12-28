@@ -6,7 +6,7 @@ The AI runs on the phone, and no cloud AI is used. When the phone is online, Thu
 
 Chats, notes, photos, your lists, your contacts and what is in your calendar never leave the phone. A task that you ask for goes into your calendar, which your phone may sync with Google.
 
-**Your voice** stays on a phone that has Google's speech engine on it, such as a Pixel, and on every phone without internet. On others with the Google app, what you say goes to Google while Thunai listens, until you pick "Only Thunai's own" in Settings › Speech to text. See [Google's speech to text](google-speech.md).
+**Your voice** stays on a phone that has Google's speech engine on it, such as a Pixel, and on every phone without internet. On others with the Google app, what you say in English goes to Google while Thunai listens (not while the live chat is set to தமிழ்), until you pick "Only Thunai's own" in Settings › Speech to text. See [Google's speech to text](google-speech.md).
 
 If you pick a Tamil voice marked "Needs internet" (see [The voice](voice.md#the-voice)), the Tamil it reads aloud goes to its maker. Nothing else that is read aloud is sent.
 

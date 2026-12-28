@@ -12,6 +12,8 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bspblueprint.aihelper.commands.CommandList
+import com.bspblueprint.aihelper.commands.Boards
+import com.bspblueprint.aihelper.commands.Relocation
 import com.bspblueprint.aihelper.commands.Terms
 import com.bspblueprint.aihelper.agent.Agent
 import com.bspblueprint.aihelper.agent.Claims
@@ -76,6 +78,7 @@ import com.bspblueprint.aihelper.phone.PhoneNow
 import com.bspblueprint.aihelper.phone.CpuTest
 import com.bspblueprint.aihelper.phone.ProcessorTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
+import com.bspblueprint.aihelper.phone.TamilPhrases
 import com.bspblueprint.aihelper.phone.TamilTalk
 import com.bspblueprint.aihelper.phone.WorldTime
 import com.bspblueprint.aihelper.ui.Bubble
@@ -111,6 +114,7 @@ import com.bspblueprint.aihelper.voice.WhoHeard
 import com.bspblueprint.aihelper.voice.VoicePack
 import com.bspblueprint.aihelper.voice.WhichTongue
 import com.bspblueprint.aihelper.web.Found
+import com.bspblueprint.aihelper.web.Instrument
 import com.bspblueprint.aihelper.web.Look
 import com.bspblueprint.aihelper.web.Lookup
 import com.bspblueprint.aihelper.web.Screen
@@ -876,6 +880,8 @@ class Hub(private val app: Application) {
         val asked = clockAsked != null
         if (!asked && tellDay(q, aloud) || setClock(q, aloud) || asked && tellDay(q, aloud)) return true
         // "correct this sentence: open the YouTube" is about the sentence
+        // a set phrase is said as people say it, and not as the model would put it together
+        TamilPhrases.answer(q)?.let { whichApp = null; whichTown = false; reply(q, it, aloud); return true }
         if (WebQuestion.isWriting(q) || Prompt.wantsTamil(q)) { whichApp = null; whichTown = false; return false }
         if (aboutPhone(q, aloud)) return true
         if (aboutProcessor(q, aloud)) return true
@@ -900,6 +906,7 @@ class Hub(private val app: Application) {
         Honest.answer(q)?.let { reply(q, it, aloud); return true }
         // what a short form stands for, and the time in other cities: the model makes both up
         Terms.answer(q)?.let { reply(q, it, aloud); return true }
+        Boards.answer(q)?.let { reply(q, it, aloud); return true }
         WorldTime.answer(q, System.currentTimeMillis(), java.util.TimeZone.getDefault())?.let { reply(q, it, aloud); return true }
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
         // "Where did I keep the umbrella?" isn't about the weather
@@ -1194,7 +1201,12 @@ class Hub(private val app: Application) {
         TamilTalk.clock(q, withContext(Dispatchers.IO) { phone.now() })?.let { reply(q, it, aloud); return true }
         TamilTalk.app(q)?.let { if (openApp("open $it", aloud, said = q)) return true }
         if (act(q, aloud)) return true
-        if (TamilTalk.wantsLive(q)) { reply(q, TamilTalk.NOT_LIVE, aloud); return true }
+        if (TamilTalk.wantsLive(q)) {
+            // gold and silver can be told in Tamil, the other live numbers only in English
+            val metal = (TamilTalk.inEnglish(q)?.let { WebQuestion.of(it) } as? Lookup.Prices)?.takeIf { l -> l.of.all { it == Instrument.Gold || it == Instrument.Silver } }
+            if (metal != null) live(q, metal, aloud) else reply(q, TamilTalk.NOT_LIVE, aloud)
+            return true
+        }
         return false
     }
 
@@ -1467,6 +1479,8 @@ class Hub(private val app: Application) {
                 return it to true
             }
             if (r.done) reply.sent = written.toString()
+            // the list's U-Boot symbols command has a place for the address: no number may stand there, and the answer says where to read it
+            if (r.done) { val whole = written.toString(); val put = Relocation.put(whole, listed, q); if (put != whole) { if (put.endsWith(Relocation.NOTE)) onPiece?.invoke(Relocation.NOTE); written.clear(); written.append(put) } }
             // signs that models write for a printer are made readable
             if (r.done) { val whole = written.toString(); val shape = if (ofPhoto) shaped(whole) else MathText.plain(whole); if (shape != whole) { written.clear(); written.append(shape); reply.maths = true } }
             reply.text = written.toString().trim().ifEmpty {
@@ -1968,7 +1982,11 @@ class Hub(private val app: Application) {
     fun nextSpeaks() {
         speaks = speaks.next; store.speaks = speaks.id; silences = 0
         // Google's app is told the language before it listens, so it begins again
-        if (callOn && hearsOnline) { if (callPhase == CallPhase.Listening) hearing?.stop() } else if (callOn && speaks != Speaks.English) loadTamil()
+        if (callOn && hearsOnline) { if (callPhase == CallPhase.Listening) hearing?.stop() }
+        else if (callOn) {
+            // from Tamil to English: Google's hears it, so Thunai's own stops waiting for the words
+            if (callPhase == CallPhase.Listening && wouldHearOnline()) (hearing as? Hearing)?.drop() else if (speaks != Speaks.English) loadTamil()
+        }
     }
 
     private val tamilDir get() = File(voiceDir, TamilFiles.KEY).apply { mkdirs() }
@@ -2444,14 +2462,18 @@ class Hub(private val app: Application) {
     var heardBy by mutableStateOf<String?>(null); private set
     private fun heard(byGoogle: Boolean, words: String, failed: Int?) {
         val why = failed?.let(GoogleSpeech::why) ?: google.failure.takeIf { google.rests }
-        heardBy = WhoHeard.say(google.way, useGoogle, byGoogle, WhichTongue.isTamil(words), google.refused, why, phone.network() != null, silences >= MAX_SILENCES)
+        heardBy = WhoHeard.say(google.way, useGoogle, byGoogle, tamilPicked || WhichTongue.isTamil(words), google.refused, why, phone.network() != null, silences >= MAX_SILENCES)
     }
     /** The internet broke off before the words had come. */
     var sayAgain by mutableStateOf(false); private set
     /** How often in a row nothing was said to Google's app. Each time it stops listening after some seconds, and most versions make a sound when they begin again. */
     private var silences = 0
-    /** Whether the next words go to Google: only on a phone without an engine of its own, when there is internet. */
-    fun wouldHearOnline() = useGoogle && google.way == GoogleWay.Online && !google.rests && silences < MAX_SILENCES && phone.network() != null
+    /** Tamil is picked in the live chat and can be heard: Thunai's own hears it, never Google's. */
+    private val tamilPicked get() = tamilReady && speaks == Speaks.Tamil
+    /** Whether Google's app can hear English now: only on a phone without an engine of its own, when there is internet. */
+    private val online get() = useGoogle && google.way == GoogleWay.Online && !google.rests && silences < MAX_SILENCES && phone.network() != null
+    /** Whether the next words of the live chat go to Google. */
+    fun wouldHearOnline() = online && !tamilPicked
 
     /** Whether the voice goes to Google when there is internet. */
     val sendsVoice get() = useGoogle && google.way == GoogleWay.Online
@@ -2472,8 +2494,9 @@ class Hub(private val app: Application) {
         listening = true
         var before = ""
         var broke: Int? = null
-        if (firstSound == null && wouldHearOnline()) {
-            val g = google.byApp(if (speaks == Speaks.Tamil) "ta-IN" else "en-IN")
+        // Google's hears English only. The microphone in the chat hears nothing else, whatever the live chat is set to
+        if (firstSound == null && speaks != Speaks.Tamil && online) {
+            val g = google.byApp("en-IN")
             hearing = g; hearsOnline = true
             var lost: Came.Broke? = null
             try {
@@ -2497,10 +2520,9 @@ class Hub(private val app: Application) {
         while (listener == null && voice == VoiceState.Loading) delay(30)
         val l = listener ?: run { listening = false; return before }
         if (speaks != null && speaks != Speaks.English) loadTamil()
-        val tag = if (useGoogle && google.way == GoogleWay.OnPhone && !google.rests) google.tag(if (speaks == Speaks.Tamil) "ta" else "en") else null
+        val tag = if (speaks != Speaks.Tamil && useGoogle && google.way == GoogleWay.OnPhone && !google.rests) google.tag("en") else null
         // it changes with the button while someone speaks, but not away from what Google's engine was told
-        val ears: Ears = if (speaks == null) l else if (speaks == Speaks.Tamil && tag != null) ownEars(l) { Speaks.Tamil }.let { own -> object : Ears by own { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (left) null else own.hear(sound, pause) } }
-            else ownEars(l) { if (tag != null) speaks else if (tamilReady) this.speaks else Speaks.English }
+        val ears: Ears = if (speaks == null) l else ownEars(l) { if (tag != null) speaks else if (tamilReady) this.speaks else Speaks.English }
         val names = appNames; if (tag != null) lookUpApps()
         // what the recording's own threads report about a question that is over must not show for the next one
         val h = try { Hearing(ears, firstSound?.also { firstSound = null } ?: sound(), maxSeconds, tag?.let { t -> { piece -> google.follow(t, names, piece) } }, ::likeliest, if (before.isEmpty()) maxSeconds else 3) } catch (e: Exception) { Log.w("AiHelper", "microphone", e); listening = false; return before }

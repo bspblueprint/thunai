@@ -126,4 +126,15 @@ object MarketAnswers {
         return "${i.label} is about ${if (prices.size == 1) prices[0] else prices.dropLast(1).joinToString(", ") + " and " + prices.last()}${if (gold) " (${carat ?: 24} carat)" else ""}${change(q)}. I couldn't get the jewellers' rate just now. This is the international price ($${number(q.price, false)} an ounce) in rupees; shops in India charge more, for duty and GST. " +
             "Taken at ${taken(q.time, zone, clock24)}."
     }
+
+    /** [metal] in Tamil. */
+    fun metalTamil(i: Instrument, q: Quote, rupees: Quote, zone: TimeZone, clock24: Boolean, grams: List<Double> = emptyList(), carat: Int? = null): String {
+        val gold = i == Instrument.Gold
+        val prices = grams.ifEmpty { listOf(if (gold) 10.0 else 1000.0) }.joinToString(", ") { g ->
+            val inr = q.price * rupees.price / 31.1035 * g * (if (gold) (carat ?: 24) / 24.0 else 1.0)
+            "${GoldTamil.weight(g, gold)} ₹${number(inr, true, if (inr < 1000) 2 else 0)}"
+        }
+        return "${if (gold) "${carat ?: 24} கேரட் தங்கம்" else "வெள்ளி"}, சுமார்: $prices. நகைக்கடை விலை இப்போது கிடைக்கவில்லை. இது சர்வதேச விலையை ரூபாயில் மாற்றியது; இந்தியக் கடைகளில் வரிகளால் விலை அதிகம் இருக்கும். " +
+            "விலை எடுத்த நேரம்: ${taken(q.time, zone, clock24)}."
+    }
 }

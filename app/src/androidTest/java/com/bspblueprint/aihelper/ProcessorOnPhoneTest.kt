@@ -59,8 +59,8 @@ class ProcessorOnPhoneTest {
         val test = h.messages.last().text; Log.i("AiHelperTest", "processor: $test")
         assertTrue(test, Regex("all \\d+ together [0-9.]+ billion").containsMatchIn(test) && Regex("ran at [0-9.]+ GHz").containsMatchIn(test)); assertFalse(h.testingCpu)
 
-        // another processor is a question for the model, which gets none of these facts
-        ask(h, "How many cores does the Raspberry Pi 5 have?").let { a -> assertTrue(a.model.isNotEmpty()); assertFalse(a.text, "This phone" in a.text) }
+        // another processor is answered from what the app knows of it, and gets none of these facts
+        ask(h, "How many cores does the Raspberry Pi 5 have?").let { a -> assertTrue(a.text, "4 cores" in a.text); assertFalse(a.text, "This phone" in a.text) }
         assertFalse("This phone's processor" in h.messages[h.messages.size - 2].sent.orEmpty())
         ask(h, "Is the processor in my phone good for large games?").let { assertTrue(it.model.isNotEmpty()) }
         assertTrue(h.messages[h.messages.size - 2].sent, "This phone's processor is" in h.messages[h.messages.size - 2].sent.orEmpty())

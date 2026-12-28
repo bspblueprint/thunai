@@ -39,7 +39,7 @@ GDB: gdbserver --attach :2345 1234	How do I attach GDB to a running process on a
 GDB: gdbserver --attach :2345 1234	board ல running process ku gdb epdi attach pannuvathu
 GDB: kgdboc=ttyS0,115200 kgdbwait	How do I debug the kernel with KGDB
 GDB: lx-symbols	How do I load the symbols of a kernel module in GDB
-GDB: add-symbol-file u-boot 0x7ff50000	How do I load the symbols of U-Boot in GDB after relocation?
+GDB: add-symbol-file u-boot <relocaddr>	How do I load the symbols of U-Boot in GDB after relocation?
 GDB: break main.c:42	How do I set a breakpoint at a line
 GDB: break main.c:42 if count == 10	How do I set a conditional breakpoint
 GDB: info registers	Which gdb command shows the registers

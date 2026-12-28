@@ -198,6 +198,7 @@ object StockAnswers {
     internal fun pc(v: Double) = (if (abs(v) >= 10) String.format(Locale.ENGLISH, "%.1f", v).removeSuffix(".0") else String.format(Locale.ENGLISH, "%.2f", v).trimEnd('0').trimEnd('.')) + "%"
     private fun crore(v: Double) = if (v >= 100_000) "₹${String.format(Locale.ENGLISH, "%.2f", v / 100_000)} lakh crore" else if (v < 0) "-₹${n(-v, 0)} crore" else "₹${n(v, 0)} crore"
     internal const val ONE_OFF = "A one-time gain or loss is in the profit"
+    internal const val BELOW_ZERO = "A P/E ratio below zero means that the company's business lost money over the last year. There is then no profit to compare the price with, so it doesn't make the share cheap."
     private fun rupees(v: Double, s: Stock) = if (s.company.index) n(v) else MarketAnswers.sign(s.currency) + n(v)
 
     /** The usual questions about a business, answered from its numbers with common rules of thumb. A question whose number is missing is left out. */
@@ -215,7 +216,7 @@ object StockAnswers {
         if (!f.lender) check(f.debtToEquity, { it <= 0.5 }) { v, _ -> if (v < 0.01) "Almost no debt" else "Debt is ${String.format(Locale.ENGLISH, "%.2f", v)} times the owners' money (good up to 0.5)" }
         if (!f.lender) check(f.cover?.takeIf { (f.debtToEquity ?: 0.0) >= 0.01 }, { it >= 3 }) { v, _ -> "Profit covers the interest ${if (v > 99) "more than 99" else short(v)} times (good from 3)" }
         val pe = f.pe; val usual = s.usualPe
-        if (pe != null && usual != null) out += (pe <= usual) to "P/E is ${short(pe)}; about ${short(usual)} was usual over 5 years"
+        if (pe != null && pe > 0 && usual != null) out += (pe <= usual) to "P/E is ${short(pe)}; about ${short(usual)} was usual over 5 years"
         check(f.pledged, { it < 5 }) { v, _ -> "The promoters have pledged ${pc(v)} of their shares" }
         check(f.promoterChange?.takeIf { abs(it) >= 1 }, { it > 0 }) { v, up -> "The promoters' share ${if (up) "rose" else "fell"} by ${pc(abs(v))} in a year" }
         return out
@@ -227,7 +228,7 @@ object StockAnswers {
         val facts = mutableListOf<Pair<String, String>>()
         fun fact(name: String, v: String?) { if (v != null) facts += name to v }
         val year = s.history?.prices?.takeIf { it.size > 200 }
-        fact("P/E ratio", f?.pe?.let(::short)); fact("Usual P/E, 5 years", s.usualPe?.let { "about " + short(it) })
+        fact("P/E ratio", f?.pe?.let { short(it) + if (it < 0) " (a loss)" else "" }); fact("Usual P/E, 5 years", s.usualPe?.let { "about " + short(it) })
         fact("Market value", f?.cap?.let(::crore)); fact("P/B ratio", f?.pb?.let(::short))
         fact("Return on equity", f?.roe?.let(::pc)); fact("Return on capital", f?.roce?.let(::pc))
         fact("Profit per share", f?.epsNow?.let { (if (it < 0) "-₹" else "₹") + n(abs(it)) }); fact("Book value per share", f?.book?.let { "₹" + short(it) })
@@ -258,7 +259,7 @@ object StockAnswers {
         val out = asked.flatMap { a ->
             when (a) {
                 StockFact.Price -> listOf(or(price(s, zone, clock24), "price") { it })
-                StockFact.Pe -> listOf(or(f?.pe, "P/E ratio") { "$whose P/E ratio is ${short(it)}: the price is ${short(it)} times the profit of a year." }, s.usualPe?.let { "About ${short(it)} was usual over the last 5 years." })
+                StockFact.Pe -> listOf(or(f?.pe, "P/E ratio") { if (it < 0) "$whose P/E ratio is ${short(it)}. $BELOW_ZERO" else "$whose P/E ratio is ${short(it)}: the price is ${short(it)} times the profit of a year." }, s.usualPe?.let { "About ${short(it)} was usual over the last 5 years." })
                 StockFact.Book -> listOf(or(f?.pb, "price to book ratio") { pb -> "$whose price is ${short(pb)} times its book value" + (f?.book?.let { " of ₹${short(it)} a share" } ?: "") + "." })
                 StockFact.MarketCap -> listOf(or(f?.cap, "market value") { "$whose market value is ${crore(it)}." })
                 StockFact.YearRange -> listOf(or(f?.high, "52-week high and low") { h -> "In the last 52 weeks, ${s.name} was between ${if (s.company.index) "" else "₹"}${short(f?.low ?: 0.0)} and ${if (s.company.index) "" else "₹"}${short(h)}." })
@@ -290,6 +291,7 @@ object StockAnswers {
             price(s, zone, clock24),
             if (advice) PlanAnswers.about(s) else null,
             if (main.isEmpty()) null else main.joinToString(", ").replaceFirstChar { it.uppercase() } + ".",
+            if ((f?.pe ?: 0.0) < 0) BELOW_ZERO else null,
             if (c.size < 3) null else "${c.count { it.first }} of ${c.size} common checks look good." + (c.filter { !it.first }.takeIf { it.isNotEmpty() }?.let { l -> " To watch: " + l.take(2).joinToString("; ") { it.second.substringBefore(" (").replaceFirstChar { ch -> if (it.second.startsWith("P/E")) ch else ch.lowercaseChar() } } + "." } ?: ""),
             if (f != null) "The chart and the details are on the screen." else null,
         )

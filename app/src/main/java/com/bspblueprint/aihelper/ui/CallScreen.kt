@@ -103,7 +103,7 @@ internal fun HearsNote(hub: Hub) {
     val small = MaterialTheme.typography.bodySmall
     if (hub.sayAgain) Text(SAY_AGAIN, style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
     // it has to know the language before it listens
-    else if (hub.hearsOnline && hub.tamilReady && hub.speaks == Speaks.Auto) Text("Google hears English now. To speak Tamil, tap Auto.", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+    else if (hub.hearsOnline && hub.tamilReady && hub.speaks == Speaks.Auto) Text("Google hears English now. For Tamil, tap Auto once.", style = small, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
 }
 
 /** On a phone where Google's English can be had and isn't there yet: it is what keeps Google's from hearing. */
