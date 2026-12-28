@@ -37,7 +37,11 @@ Money that is needed within three years gets no shares, but the advice to use a 
 
 **Where the numbers come from.** Without an account: the public pages of 27 well-known companies at Screener.in for the first answer, and more each time that you ask for others, 82 in all, listed by industry in `Sector`. When Screener.in wants it slower, Thunai waits a little and goes on with the companies that it got; the answer says how many those were. That list is where the search begins, not a list of good shares; change it there.
 
-**With your Tickertape account** (Settings › Shares) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password; [Signing in](sign-in.md) says how it finishes while the browser is in front. The amount that you want to invest is sent there as the highest price of one share to search for; see [What is sent](what-is-sent.md). It asks for the scope `market_data`, and for `portfolio` only if you choose "with my stocks"; never for `trade`. `Tickertape.READS` and `Tickertape.MINE` in the code are the whole list of tools it can call: fourteen, and all of them only read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
+**With your Tickertape account** (Settings › Shares) the 500 biggest companies are searched, over the [server that Tickertape runs for AI apps](https://www.tickertape.in/mcp). You sign in on Tickertape's own page in your browser (OAuth 2.1 with PKCE), so Thunai never sees a password; [Signing in](sign-in.md) says how it finishes while the browser is in front. The amount that you want to invest is sent there as the highest price of one share to search for; see [What is sent](what-is-sent.md). It asks for the scope `market_data`, and for `portfolio` only if you choose "with my stocks"; never for `trade`. `Tickertape.READS` and `Tickertape.MINE` in the code are the whole list of tools it can call: seventeen, and all of them only read. The key is kept on the phone, locked by Android's key store, and is never logged. If Tickertape doesn't answer, Screener.in is used and the answer says so. The unit tests sign in at a small server of their own; no test signs in at the real one.
+
+## Comparing companies
+
+"Compare ITC and HUL" or "which is better, TCS or Infosys?" sets two or three companies side by side in a table: price, market cap, P/E and the usual P/E, P/B, returns on equity and capital, debt, dividend yield, growth, the price change of a year, pledged shares and the checks passed. A sentence above says who is ahead on what (`web/Compare.kt`). The numbers are the same as for one company, so this works without an account too.
 
 ## Sorting and filtering shares
 
@@ -54,7 +58,10 @@ This needs your Tickertape account. `web/Screen.kt` understands the question by 
 | "Stocks where FII are buying" | also mutual funds and promoters, over 6 months |
 | "Sort by dividend", "only IT", "with ROE above 20", "show more" | changes the list before |
 | "Explain the first one" | that company's figures, scorecard, checklist and red flags |
-| "Scorecard of ITC", "peers of Infosys", "ITC dividend history", "Infosys filings" | one company |
+| "Scorecard of ITC", "ITC dividend history", "Infosys filings" | one company |
+| "Peers of Infosys", "compare ITC with its peers" | the company and those of its trade in a table |
+| "PE under 15 in FMCG", "list the IT sector with PE under 25 and ROE above 20" | the word "stocks" isn't needed when a trade and a number for a ratio are said |
+| "IT stocks by ROE as a table", or "show it in a table" after a list | the list as a table too |
 
 With **your stocks** ("Connect, with my stocks"):
 
@@ -65,8 +72,13 @@ With **your stocks** ("Connect, with my stocks"):
 | "Sort my watchlist by dividend" | your Tickertape watchlists |
 | "Show my saved screens", "run my value screen" | the screens that you saved on Tickertape |
 | "Red flags in my stocks", "how diversified are my stocks", "sector split of my portfolio" | Tickertape's own answers |
+| "What's the forecast for my portfolio?" | Tickertape's forecast for each share and for all of them, in a table |
+| "Which of my stocks are underperforming?" | those below what you paid, and those behind the NIFTY 50 over the last year |
+| "How concentrated is my portfolio?" | how much sits in the biggest holdings and industries, in a table (`web/Insights.kt`) |
 
 **A filter for each group of trades** gives a table: "Nifty 50 stocks with P/E under 15 for FMCG, IT, pharma and consumer, and P/B under 1 for finance", or in short "apply the fundamental filters to Nifty 50", which means just those. It shows who passes, and in a trade where none does, the company that comes nearest.
+
+**When nothing passes** any other list, the companies that come closest are shown: for each filter, those that pass the other filters and miss this one by the least.
 
 **What can be sorted by:** price, market cap, P/E (also the industry's), P/B, price to sales, EV/EBITDA, dividend yield and growth, ROE, ROCE, return on assets, margins, debt to equity, current ratio, interest cover, sales and profit (and their growth), cash flows, returns from a day to 5 years, distance from the 52-week high and low, beta, volatility, RSI, traded shares, promoter, mutual fund, foreign and domestic holding (and pledges), and analysts' ratings and targets. Tickertape's screener has more, mostly for trading in futures and options; they can be added to `Metric`.
 

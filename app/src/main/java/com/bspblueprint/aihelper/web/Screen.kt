@@ -171,6 +171,8 @@ internal data class Screen(
     val saved: String = "",
     /** Filters that differ by trade. With these the answer is a table, and the other filters aren't used. */
     val rules: List<Rule> = emptyList(),
+    /** A table was asked for, so the list is drawn as one too. */
+    val table: Boolean = false,
 ) : Lookup {
     /** What is sent: the filters, never the question. */
     override val words get() = when (source) {
@@ -203,6 +205,12 @@ internal object ScreenQuestion {
     /** Only reading is done, and these ask for something else. */
     private val never = r("\\b(?:add|remove|delete|create|place|order|sell my|cancel|mutual funds? (?:with|by|sorted)|etfs?|us stocks?|american|crypto\\w*|bitcoin|kernel|driver|in stock|out of stock|news|headlines|remind|remember|alarm|timer)\\b|^(?:please )?(?:open|note|save|set|launch)\\b")
     private val meaning = r("\\bwhat (?:does|do)\\b.*\\bmeans?\\b|\\bfull form\\b|\\bstands? for\\b|\\b(?:what (?:is|are|does) (?:a |an |the )?(?:pe|p/e|pb|roe|roce|eps|dividend|market ?cap|debt|beta|rsi|stock|share)\\b(?! of)|meaning|definition|define|difference between|how (?:is|are|do|does|to)\\b.*\\b(?:calculated?|work|mean))")
+
+    private val inTable = r("\\btab(?:le|ular)\\b")
+    /** Figures that only shares have, so that a number for one of them says what is meant. */
+    private val ofShares = setOf(Metric.Pe, Metric.Pb, Metric.Ps, Metric.EvEbitda, Metric.Roe, Metric.Roe5, Metric.Roce, Metric.Dividend, Metric.Debt, Metric.Cap, Metric.Pledge, Metric.Promoter)
+    /** A question that asks for an opinion or a reason, not for a list. */
+    private val judged = r("^(?:is|are|should|why|does|do|can|how|explain)\\b")
 
     private val mine = r("\\b(?:my|our) (?:(?!screen|saved|watch)[\\p{L}-]+ ){0,2}(?:stocks|shares|holdings|portfolio|gainers|losers)\\b|\\b(?:stocks|shares|companies) (?:that )?i (?:already )?(?:own|hold|have)\\b")
     private val watch = r("\\bwatch ?lists?\\b")
@@ -422,16 +430,19 @@ internal object ScreenQuestion {
         val q = clean(question)
         if (q.length !in 6..200 || '\n' in q || "://" in q || never.containsMatchIn(q) || meaning.containsMatchIn(q)) return null
         val isSaved = saved.containsMatchIn(q)
-        if (!isSaved && !stocks.containsMatchIn(q) && !mine.containsMatchIn(q)) return null
+        // "PE under 15 in FMCG" says no "stocks": a trade and a number for a named figure are enough
+        if (!isSaved && !stocks.containsMatchIn(q) && !mine.containsMatchIn(q) &&
+            (judged.containsMatchIn(q) || read(q, false).let { f -> f.trades.isEmpty() || f.conditions.none { it.metric in ofShares } })) return null
         // a question about one company is answered elsewhere
         if (Companies.inside(q).any { m -> m.of.none { it.index } }) return null
         val source = when { isSaved -> Source.Saved; watch.containsMatchIn(q) -> Source.Watchlist; mine.containsMatchIn(q) -> Source.Mine; else -> Source.Market }
         val f = read(q, source == Source.Mine)
         val cue = f.sort != null || f.conditions.isNotEmpty()
+        val table = inTable.containsMatchIn(q)
         val listed = r("\\b(?:list|show|screen|filter|give|find|which|what|get|fetch|see)\\b").containsMatchIn(q) || r("^(?!(?:only|just|and|also|then|what|how|my) )(?:the )?(?:[\\p{L}&/-]+ ){0,4}(?:stocks|shares|companies)$").matches(q)
         val scoped = f.trades.isNotEmpty() || f.cap != null || f.universe != null
         when (source) {
-            Source.Saved -> return Screen(Source.Saved, conditions = f.conditions, sort = f.sort, ascending = f.ascending, count = f.count ?: Screen.SHOWN, saved = savedName(q))
+            Source.Saved -> return Screen(Source.Saved, conditions = f.conditions, sort = f.sort, ascending = f.ascending, count = f.count ?: Screen.SHOWN, saved = savedName(q), table = table)
             Source.Mine -> if (!cue && f.trades.isEmpty() && f.cap == null) return null
             Source.Watchlist -> Unit
             Source.Market -> {
@@ -441,7 +452,7 @@ internal object ScreenQuestion {
                 if (r("\\binvest\\w*\\b").containsMatchIn(q) && InvestQuestion.amount(q) != null && f.conditions.isEmpty()) return null
             }
         }
-        return Screen(source, f.universe, f.trades, f.cap, f.conditions, f.sort, f.ascending, f.count ?: Screen.SHOWN)
+        return Screen(source, f.universe, f.trades, f.cap, f.conditions, f.sort, f.ascending, f.count ?: Screen.SHOWN, table = table)
     }
 
     private fun savedName(q: String) = q.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() && it !in setOf("run", "my", "the", "a", "saved", "screen", "screens", "screener", "screeners", "tickertape", "stock", "stocks", "show", "me", "list", "open", "please", "from", "in", "on", "of", "what", "are", "by") }.joinToString(" ")
@@ -457,18 +468,28 @@ internal object ScreenQuestion {
         val f = read(q, before.source == Source.Mine)
         // "lowest first" alone turns the order round
         val turns = anyLow.containsMatchIn(q) || anyHigh.containsMatchIn(q)
-        if (f.sort == null && f.conditions.isEmpty() && f.trades.isEmpty() && f.cap == null && f.universe == null && f.count == null && !f.more && !turns) return null
-        if (f.rest.split(Regex("[^\\p{L}\\p{M}\\p{N}']+")).any { it.isNotEmpty() && it.lowercase() !in around }) return null
+        // "show it in a table"
+        val table = inTable.containsMatchIn(q)
+        if (f.sort == null && f.conditions.isEmpty() && f.trades.isEmpty() && f.cap == null && f.universe == null && f.count == null && !f.more && !turns && !table) return null
+        if (f.rest.split(Regex("[^\\p{L}\\p{M}\\p{N}']+")).any { it.isNotEmpty() && it.lowercase() !in around && !(table && it.lowercase() in setOf("table", "tabular", "format", "form", "put", "make", "as")) }) return null
         val changed = f.sort != null || f.conditions.isNotEmpty() || f.trades.isNotEmpty() || f.cap != null || f.universe != null
         val turned = if (f.sort == null && turns) before.by to anyLow.containsMatchIn(q) else null
-        if (!changed && turned == null && !f.more && f.count == null) return null
+        if (!changed && turned == null && !f.more && f.count == null && !table) return null
         return before.copy(
             universe = f.universe ?: before.universe, trades = f.trades.ifEmpty { before.trades }, cap = f.cap ?: before.cap,
             conditions = before.conditions.filter { old -> f.conditions.none { it.metric == old.metric } } + f.conditions,
             sort = f.sort ?: turned?.first ?: before.sort, ascending = if (f.sort != null) f.ascending else turned?.second ?: before.ascending,
-            count = f.count ?: before.count, page = if (f.more && !changed) before.page + 1 else 0,
+            count = f.count ?: before.count, page = if (f.more && !changed) before.page + 1 else if (table && !changed && f.count == null) before.page else 0, table = table || before.table,
         )
     }
+
+    /** Whether [question] asks for nothing but the list as a table. */
+    fun onlyTable(question: String): Boolean {
+        val q = clean(question)
+        return inTable.containsMatchIn(q) && read(q, false).let { f -> f.sort == null && f.conditions.isEmpty() && f.trades.isEmpty() && f.cap == null && f.universe == null && f.count == null && !f.more }
+    }
+    /** Whether the last of the [earlier] questions was about a list, so that "it" can be that list. */
+    fun justListed(earlier: List<String>): Boolean = earlier.lastOrNull()?.let { of(it) != null || followUp(it, before(earlier.dropLast(1))) != null } == true
 
     /** The list that the last of the [earlier] questions was about. Another question about money ends it. */
     fun before(earlier: List<String>): Screen? = earlier.takeLast(8).fold(null as Screen?) { b, q ->
