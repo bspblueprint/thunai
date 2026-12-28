@@ -27,6 +27,7 @@ import com.bspblueprint.aihelper.daily.DayTalk
 import com.bspblueprint.aihelper.daily.ListTalk
 import com.bspblueprint.aihelper.daily.PhoneTalk
 import com.bspblueprint.aihelper.daily.Skills
+import com.bspblueprint.aihelper.daily.TableTalk
 import com.bspblueprint.aihelper.daily.Unfinished
 import com.bspblueprint.aihelper.english.Check
 import com.bspblueprint.aihelper.english.Practice
@@ -874,6 +875,8 @@ class Hub(private val app: Application) {
         val tickerAsked = if (WebQuestion.isWriting(q)) null else ScreenAnswers.pointedAt(q, messages.lastOrNull { it.role == "assistant" }?.text) ?: WebQuestion.of(q, asked())?.takeIf { it is Screen || it is Look || it is Yours }
         if (tickerAsked != null) { live(q, tickerAsked, aloud); return true }
         if (remember(q, aloud)) return true
+        // a loan month by month and other tables of figures, before anything can take a part of the question
+        if (tables(q, aloud)) return true
         // two requests in one: both must be ones that the app knows
         // "how much battery and how much RAM is left" is one question
         if (Jobs.mayBe(q) && StatusTalk.asks(q, phone.names).isEmpty() && clockAsked?.takeIf { it.asked == messages.lastOrNull()?.text } == null && !WebQuestion.isWriting(q)) {
@@ -898,7 +901,7 @@ class Hub(private val app: Application) {
         // a sum whose numbers are all in the question
         val sum = Sums.direct(q) ?: Order.answer(q)
         // a maths problem of a common kind, explained step by step
-        if (sum == null || Tutor.wantsSteps(q)) withContext(Dispatchers.Default) { Tutor.solve(q) }?.let { reply(q, it.text(), aloud, maths = true, says = if (callOn) it.aloud() else null); return true }
+        if ((sum == null || Tutor.wantsSteps(q)) && !TableTalk.wanted(q)) withContext(Dispatchers.Default) { Tutor.solve(q) }?.let { reply(q, it.text(), aloud, maths = true, says = if (callOn) it.aloud() else null); return true }
         if (sum != null) { reply(q, sum, aloud); return true }
         if (openApp(TamilTalk.app(q)?.let { "open $it app" } ?: q, aloud, said = q)) return true
         // before the notes: "Which of my stocks should I check?" asks for no note
@@ -927,6 +930,32 @@ class Hub(private val app: Application) {
             reply(q, "You haven't added any files yet. Add them under Notes in the side menu, and I can answer from them.", aloud); return true
         }
         return noSuchNote(q, aloud)
+    }
+
+    /** A loan that a table was asked for, with the question for what it lacks, and the loan behind the last table. Each counts only right after its answer. */
+    private var tableAsked: Pair<String, TableTalk.Loan>? = null
+    private var tabled: Pair<String, TableTalk.Loan>? = null
+
+    /** A calculation that is shown as a table, see TableTalk. */
+    private suspend fun tables(q: String, aloud: Boolean): Boolean {
+        val last = messages.lastOrNull()
+        val open = tableAsked?.takeIf { it.first == last?.text }?.second
+        val behind = tabled?.takeIf { it.first == last?.text }?.second ?: daily.loanBehind(last?.text)?.let { TableTalk.Loan(it.amount, it.rate, months = listOfNotNull(it.months)) }
+        // "show it in a table": what was asked before it, if that was answered from the question alone
+        val previous = messages.getOrNull(messages.lastIndex - 1)?.takeIf { it.role == "user" && last?.role == "assistant" && !Daily.isPrivate(last.sent) }?.text
+        val step = TableTalk.again(q, behind, previous) ?: TableTalk.step(q, open) ?: return false
+        tableAsked = null; tabled = null
+        when (step) {
+            is TableTalk.Step.Ask -> { tableAsked = step.text to step.loan; reply(q, step.text, aloud) }
+            is TableTalk.Step.Say -> reply(q, step.text, aloud)
+            is TableTalk.Step.Show -> {
+                tabled = step.loan?.let { step.text to it }
+                // the model is told that there are rows, so that it doesn't make them up later
+                reply(q, step.text, aloud, table = step.table, says = if (callOn) step.text + if (WhichTongue.isTamil(step.text)) " அட்டவணை சாட்டில் உள்ளது." else " The table is in the chat." else null,
+                    sent = step.text + "\n(The rows of the table are on the screen. They aren't shown to me.)")
+            }
+        }
+        return true
     }
 
     /** The processor of this phone: its name, its cores and their speed are read from the phone, and a short test measures it. A model would make them up. */
@@ -1314,8 +1343,8 @@ class Hub(private val app: Application) {
     }
 
     /** Puts an answer that didn't need the model in the chat, and says it. In a live chat it waits until it has been said. */
-    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null, status: StatusCard? = null, table: TableCard? = null) {
-        messages += Msg("user", q); messages += Msg("assistant", text, web = web, cards = cards, plan = plan, review = review, maths = maths, status = status, table = table).also { it.practice = practice }
+    private suspend fun reply(q: String, text: String, aloud: Boolean, web: String = "", cards: List<StockCard> = emptyList(), plan: PlanCard? = null, review: ReviewCard? = null, maths: Boolean = false, says: String? = null, practice: String? = null, status: StatusCard? = null, table: TableCard? = null, sent: String? = null) {
+        messages += Msg("user", q); messages += Msg("assistant", text, sent = sent, web = web, cards = cards, plan = plan, review = review, maths = maths, status = status, table = table).also { it.practice = practice }
         keepChat()
         if (aloud) sayReply(says ?: text, maths = maths)
     }
@@ -1375,7 +1404,9 @@ class Hub(private val app: Application) {
             val toTamil = !rewording && !tamil && Prompt.wantsTamil(q)
             // a maths problem is explained in steps, in a chat of its own; nothing is looked up for it
             val before = history.takeLast(2).takeIf { it.size == 2 && it[1].maths }
-            if (!rewording && !toTamil && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
+            // a table is drawn from what the model writes, and the maths steps make none
+            val asTable = !rewording && !toTamil && with == null && TableTalk.wanted(q)
+            if (!rewording && !toTamil && !asTable && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
             // "why step 2?"
             val step = if (rewording || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
             val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !rewording && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
@@ -1396,7 +1427,7 @@ class Hub(private val app: Application) {
             }
             // a percentage, total, difference or average: the model finds the numbers, the code does the sum
             val given = WebQuestion.given(asked(history))
-            val sum = if (step != null || rewording || tamil || toTamil || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
+            val sum = if (step != null || rewording || tamil || toTamil || asTable || with != null || hits.isNotEmpty() || listed.isNotEmpty()) null else Sums.needed(q, given)
             if (sum != null) {
                 val wanted = StringBuilder(); var enough = false
                 val r = withContext(Dispatchers.Default) {
@@ -1416,7 +1447,7 @@ class Hub(private val app: Application) {
                 // the numbers weren't there, or not where the model looked: an ordinary answer then
             }
             val ofPhoto = with != null && Tutor.inPhoto(q)
-            val withNotes = if (step != null) q + step else if (ofPhoto) q + MathPrompt.PHOTO else if (rewording) q + Prompt.REWORD else Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + told?.first.orEmpty() + added
+            val withNotes = if (step != null) q + step else if (ofPhoto) q + MathPrompt.PHOTO else if (rewording) q + Prompt.REWORD else Prompt.withNotes(q, hits) + Prompt.fromList(listed) + Prompt.fromWeb(web?.text, missing = lookup != null && web == null) + (if (inCall || tamil) "" else if (listed.isNotEmpty()) Prompt.listHint(q) else if (hits.isEmpty() && web == null) (if (sum != null) Prompt.SUM else Prompt.hint(q, lite = big == Models.GEMMA_LITE)) else "") + (if (asTable) Prompt.TABLE else "") + told?.first.orEmpty() + added
             user.sent = withNotes
             reply.maths = step != null || ofPhoto
             reply.commands = listed.map { it.text }
@@ -1911,6 +1942,7 @@ class Hub(private val app: Application) {
         // so is how full the battery is on the lock screen
         if (aboutPhone(q, aloud = true)) return true
         Readings.of(q)?.let { reply(q, it.text, aloud = true, maths = true, says = it.aloud); return true }
+        if (tables(q, aloud = true)) return true
         Sums.direct(q)?.let { reply(q, it, aloud = true); return true }
         val now = withContext(Dispatchers.IO) { phone.now() }
         if (tamil) TamilTalk.clock(q, now)?.let { reply(q, it, aloud = true); return true }

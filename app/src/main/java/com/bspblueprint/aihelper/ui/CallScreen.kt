@@ -74,6 +74,7 @@ fun CallScreen(hub: Hub) {
         val d = hub.tamilDownload
         val small = MaterialTheme.typography.bodySmall
         hub.messages.lastOrNull()?.status?.let { s -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(s) { ScrollState(0) })) { StatusView(s) } }
+        hub.messages.lastOrNull()?.table?.let { t -> Column(Modifier.fillMaxWidth().heightIn(max = 300.dp).verticalScroll(remember(t) { ScrollState(0) })) { TableView(t) } }
         hub.batteryWarning.level?.let { Text("Battery is at $it%. Please charge your phone.", style = small, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
         // what was just said about a company, to look at
         val cards = hub.messages.lastOrNull()?.cards.orEmpty()
@@ -88,7 +89,7 @@ fun CallScreen(hub: Hub) {
         }
         if (d == null && !hub.tamilReady && (asked || hub.tamilProblem != null)) TextButton(onClick = { hub.downloadTamil() }) { Text("Download Tamil (${mb(TamilFiles.bytes)})") }
         // there isn't room for both
-        if (cards.isEmpty() && plan == null && review == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
+        if (cards.isEmpty() && plan == null && review == null && hub.messages.lastOrNull()?.table == null && hub.offersBubble && !hub.bubbleAllowed) BubbleOffer(hub)
     }
 }
 
