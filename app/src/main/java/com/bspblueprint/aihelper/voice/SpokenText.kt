@@ -56,6 +56,8 @@ object SpokenText {
             .replace(Regex("(?m)^\\s*#+\\s*"), "")
             .replace(Regex("(?m)^\\s*[-*•]\\s+"), "")
             .replace(Regex("(?m)^\\s*(\\d+)[.)]\\s+"), "$1. ")
+            // powers, which the voices skip, as words. Line by line, so that a Tamil line gets Tamil words
+            .let { s -> s.split('\n').joinToString("\n") { SpokenPowers.words(it, Tongue.of(it) == Tongue.Tamil) } }
             .replace(Regex("(?<=[0-9)])\\s*[×*]\\s*(?=[0-9(])"), " times ").replace(Regex("\\s*÷\\s*|(?<=[0-9)]) / (?=[0-9(])"), " divided by ")
             .replace(Regex("(?<=[0-9)]) - (?=[0-9(])"), " minus ")
             // what stands in brackets is said between two pauses; the brackets of a calculation have no words in them

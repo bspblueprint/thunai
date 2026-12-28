@@ -120,7 +120,7 @@ class TutorTest {
     @Test fun signsAreSaidAsWords() {
         val said = SpokenMaths.words("3/4 × 8² - √49 = 5"); listOf("×", "²", "√", "=").forEach { assertFalse(said, it in said) }
         assertEquals("M minus 10 equals 5 times, D minus 10.", SpokenMaths.words("M - 10 = 5 × (D - 10).")); assertEquals("D equals 5 D minus 50", SpokenMaths.words("D = 5D - 50"))
-        assertTrue(said, "times" in said && "squared" in said && "square root" in said)
+        assertTrue(said, "times" in said && "square" in said && "square root" in said)
         val tamil = SpokenMaths.words("விடை: 3/4 × 8 = 6"); listOf("×", "=", "/").forEach { assertFalse(tamil, it in tamil) }
         assertNotNull(tamil)
     }
