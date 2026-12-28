@@ -30,7 +30,7 @@ class EveryQuestionOnPhoneTest {
     @Test fun theAppAnswersWhatItKnows() {
         val app = test.targetContext.applicationContext as Application
         // a lookup would leave the app: only that it is one counts here
-        Store(app).apply { speak = false; currentChat = null; useWeb = false }
+        Store(app).apply { speak = false; useWeb = false }
         lateinit var h: Hub
         try {
             test.runOnMainSync { h = Hub(app) }

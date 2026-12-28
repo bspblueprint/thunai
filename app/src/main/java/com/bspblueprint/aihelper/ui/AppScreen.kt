@@ -159,7 +159,7 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
 /** The side panel: a new chat, recent chats, notes and settings. */
 @Composable
 private fun Drawer(hub: Hub, go: (Page) -> Unit) {
-    val recent = remember(hub.chatId, hub.busy) { hub.chats.list().take(15) }
+    val recent = remember(hub.chatId, hub.busy, hub.chatsChanged) { hub.chats.list().take(15) }
     Column(Modifier.fillMaxSize().padding(12.dp)) {
         Text("Thunai", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp))
         DrawerRow("New chat", R.drawable.ic_new, bold = true) { hub.newChat(); go(Page.Chat) }
@@ -222,7 +222,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
     val last = hub.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(hub.messages.size, last) { 
         // a card can be longer than the screen: then the question and the answer above it show, and not its end
-        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null || it.review != null || it.status != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
+        if (hub.messages.lastOrNull()?.let { it.cards.isNotEmpty() || it.plan != null || it.review != null || it.status != null || it.table != null } == true) list.scrollToItem(maxOf(0, hub.messages.size - 2))
         else if (hub.messages.isNotEmpty()) list.scrollToItem(hub.messages.size - 1, Int.MAX_VALUE / 2)
     }
     Column(Modifier.fillMaxSize().imePadding()) {
@@ -306,6 +306,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?) {
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }
         m.review?.let { ReviewView(it) }
+        m.table?.let { TableView(it) }
         m.status?.let { StatusView(it) }
         if (m.sources.isNotEmpty()) Text("From your notes: " + m.sources.joinToString("; "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         // the right command stands here also when the model garbled it
@@ -555,7 +556,7 @@ private fun Photo(path: String, modifier: Modifier) {
 
 @Composable
 private fun ChatsPage(hub: Hub, onOpen: () -> Unit) {
-    var all by remember { mutableStateOf(hub.chats.list()) }
+    var all by remember(hub.chatsChanged) { mutableStateOf(hub.chats.list()) }
     val fmt = remember { DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT) }
     if (all.isEmpty()) { Empty("No chats yet", "What you ask is kept here, on this phone."); return }
     LazyColumn(Modifier.fillMaxSize()) {
@@ -565,7 +566,7 @@ private fun ChatsPage(hub: Hub, onOpen: () -> Unit) {
                     Text(c.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(fmt.format(Date(c.updated)), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                TextButton(onClick = { hub.deleteChat(c.id); all = hub.chats.list() }) { Text("Delete") }
+                TextButton(onClick = { hub.deleteChat(c.id) }) { Text("Delete") }
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
         }

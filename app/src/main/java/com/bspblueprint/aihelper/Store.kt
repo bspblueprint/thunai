@@ -117,9 +117,6 @@ class Store(context: Context) {
     var theme: String
         get() = p.getString("theme", "system") ?: "system"
         set(v) = p.edit().putString("theme", v).apply()
-    var currentChat: String?
-        get() = p.getString("chat", null)
-        set(v) = p.edit().putString("chat", v).apply()
     var updateCheck: Boolean
         get() = p.getBoolean("updateCheck", true)
         set(v) = p.edit().putBoolean("updateCheck", v).apply()

@@ -49,12 +49,12 @@ class BatteryOnPhoneTest {
 
     @Before fun begin() {
         if (Build.VERSION.SDK_INT >= 33) inst.uiAutomation.grantRuntimePermission(app.packageName, android.Manifest.permission.POST_NOTIFICATIONS)
-        Store(app).apply { speak = false; currentChat = null; warnBattery = true; batteryLowest = null }
+        Store(app).apply { speak = false; warnBattery = true; batteryLowest = null }
         // after the hub's own, so that it has been told as well when this one is
         inst.runOnMainSync { hub = Hub(app) }
         app.registerReceiver(listener, IntentFilter(Intent.ACTION_BATTERY_CHANGED)); level(60)
     }
-    @After fun end() { app.unregisterReceiver(listener); shell("dumpsys battery reset"); BatteryWarning.hide(app); Store(app).apply { currentChat = null; warnBattery = true; batteryLowest = null } }
+    @After fun end() { app.unregisterReceiver(listener); shell("dumpsys battery reset"); BatteryWarning.hide(app); Store(app).apply { warnBattery = true; batteryLowest = null } }
 
     @Test fun thePhoneTellsItsState() {
         ask("What is my battery health?").let { assertTrue(it.text, "It is at 60%, not charging" in it.text); assertTrue(it.status!!.parts.single().rows.contains("Level" to "60%")) }

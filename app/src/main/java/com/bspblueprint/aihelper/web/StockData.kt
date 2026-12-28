@@ -59,6 +59,22 @@ class Fundamentals(
      */
     val oneOff get() = pe != null && price != null && epsNow != null && (epsNow <= 0 || abs(price / epsNow / pe - 1) > 0.3)
 
+    /** These numbers, with [other]'s wherever these have none. */
+    fun filledFrom(other: Fundamentals?): Fundamentals = if (other == null) this else Fundamentals(
+        name = name.ifEmpty { other.name }, price = price ?: other.price, change = change ?: other.change, time = time ?: other.time,
+        cap = cap ?: other.cap, high = high ?: other.high, low = low ?: other.low, pe = pe ?: other.pe, book = book ?: other.book, pb = pb ?: other.pb, dividend = dividend ?: other.dividend, roce = roce ?: other.roce, roe = roe ?: other.roe,
+        sales = sales.ifEmpty { other.sales }, profit = profit.ifEmpty { other.profit }, eps = eps.ifEmpty { other.eps }, epsNow = epsNow ?: other.epsNow,
+        sales5 = sales5 ?: other.sales5, sales3 = sales3 ?: other.sales3, profit5 = profit5 ?: other.profit5, profit3 = profit3 ?: other.profit3, roe5 = roe5 ?: other.roe5, price1 = price1 ?: other.price1, price5 = price5 ?: other.price5,
+        debt = debt ?: other.debt, debtToEquity = debtToEquity ?: other.debtToEquity, cover = cover ?: other.cover,
+        owners = owners.ifEmpty { other.owners }, promoterChange = promoterChange ?: other.promoterChange, pledged = pledged ?: other.pledged,
+        lender = lender || other.lender, quarter = quarter ?: other.quarter, quarterProfit = quarterProfit ?: other.quarterProfit, quarterSales = quarterSales ?: other.quarterSales, quarterNow = quarterNow ?: other.quarterNow, kind = kind ?: other.kind,
+    )
+
+    /** The highest and lowest price of 52 weeks, where they are known. */
+    fun withRange(top: Double?, bottom: Double?) = Fundamentals(name, price, change, time, cap, top ?: high, bottom ?: low, pe, book, pb, dividend, roce, roe, sales, profit, eps, epsNow, sales5, sales3, profit5, profit3, roe5, price1, price5, debt, debtToEquity, cover, owners, promoterChange, pledged, lender, quarter, quarterProfit, quarterSales, quarterNow, kind)
+    /** By how many percent the share price moved in a year, and a year over five. */
+    fun withReturns(one: Double?, five: Double?) = Fundamentals(name, price, change, time, cap, high, low, pe, book, pb, dividend, roce, roe, sales, profit, eps, epsNow, sales5, sales3, profit5, profit3, roe5, one ?: price1, five ?: price5, debt, debtToEquity, cover, owners, promoterChange, pledged, lender, quarter, quarterProfit, quarterSales, quarterNow, kind)
+
     /** The page of a company that no longer has a group can end years ago, and its ratios with it. [today] is counted from 1 January 1970. */
     fun old(today: Int) = sales.keys.lastOrNull()?.let(StockReader::yearEnd)?.let { today - it > 550 } == true
 }
@@ -168,7 +184,7 @@ object StockReader {
 /** Puts a company's numbers in words and on a card. The numbers and all that is worked out from them come from here, never from a model. */
 object StockAnswers {
     /** Everything that was found about one company. Either source can be missing. */
-    class Stock(val company: Company, val history: StockReader.History?, val weekly: Prices, val numbers: Fundamentals?) {
+    class Stock(val company: Company, val history: StockReader.History?, val weekly: Prices, val numbers: Fundamentals?, /** Who gave the price, and who the numbers. */ val priceFrom: String = "Yahoo Finance", val numbersFrom: String = "Screener.in") {
         val quote get() = history?.quote
         val name get() = company.name
         val currency get() = quote?.currency ?: "INR"
@@ -222,7 +238,7 @@ object StockAnswers {
         return StockCard(
             s.name, if (s.company.index) "" else s.company.symbol.removeSuffix(".BO"), rupees(price, s), change?.let { (if (it > 0) "▲ " else if (it < 0) "▼ " else "") + String.format(Locale.ENGLISH, "%.2f%%", abs(it)) }.orEmpty(), change?.takeIf { abs(it) >= 0.005 }?.let { it > 0 },
             q?.let { MarketAnswers.taken(it.time, zone, clock24) } ?: f?.time.orEmpty(), facts, checks(s), growth, years, f?.owners.orEmpty().map { (k, v) -> k to pc(v) },
-            s.history?.prices ?: Prices.NONE, s.weekly, listOfNotNull(q?.let { "Price: Yahoo Finance" }, f?.let { "Numbers: Screener.in" }).joinToString(". "),
+            s.history?.prices ?: Prices.NONE, s.weekly, listOfNotNull(q?.let { "Price: ${s.priceFrom}" }, "Chart: Yahoo Finance".takeIf { s.priceFrom != "Yahoo Finance" && (s.history?.prices?.size ?: 0) > 2 }, f?.let { "Numbers: ${s.numbersFrom}" }).joinToString(". "),
         )
     }
 

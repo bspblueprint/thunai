@@ -75,10 +75,9 @@ class NotesOnPhoneTest {
         assertEquals("I have no note about that, so I won't guess. Say “remember that…” and I'll keep it for the next time.", ask("Where did I keep the umbrella?"))
         assertTrue(ask("Remember my wifi password is zyzzyx99").startsWith("I don't keep passwords")); assertFalse(h.messages.any { "zyzzyx99" in it.text })
         // as after a restart: a new one reads the file
-        lateinit var again: Hub; val chat = Store(app).currentChat
-        inst.runOnMainSync { Store(app).currentChat = null; again = Hub(app) }
+        lateinit var again: Hub
+        inst.runOnMainSync { again = Hub(app) }
         assertTrue(ask("Who has the spare key?", again).contains("“The spare key is with Ravi”")); assertEquals(2, again.remembered.all.size)
-        inst.runOnMainSync { Store(app).currentChat = chat }
 
         assertTrue(ask("Remember to call the bank tomorrow").endsWith("Should I also put a reminder in your calendar?"))
         assertEquals("At what time should I remind you?", ask("Yes")); assertEquals("Yes", h.messages[h.messages.size - 2].text); ask("cancel")

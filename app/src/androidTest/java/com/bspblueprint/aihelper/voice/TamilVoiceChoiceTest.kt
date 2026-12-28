@@ -28,7 +28,7 @@ class TamilVoiceChoiceTest {
     private fun waitFor(seconds: Int, done: () -> Boolean): Boolean { repeat(seconds * 4) { if (done()) return true; Thread.sleep(250) }; return done() }
 
     @Test fun theChosenVoiceReadsTamil() {
-        Store(app).apply { tamilVoice = null; currentChat = null; speak = false }
+        Store(app).apply { tamilVoice = null; speak = false }
         lateinit var p: PhoneVoice; inst.runOnMainSync { p = PhoneVoice(app) }
         runBlocking { p.look() }
         fun ready() = p.tamil.filter { it.here && !it.online }

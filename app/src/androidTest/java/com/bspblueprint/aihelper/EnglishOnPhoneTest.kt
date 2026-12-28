@@ -22,11 +22,11 @@ import org.junit.runner.RunWith
 class EnglishOnPhoneTest {
     private val app = InstrumentationRegistry.getInstrumentation().targetContext.applicationContext as Application
 
-    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) }; Store(app).currentChat = null }
+    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) } }
 
     @Test fun englishWithLlamaCpp() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = null }
+        Store(app).apply { speak = false; useWeb = false; bigModel = null }
         englishOnThisPhone(app, Models.GEMMA.short)
     }
 }
@@ -65,8 +65,9 @@ internal fun englishOnThisPhone(app: Application, gemma: String) {
     // no alarm is set in a practice talk
     val c = ask("I set an alarm for 6 AM every day."); assertFalse(c.text, "Alarm set" in c.text); assertEquals(gemma, c.model)
     val d = ask("He go to the office at nine."); assertTrue(d.text, "He goes to the office at nine." in d.text)
-    // closed and opened again: the talk is still on
-    inst.runOnMainSync { h = Hub(app) }
+    // closed and opened again, which begins a new chat: the talk is still on in the one that is opened from the list
+    val chat = h.chatId
+    inst.runOnMainSync { h = Hub(app); assertTrue(h.messages.isEmpty()); h.openChat(chat) }
     until("loading again") { h.model == ModelState.Ready && h.messages.size == 12 }
     assertEquals("Daily life", h.practice)
     val end = ask("Stop practice"); assertTrue(end.text, end.text.startsWith("Good practice! You said 4 things, and 2 were right.")); assertTrue(end.text, "Yesterday I bought new shoes for my daughter." in end.text && "He goes to the office at nine." in end.text)

@@ -46,7 +46,7 @@ class SelfTestOnPhoneTest {
 
     private fun until(what: String, seconds: Int, done: () -> Boolean) { val end = SystemClock.elapsedRealtime() + seconds * 1000L; while (!done()) { assertTrue("$what took too long", SystemClock.elapsedRealtime() < end); Thread.sleep(50) } }
 
-    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) }; Store(app).currentChat = null }
+    @After fun unload() { Models.all.forEach { Llm.unload(it.slot) } }
 
     @Test fun asksEverythingAndLeavesTheChatsAlone() {
         TheModel.inPlace(app)
@@ -54,10 +54,10 @@ class SelfTestOnPhoneTest {
         VoiceFiles.parakeet.files.keys.forEach { File(app.filesDir, "models/parakeet/$it").copyTo(File(Fetcher(app).dir, "parakeet/$it"), overwrite = true) }
         val chats = Chats(app.filesDir); val id = chats.newId()
         chats.save(id, listOf(Msg("user", "My secret word is Zanzibarium"), Msg("assistant", "I will keep it.")))
-        Store(app).apply { speak = false; currentChat = id; useWeb = true; bigModel = null }
+        Store(app).apply { speak = false; useWeb = true; bigModel = null }
         File(app.filesDir, "self-test").deleteRecursively()
         lateinit var h: Hub
-        inst.runOnMainSync { h = Hub(app) }
+        inst.runOnMainSync { h = Hub(app); h.openChat(id) }
         until("loading", 200) { h.voice == VoiceState.Ready && h.canSelfTest && h.messages.size == 2 && h.tongues != null }
         val before = chats.list().map { it.id to it.updated }
         // a note of the phone's owner about the same thing that the self-test asks about

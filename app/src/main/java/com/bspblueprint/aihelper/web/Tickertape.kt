@@ -68,6 +68,13 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
     internal fun figures(ids: List<String>, show: Collection<String>): List<ScreenRow> = ids.distinct().chunked(10).flatMap { some -> TickertapeReader.screen(read("in_screen_stocks_read", JSONObject().put("sids", JSONArray(some)).put("project", JSONArray(show.distinct())).put("limit", 10))).rows }
     /** Tickertape's names for these NSE symbols. */
     internal fun ids(symbols: List<String>): Map<String, String> = symbols.distinct().chunked(10).flatMap { some -> TickertapeReader.ids(read("in_resolve_sid_read", JSONObject().put("assetType", "stock").put("exchange", "NSE").put("identifiers", JSONArray(some.map { JSONObject().put("ticker", it) })))) }.toMap()
+    /** A company's price now, the last close, and its highest and lowest of 52 weeks. */
+    internal fun overview(id: String): String = read("in_stock_overview_read", JSONObject().put("sids", JSONArray(listOf(id))))
+    /** What is known of one company, for an answer about it. */
+    internal fun about(id: String): Row? = rows(read("in_screen_stocks_read", JSONObject().put("sids", JSONArray(listOf(id))).put("project", JSONArray(FIELDS + listOf("52wpct", "5yCagrPct"))).put("limit", 1)), null).firstOrNull()
+    /** A fund that is bought like a share. */
+    internal fun etf(id: String): String = read("in_etf_overview_read", JSONObject().put("sid", id).put("sections", JSONArray(listOf("info"))))
+
     internal fun analysis(id: String): String = read("in_stock_analysis_read", JSONObject().put("sid", id).put("sections", JSONArray(listOf("scorecard", "checklists"))))
     internal fun dividends(id: String): String = read("in_stock_corporate_read", JSONObject().put("type", "dividends").put("dividends", JSONObject().put("sid", id).put("count", 6)))
     internal fun filings(id: String): String = read("in_stock_corporate_read", JSONObject().put("type", "announcements").put("announcements", JSONObject().put("sid", id).put("count", 5)))
@@ -92,7 +99,7 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
 
     companion object {
         /** The only tools that are ever called. Tickertape has others, which place orders or change lists; none of them can get in here by a question or an answer. */
-        val READS = setOf("in_screen_stocks_read", "in_stock_financials_read", "in_stock_analysis_read", "in_resolve_sid_read", "in_stock_corporate_read", "in_stock_ownership_read")
+        val READS = setOf("in_screen_stocks_read", "in_stock_financials_read", "in_stock_analysis_read", "in_resolve_sid_read", "in_stock_corporate_read", "in_stock_ownership_read", "in_stock_overview_read", "in_etf_overview_read")
 
         /** The same, for what the owner has or saved. Only called when the owner allowed their stocks to be read at the sign-in. */
         val MINE = setOf("pf_stocks_holdings_read", "pf_stocks_redflags_read", "pf_stocks_diversification_read", "pf_portfolio_sector_exposure_read", "wl_list_read", "screener_saved_read")

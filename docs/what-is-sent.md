@@ -17,9 +17,10 @@ With "Look things up online" on, and only for a question that `web/WebQuestion.k
 | Facts ("who invented the transistor") | Wikipedia | the question's search words |
 | News, or facts that change | Google News (and Wikipedia) | the question's search words |
 | Weather | Open-Meteo | the town's name, then its position. Never the phone's own location. |
-| Gold and silver | Bhavflow (Yahoo Finance if it doesn't answer) | the city's name. Without one, Chennai is asked for. |
+| Gold and silver | Bhavflow; for Chennai, the jewellers' own page (cwja.org.in) when Bhavflow has no new rate of theirs; Yahoo Finance if neither answers | the city's name. Without one, Chennai is asked for. The jewellers' page is read as it is, and nothing is sent with it. |
+| Gold and silver ETFs | your Tickertape account if you connected it, Yahoo Finance otherwise | the funds' symbols |
 | Prices of shares, indices, oil and Bitcoin | Yahoo Finance | the index or the company's name or symbol. This is the feed behind its website, without an official promise that it stays, and for personal use. |
-| A company's numbers (P/E ratio, fundamentals) | Screener.in | the company's symbol. Its page is read as in a browser, for personal use. |
+| A company's price and numbers (P/E ratio, fundamentals) | your Tickertape account first, if you connected it; Screener.in for what it doesn't have; Yahoo Finance for the chart | the company's symbol. Screener.in's page is read as in a browser, for personal use. |
 | A mutual fund's NAV | MFapi.in | the fund's name |
 | Rates and events of the day (repo rate, IPOs, top gainers) | Google News | the search words. The headlines are shown as they are, without a model. |
 | Which shares to buy | Screener.in or, if you connected it, your Tickertape account; Yahoo Finance; Google News | the names of the companies that are looked at. Never how long the money can stay. **The amount** goes only to Tickertape, if you connected it: as the highest price of one share to search for. |

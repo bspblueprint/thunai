@@ -29,6 +29,24 @@ internal object TickertapeReader {
         return Screened(rows, o.optJSONObject("stats")?.optInt("count", rows.size) ?: rows.size)
     }
 
+    /** A share's price now, the close before, when it was taken (in milliseconds), and its highest and lowest of 52 weeks. */
+    class Quote(val price: Double, val before: Double?, val time: Long, val high: Double?, val low: Double?)
+
+    fun quote(json: String): Quote? {
+        val o = JSONObject(json); val q = o.optJSONArray("quotes").objects().firstOrNull() ?: return null
+        val price = q.number("price")?.takeIf { it > 0 } ?: return null
+        val time = runCatching { java.time.Instant.parse(q.text("date")).toEpochMilli() }.getOrNull() ?: return null
+        val year = o.optJSONArray("highLow").objects().firstOrNull()
+        return Quote(price, q.number("close")?.takeIf { it > 0 }, time, year?.number("high"), year?.number("low"))
+    }
+
+    /** A fund's latest price, and by how many percent it moved in a year. */
+    fun etf(json: String): Pair<Double, Double?>? {
+        val o = JSONObject(json)
+        val ratios = o.optJSONObject("info")?.optJSONObject("ratios") ?: o.optJSONObject("ratios") ?: return null
+        return (ratios.number("lastPrice")?.takeIf { it > 0 } ?: return null) to ratios.number("52wpct")
+    }
+
     /** Lines such as "id:ITC|isin:…|nseTicker:ITC|…", as NSE symbol to Tickertape's name. */
     fun ids(text: String): List<Pair<String, String>> = text.lines().mapNotNull { l ->
         val of = l.split('|').associate { it.substringBefore(':').trim() to it.substringAfter(':', "").trim() }

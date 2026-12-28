@@ -42,7 +42,7 @@ class GemmaOnPhoneTest {
         Models.all.forEach { Llm.unload(it.slot) }
         if (place.length() != given.length()) place.delete()
         Models.OLD.values.forEach { o -> listOf("", ".split", ".split.parts").forEach { File(Fetcher(app).dir, o + it).delete() } }
-        Store(app).apply { bigModel = null; loadsCutShort = 0; currentChat = null; useWeb = true; Models.all.forEach { setMeasured(it.id, null) } }
+        Store(app).apply { bigModel = null; loadsCutShort = 0; useWeb = true; Models.all.forEach { setMeasured(it.id, null) } }
     }
 
     /** Gemma's own marks for a chat, the follow-up that is not read twice, and going back in a chat. */
@@ -80,7 +80,7 @@ class GemmaOnPhoneTest {
         val qwen = File(dir, Models.OLD.getValue("qwen3.5-2b")).apply { writeBytes(ByteArray(3_000_000)) }
         // a download of it that had been begun isn't gone on with
         val begun = File(dir, Models.OLD.getValue("qwen3.5-2b-before") + ".split").apply { writeBytes(ByteArray(1000)); File("$path.parts").writeText("1 1000 -\n0 10 999") }
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; bigModel = "qwen3.5-2b" }
+        Store(app).apply { speak = false; useWeb = false; bigModel = "qwen3.5-2b" }
         val h = hub()
         assertEquals(ModelState.Missing, h.model); assertEquals(Models.GEMMA, h.big); assertEquals(emptySet<String>(), h.haveModels)
         until("looking for old models") { h.oldQwen }
@@ -108,7 +108,7 @@ class GemmaOnPhoneTest {
     /** A model that can't be loaded: the app says why, and doesn't try for ever when Android ends it each time. */
     @Test fun aModelThatDoesNotFitSaysSo() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false; loadsCutShort = 2 }
+        Store(app).apply { speak = false; useWeb = false; loadsCutShort = 2 }
         val h = hub()
         assertTrue("${h.model}", (h.model as? ModelState.Problem)?.message?.contains("memory was too full") == true)
         assertEquals(0, Store(app).loadsCutShort)
@@ -123,7 +123,7 @@ class GemmaOnPhoneTest {
 
     @Test fun measuresTheSpeedAndAQuestionGoesFirst() {
         TheModel.inPlace(app)
-        Store(app).apply { speak = false; currentChat = null; useWeb = false }
+        Store(app).apply { speak = false; useWeb = false }
         val h = hub()
         val first = ask(h, "What is the capital of France? One word.")
         Thread.sleep(300)

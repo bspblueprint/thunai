@@ -25,7 +25,7 @@ import java.util.TimeZone
  */
 object Web {
     /** Null when nothing was found in time. [brief] gives the model less to read, for a live chat. */
-    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 75_000; is Lookup.Mine, is Yours -> 120_000; is Screen -> 45_000; is Look -> 30_000; is Lookup.Share -> 12_000; else -> 9000 }) {
+    suspend fun find(l: Lookup, brief: Boolean = false, zone: TimeZone = TimeZone.getDefault(), clock24: Boolean = false): Found? = withTimeoutOrNull(when (l) { is Lookup.Plan -> 75_000; is Lookup.Mine, is Yours -> 120_000; is Screen -> 45_000; is Look -> 30_000; is Lookup.Share, is Lookup.Etfs -> 20_000; else -> 9000 }) {
         try { look(l, if (brief) 450 else 700, zone, clock24) } catch (e: CancellationException) { throw e } catch (e: Exception) { Log.w("AiHelper", "web lookup", e); null }
     }
 
@@ -58,6 +58,7 @@ object Web {
             Found(text, (gold?.from ?: emptyList()) + if (quotes.isEmpty()) emptyList() else listOf("Yahoo Finance"), l.words, direct = text)
         }
         is Lookup.Share -> shares(l, zone, clock24)
+        is Lookup.Etfs -> etfs(l, zone, clock24)
         is Lookup.Fund -> fund(l)
         is Lookup.MoneyNews -> WebAnswers.readNews(get(WebAnswers.news(l.words)), 4).takeIf { it.isNotEmpty() }?.let { h ->
             val t = "I have no source that gives ${l.about} as a number, so I won't guess. The newest headlines:\n" + h.joinToString("\n") { "- $it" }
@@ -91,7 +92,7 @@ object Web {
             return told(CONNECT)
         }
         return when (l.source) {
-            Source.Market -> market(t, l)
+            Source.Market -> if (l.rules.isEmpty()) market(t, l) else ruled(t, l)
             Source.Saved -> if (t.seesMine) saved(t, l) else told(CONNECT_MINE)
             Source.Mine -> if (t.seesMine || typedShares().isNotBlank()) own(t, l) else told(CONNECT_MINE)
             Source.Watchlist -> if (t.seesMine) own(t, l) else told(CONNECT_MINE)
@@ -126,6 +127,21 @@ object Web {
     }
 
     private val always = listOf("lastPrice", "subindustry")
+
+    /** Each trade on its own with its rule's filters, so that a trade in which nothing passes is seen, with the company that comes nearest. */
+    private suspend fun ruled(t: Tickertape, l: Screen): Found {
+        val universe = l.universe?.ifEmpty { null }
+        val asked = l.rules.flatMap { r -> r.trades.distinctBy { it.title }.map { it to r.conditions } }
+        val got = each(asked, 3) { (trade, conditions) ->
+            val one = Screen(universe = l.universe, trades = listOf(trade), conditions = conditions, count = 10)
+            val by = conditions[0].metric; val up = conditions[0].min == null; val show = always + conditions.map { it.metric.key }
+            val passing = pages(t, one, filters(one).also { m -> conditions.forEach { having(m, it.metric) } }, universe, by.key, up, show)
+            val nearest = if (passing.rows.isNotEmpty()) null else one.copy(conditions = emptyList(), count = 1).let { all -> pages(t, all, filters(all).also { having(it, by) }, universe, by.key, up, show).rows.firstOrNull() }
+            RuleResult(trade.title, conditions[0], passing, nearest)
+        }
+        val (text, table) = ScreenAnswers.ruled(l, got)
+        return answer(text, l.words).copy(table = table)
+    }
 
     private suspend fun market(t: Tickertape, l: Screen): Found {
         val match = filters(l).also { having(it, l.by) }
@@ -340,8 +356,13 @@ object Web {
     /** Gold and silver: the city's jewellers first, then the rate for all of India, and the world price only when neither answers. */
     private suspend fun metals(l: Lookup.Prices, zone: TimeZone, clock24: Boolean): Found {
         val city = l.city ?: GoldRate.HOME
-        val rate = soon(3500) { GoldRate.page(city)?.let { GoldRate.readCity(get(it), city) } } ?: soon(2500) { GoldRate.readIndia(get(GoldRate.ALL_INDIA)) }
-        rate?.let { r -> GoldRate.say(r, l, l.city).takeIf { it.isNotEmpty() }?.let { return Found(it, listOf(if (r.board) "the jewellers' association of ${r.place}, by Bhavflow (bhavflow.com)" else "Bhavflow (bhavflow.com), CC BY 4.0"), l.words) } }
+        val rate = soon(3500) { GoldRate.page(city)?.let { GoldRate.readCity(get(it), city) } } ?: coroutineScope {
+            val own = if (city != GoldRate.HOME) null else async { soon(3000) { GoldRate.readAssociation(get(GoldRate.ASSOCIATION), java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"))) } }
+            val india = async { soon(3000) { GoldRate.readIndia(get(GoldRate.ALL_INDIA)) } }
+            val all = india.await()
+            own?.await()?.takeIf { GoldRate.plausible(it, all) } ?: all
+        }
+        rate?.let { r -> GoldRate.say(r, l, city).takeIf { it.isNotEmpty() }?.let { return Found(it, listOf(r.source ?: if (r.board) "the jewellers' association of ${r.place}, by Bhavflow (bhavflow.com)" else "Bhavflow (bhavflow.com), CC BY 4.0"), l.words) } }
         return coroutineScope {
             val rupees = async { price("INR=X") }
             val said = l.of.map { i -> i to async { price(i.symbol) } }.map { (i, q) -> MarketAnswers.metal(i, q.await(), rupees.await(), zone, clock24, l.grams, l.carat) }
@@ -397,13 +418,59 @@ object Web {
     /** The company called [name] on a stock exchange, Indian ones first. */
     private suspend fun company(name: String): Company? = soon(3000) { MarketAnswers.readSearch(get(MarketAnswers.search(name))) }?.let { (symbol, title) -> Company(symbol.removeSuffix(".NS").removeSuffix(".BO"), title, symbol) }
 
+    /** What Tickertape has about [c]: the price now and the numbers. Null without a connected account, for what isn't listed on the NSE, or when it doesn't answer. */
+    private suspend fun fromTickertape(c: Company): Pair<TickertapeReader.Quote?, Fundamentals?>? {
+        val t = tickertape?.takeIf { it.connected } ?: return null
+        if (c.index || !c.yahoo.endsWith(".NS")) return null
+        return soon(12_000) {
+            val id = blocking { t.ids(listOf(c.symbol)) }[c.symbol] ?: return@soon null
+            coroutineScope {
+                val quote = async { soon(6000) { blocking { TickertapeReader.quote(t.overview(id)) } } }
+                val row = soon(6000) { blocking { t.about(id) } }
+                // without the years' accounts there are still the ratios
+                val numbers = row?.let { r -> (soon(6000) { blocking { t.years(r) } } ?: r.numbers).withReturns(r.n("52wpct"), r.n("5yCagrPct")) }
+                quote.await() to numbers
+            }
+        }
+    }
+
+    /** Tickertape first, where its account is connected. Screener.in and Yahoo Finance fill in what it doesn't have, and draw the chart. */
+    private suspend fun preferred(c: Company): StockAnswers.Stock = coroutineScope {
+        val tape = async { fromTickertape(c) }
+        val other = stock(c)
+        val (quote, numbers) = tape.await() ?: return@coroutineScope other
+        val history = quote?.let { q -> StockReader.History(MarketAnswers.Quote(c.name, q.price, q.before, "INR", q.time), other.history?.prices ?: Prices.NONE) }
+        val all = numbers?.withRange(quote?.high, quote?.low)?.filledFrom(other.numbers)
+        StockAnswers.Stock(c, history ?: other.history, other.weekly, all ?: other.numbers,
+            priceFrom = if (history != null) "Tickertape" else "Yahoo Finance",
+            numbersFrom = listOfNotNull("Tickertape".takeIf { numbers != null }, "Screener.in".takeIf { other.numbers != null }).joinToString(" and "))
+    }
+
     private suspend fun shares(l: Lookup.Share, zone: TimeZone, clock24: Boolean): Found? = coroutineScope {
         val companies = (listOf(l.name) + l.others).flatMap { n -> Companies.of(n).ifEmpty { listOfNotNull(company(n)) } }.distinct().take(3)
-        val stocks = companies.map { async { stock(it) } }.map { it.await() }.filter { it.price != null }
+        val stocks = companies.map { async { preferred(it) } }.map { it.await() }.filter { it.price != null }
         if (stocks.isEmpty()) return@coroutineScope null
         val two = if (l.others.isEmpty() && stocks.size == 2) "${l.name.replaceFirstChar { it.uppercase() }} is now two companies on the stock exchange. " else ""
         val text = two + stocks.joinToString("\n") { StockAnswers.say(it, l.facts, zone, clock24) }
-        Found(text, listOfNotNull("Yahoo Finance".takeIf { stocks.any { it.quote != null } }, "Screener.in".takeIf { stocks.any { it.numbers != null } }), l.words, direct = text, cards = stocks.mapNotNull { StockAnswers.card(it, zone, clock24) })
+        val tape = stocks.any { it.priceFrom == "Tickertape" || "Tickertape" in it.numbersFrom }
+        Found(text, listOfNotNull("Tickertape".takeIf { tape }, "Yahoo Finance".takeIf { stocks.any { it.quote != null && (it.priceFrom == "Yahoo Finance" || it.history!!.prices.size > 2) } }, "Screener.in".takeIf { stocks.any { it.numbers != null && "Screener.in" in it.numbersFrom } }), l.words, direct = text, cards = stocks.mapNotNull { StockAnswers.card(it, zone, clock24) })
+    }
+
+    /** Each fund's price from Tickertape, if its account is connected, and from Yahoo Finance otherwise. */
+    private suspend fun etfs(l: Lookup.Etfs, zone: TimeZone, clock24: Boolean): Found? {
+        val t = tickertape?.takeIf { it.connected }
+        var taken: Long? = null
+        val got = each(l.of, 6) { e ->
+            t?.let { soon(7000) { blocking { TickertapeReader.etf(t.etf(e.sid)) } } }?.let { (price, year) ->
+                EtfPrice(e, price, year?.let { String.format(java.util.Locale.ENGLISH, "%+.1f%% in a year", it) } ?: "–", "Tickertape")
+            } ?: soon(6000) { price(e.symbol + ".NS") }?.let { q ->
+                synchronized(this) { taken = q.time }
+                EtfPrice(e, q.price, q.before?.let { String.format(java.util.Locale.ENGLISH, "%+.2f%% today", (q.price - it) / it * 100) } ?: "–", "Yahoo Finance")
+            }
+        }.filterNotNull()
+        if (got.isEmpty()) return null
+        val (text, table) = EtfAnswers.say(l, got, taken?.let { "Yahoo Finance's price was taken at ${MarketAnswers.taken(it, zone, clock24)}." })
+        return Found(text, got.map { it.from }.distinct(), l.words, direct = text, table = table)
     }
 
     private suspend fun fund(l: Lookup.Fund): Found? = coroutineScope {
