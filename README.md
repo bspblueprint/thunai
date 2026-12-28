@@ -15,7 +15,7 @@ Thunai (Tamil for "companion") is an assistant for Android phones. Its AI runs o
 
 ## What you can ask
 
-Type it, tap the microphone, or tap the robot and just talk.
+Type it, tap the microphone, or tap the robot and just talk. In the live chat you can have a cat, a parrot, an elephant or an owl instead (**Settings › Live character**).
 
 **Your day**
 

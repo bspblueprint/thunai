@@ -30,15 +30,17 @@ import java.util.concurrent.atomic.AtomicInteger
 @RunWith(AndroidJUnit4::class)
 class RobotOnPhoneTest {
     private val inst = InstrumentationRegistry.getInstrumentation()
+    private var who by mutableStateOf(Puppet.Robot)
 
     private fun onScreen(test: (show: (Hub.CallPhase?) -> Unit, frames: AtomicInteger) -> Unit) {
         val activity = inst.startActivitySync(Intent(inst.targetContext, ComponentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) as ComponentActivity
         var phase by mutableStateOf<Hub.CallPhase?>(null)
+        who = Puppet.Robot
         val frames = AtomicInteger()
         val counter = Window.OnFrameMetricsAvailableListener { _, _, dropped -> frames.addAndGet(1 + dropped) }
         inst.runOnMainSync {
             activity.window.addOnFrameMetricsAvailableListener(counter, Handler(Looper.getMainLooper()))
-            activity.setContent { AppTheme("dark") { phase?.let { CallView(it, "What is a device tree?", "A device tree describes the hardware.", { 0f }, {}, {}) } } }
+            activity.setContent { AppTheme("dark") { phase?.let { CallView(it, "What is a device tree?", "A device tree describes the hardware.", { 0f }, {}, {}, who = who) } } }
         }
         try { test({ p -> inst.runOnMainSync { phase = p }; Thread.sleep(1500) }, frames) } finally { inst.runOnMainSync { activity.finish() } }
     }
@@ -56,6 +58,18 @@ class RobotOnPhoneTest {
         work.forEach { (p, ms) -> assertTrue("$p takes $ms ms of a processor core each second", ms < 250f) }
         seen.forEach { (p, n) -> assertTrue("$p: $n drawings a second", n <= most.getValue(p)) }
         assertTrue("it moves: $seen", seen.getValue(Hub.CallPhase.Thinking) > 1f && seen.getValue(Hub.CallPhase.Speaking) > 3f)
+    }
+
+    @Test fun everyCharacterIsAsLightToDraw() = onScreen { show, frames ->
+        val seen = mutableMapOf<Puppet, Pair<Float, Float>>()
+        for (p in Puppet.entries) {
+            inst.runOnMainSync { who = p }
+            show(Hub.CallPhase.Speaking); frames.set(0); val began = Process.getElapsedCpuTime()
+            Thread.sleep(6000)
+            seen[p] = frames.get() / 6f to (Process.getElapsedCpuTime() - began) / 6f
+        }
+        Log.i("AiHelperTest", "speaking characters, drawings a second and processor ms a second: $seen")
+        seen.forEach { (p, m) -> assertTrue("$p: $m", m.first <= 9f && m.second < 250f) }
     }
 
     @Test fun theModelWritesAsFastBesideIt() {

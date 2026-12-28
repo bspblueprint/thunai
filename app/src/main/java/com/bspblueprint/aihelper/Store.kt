@@ -117,6 +117,14 @@ class Store(context: Context) {
     var theme: String
         get() = p.getString("theme", "system") ?: "system"
         set(v) = p.edit().putString("theme", v).apply()
+    /** The character of the live chat, by its id, see [com.bspblueprint.aihelper.ui.Puppet]. */
+    var character: String
+        get() = p.getString("character", "robot") ?: "robot"
+        set(v) = p.edit().putString("character", v).apply()
+    /** The character shows feelings, and does small things by itself. */
+    var lively: Boolean
+        get() = p.getBoolean("lively", true)
+        set(v) = p.edit().putBoolean("lively", v).apply()
     var updateCheck: Boolean
         get() = p.getBoolean("updateCheck", true)
         set(v) = p.edit().putBoolean("updateCheck", v).apply()

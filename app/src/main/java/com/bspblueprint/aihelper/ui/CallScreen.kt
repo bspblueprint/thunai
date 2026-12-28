@@ -59,14 +59,14 @@ import kotlinx.coroutines.delay
 /** The same red in the light and in the dark, as on the phone's own call screen. */
 internal val EndRed = Color(0xFFC93B33)
 
-/** The live voice chat: a robot that listens, thinks and speaks, with what was said under it. */
+/** The live voice chat: a character that listens, thinks and speaks, with what was said under it. */
 @Composable
 fun CallScreen(hub: Hub) {
     var asked by remember { mutableStateOf(false) }
     val screen = LocalContext.current as? Activity
     // without the bubble it goes on as well, with only a notification to see
     val onAway: () -> Unit = { if (hub.bubbleAllowed) screen?.moveTaskToBack(true) else hub.offerBubble(true) }
-    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + (if (it.isEmpty()) "" else ": $it") + if (hub.hearsOnline) " · Google hears you, online" else "" } ?: liveTitle(hub), by = hub.heardBy) {
+    CallView(hub.callPhase, hub.callHeard, hub.callReply, { hub.micLevel }, { hub.interrupt() }, { hub.endCall() }, speaks = if (hub.tamilReady) hub.speaks else Speaks.English, onSpeaks = { if (hub.tamilReady) hub.nextSpeaks() else asked = !asked }, onAway = onAway, title = hub.practice?.let { "English practice" + (if (it.isEmpty()) "" else ": $it") + if (hub.hearsOnline) " · Google hears you, online" else "" } ?: liveTitle(hub), by = hub.heardBy, who = hub.character, lively = hub.lively) {
         // called with the assistant button before they were there
         if (hub.model == ModelState.Loading) LoadingBar(hub.loadPart)
         HearsNote(hub)
@@ -116,9 +116,9 @@ internal fun GoogleEnglishOffer(hub: Hub) {
     else if (g.packs?.let { it.of("en") == null && it.better("en") != null } == true) TextButton(onClick = { g.download("en") }) { Text("Get Google's English") }
 }
 
-/** [speaks] is the language that is picked, for the button next to End. [still] shows the robot without its movements. */
+/** [speaks] is the language that is picked, for the button next to End. [still] shows [who] without its movements. With [lively] on it also shows what it feels about the words. */
 @Composable
-internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, title: String = "Live chat · offline", by: String? = null, note: @Composable () -> Unit = {}) {
+internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level: () -> Float, onInterrupt: () -> Unit, onEnd: () -> Unit, still: Face? = null, speaks: Speaks = Speaks.Auto, onSpeaks: () -> Unit = {}, onAway: (() -> Unit)? = {}, title: String = "Live chat · offline", by: String? = null, who: Puppet = Puppet.Robot, lively: Boolean = true, note: @Composable () -> Unit = {}) {
     val type = MaterialTheme.typography
     // the words of the last question stay on the screen until new ones come
     val before = remember(phase) { heard }
@@ -129,20 +129,21 @@ internal fun CallView(phase: Hub.CallPhase, heard: String, reply: String, level:
         Hub.CallPhase.Hearing, Hub.CallPhase.Thinking -> Mood.Thinking
         Hub.CallPhase.Speaking -> Mood.Speaking
     }
+    val feeling = remember(reply, heard) { feelingOf(reply, heard) }
     // A Surface, not a plain box: this screen lies over the rest of the app, and only a Surface gives text without a
     // colour of its own the theme's colour. Without one that text is black, which can't be read on the dark theme.
     Surface(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null) {}, color = MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, style = type.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            // the robot takes the room that is left, up to a size that suits a large phone
+            // the character takes the room that is left, up to a size that suits a large phone
             Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {
                 val canStop = phase == Hub.CallPhase.Speaking || phase == Hub.CallPhase.Thinking
-                Robot(
-                    mood, level,
+                LiveCharacter(
+                    who, mood, level,
                     Modifier.sizeIn(maxWidth = 280.dp, maxHeight = 308.dp).aspectRatio(200f / 220f)
                         .clickable(remember { MutableInteractionSource() }, null, enabled = canStop, onClickLabel = "Stop and listen", onClick = onInterrupt)
                         .semantics { contentDescription = "Thunai" },
-                    still,
+                    still, feeling, lively, greets = true,
                 )
             }
             Text(

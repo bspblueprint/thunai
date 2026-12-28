@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.bspblueprint.aihelper.ui.Puppet
 import com.bspblueprint.aihelper.commands.CommandList
 import com.bspblueprint.aihelper.commands.Terms
 import com.bspblueprint.aihelper.agent.Agent
@@ -205,6 +206,10 @@ class Hub(private val app: Application) {
     var noteProblem by mutableStateOf<String?>(null); private set
     var theme by mutableStateOf(store.theme); private set
     fun chooseTheme(t: String) { store.theme = t; theme = t }
+    var character by mutableStateOf(Puppet.of(store.character)); private set
+    fun chooseCharacter(c: Puppet) { store.character = c.id; character = c }
+    var lively by mutableStateOf(store.lively); private set
+    fun chooseLively(on: Boolean) { store.lively = on; lively = on }
 
     private var modelJob: Job? = null
     private var voiceJob: Job? = null
