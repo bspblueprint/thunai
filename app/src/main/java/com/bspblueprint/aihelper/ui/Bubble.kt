@@ -52,7 +52,7 @@ import com.bspblueprint.aihelper.R
 import com.bspblueprint.aihelper.TalkService
 import kotlin.math.hypot
 
-/** The live chat while another app is in front: a small robot that floats over it. A tap on it goes back to Thunai, the red button ends the chat, and it can be pushed aside. */
+/** The live chat while another app is in front: the character, small, floating over it. A tap on it goes back to Thunai, the red button ends the chat, and it can be pushed aside. */
 class Bubble(private val context: Context, private val hub: Hub) : SavedStateRegistryOwner {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val life = LifecycleRegistry(this)
@@ -77,7 +77,10 @@ class Bubble(private val context: Context, private val hub: Hub) : SavedStateReg
         frame.addView(ComposeView(context).apply {
             setContent {
                 AppTheme(hub.theme) {
-                    BubbleView(hub.callPhase, hub.callWaits, { hub.micLevel }, onOpen = { context.startActivity(TalkService.back(context)) }, onEnd = { hub.endCall() })
+                    BubbleView(
+                        hub.callPhase, hub.callWaits, { hub.micLevel }, onOpen = { context.startActivity(TalkService.back(context)) }, onEnd = { hub.endCall() },
+                        who = hub.character, feeling = feelingOf(hub.callReply, hub.callHeard), lively = hub.lively,
+                    )
                 }
             }
         })
@@ -153,7 +156,10 @@ class Bubble(private val context: Context, private val hub: Hub) : SavedStateReg
 }
 
 @Composable
-internal fun BubbleView(phase: Hub.CallPhase, waits: Boolean, level: () -> Float, onOpen: () -> Unit, onEnd: () -> Unit, still: Face? = null) {
+internal fun BubbleView(
+    phase: Hub.CallPhase, waits: Boolean, level: () -> Float, onOpen: () -> Unit, onEnd: () -> Unit, still: Face? = null,
+    who: Puppet = Puppet.Robot, feeling: Feeling = Feeling.None, lively: Boolean = true,
+) {
     val voice = phase == Hub.CallPhase.Listening && still == null && !waits && hearsAVoice(level)
     val (mood, says) = when {
         waits -> Mood.Idle to "Paused"
@@ -169,7 +175,7 @@ internal fun BubbleView(phase: Hub.CallPhase, waits: Boolean, level: () -> Float
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 // closed eyes while it doesn't listen
-                TalkingHead(mood, level, 46.dp, if (waits) Face(open = 0f, smile = 0.3f) else still)
+                TalkingHead(who, mood, level, 46.dp, if (waits) Face(open = 0f, smile = 0.3f) else still, feeling, lively)
                 Text(says, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             Box(Modifier.clickable(onClick = onEnd).size(width = 72.dp, height = 50.dp).semantics { contentDescription = "End live chat" }, contentAlignment = Alignment.Center) {

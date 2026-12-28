@@ -82,6 +82,7 @@ enum class SettingsPart(val title: String, val icon: Int) {
     Internet("Internet", R.drawable.ic_globe),
     Shares("Shares", R.drawable.ic_shares),
     Brief("Morning brief", R.drawable.ic_day),
+    Puppet("Live character", R.drawable.ic_face),
     Look("Appearance", R.drawable.ic_look),
     Advanced("Advanced", R.drawable.ic_tune),
     About("About", R.drawable.ic_info),
@@ -102,6 +103,7 @@ internal fun SettingsScreen(hub: Hub, part: SettingsPart?, open: (SettingsPart?)
                 SettingsPart.Internet -> InternetPage(hub)
                 SettingsPart.Shares -> SharesPage(hub)
                 SettingsPart.Brief -> BriefPage(hub)
+                SettingsPart.Puppet -> CharacterPage(hub)
                 SettingsPart.Look -> LookPage(hub)
                 SettingsPart.Advanced -> AdvancedPage(hub)
                 SettingsPart.About -> AboutPage(hub)
@@ -131,6 +133,7 @@ private fun summary(hub: Hub, part: SettingsPart, context: Context): String = wh
     SettingsPart.Internet -> if (hub.store.useWeb) "Weather, prices and news" else "Off"
     SettingsPart.Shares -> when (hub.tape) { TapeState.On -> "Tickertape is connected"; TapeState.Signing -> "Waiting for you to sign in"; TapeState.Interrupted -> "Needs attention"; is TapeState.Problem -> "Needs attention"; else -> "Tickertape isn't connected" }
     SettingsPart.Brief -> if (hub.store.brief) "Each day at " + clockText(context, hub.store.briefAt) else "Off"
+    SettingsPart.Puppet -> hub.character.title
     SettingsPart.Look -> looks.first { it.first == hub.theme }.second
     SettingsPart.Advanced -> "Self-test, speed and processor"
     SettingsPart.About -> newer(hub)?.let { "Version $it is ready" } ?: "Version ${BuildConfig.VERSION_NAME}"
@@ -145,7 +148,7 @@ private fun SettingsList(hub: Hub, open: (SettingsPart?) -> Unit) {
     listOf(
         listOf(SettingsPart.Models, SettingsPart.Voice, SettingsPart.Speech, SettingsPart.Assistant),
         listOf(SettingsPart.Internet, SettingsPart.Shares, SettingsPart.Brief),
-        listOf(SettingsPart.Look, SettingsPart.Advanced, SettingsPart.About),
+        listOf(SettingsPart.Puppet, SettingsPart.Look, SettingsPart.Advanced, SettingsPart.About),
     ).forEach { group -> Section { group.forEach { p -> PartRow(p, summary(hub, p, context), news = p == SettingsPart.About && newer(hub) != null) { open(p) } } } }
 }
 

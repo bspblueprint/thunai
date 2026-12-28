@@ -10,7 +10,7 @@ Answers are read aloud while the model is still writing, starting with the first
 
 ## Live voice chat
 
-Tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A small robot shows whether it listens, thinks or speaks. Tap it to cut in.
+Tap the robot next to the microphone and just talk. It listens, answers aloud while it writes, then listens again, hands-free, until you end it. The screen stays on for that time. A character shows whether it listens, thinks or speaks, and looks happy, puzzled or sorry with what is said. Tap it to cut in. Pick it under **Settings › Live character**: the robot, Poonai the cat, Kili the parrot, Yaanai the elephant or Aandhai the owl. There **Show feelings** can be switched off too. See `ui/Characters.kt` and `ui/Face.kt`.
 
 ## Tamil in the live chat
 
@@ -18,7 +18,7 @@ Speak Tamil, English or both, and Thunai answers in the same language. It hears 
 
 ## The live chat in other apps
 
-Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. A small robot floats over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
+Leave Thunai, or tap the button on the right in the live chat, and the chat goes on. Your character floats, small, over the other app: tap it to come back, tap the red button to end the chat, or push it aside. Android hides it over its own settings, and asks once whether Thunai may show over other apps; without that, the chat goes on with its notification alone, which has an End button too. The microphone is on only from the live chat's beginning to its end. While another app plays a video, music or a game through the loudspeaker, or during a phone call, Thunai pauses instead of answering that. After 10 minutes without a word behind another app, the chat ends. See `TalkService.kt` and `ui/Bubble.kt`.
 
 ## The voice
 
