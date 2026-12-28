@@ -51,7 +51,7 @@ object MarkdownTables {
             flush()
             val widths = columns.indices.map { n -> (rows.map { it[n].length } + columns[n].length).max().coerceIn(5, 20) / 5f }
             val figures = rows.isNotEmpty() && (1 until columns.size).all { n -> rows.all { r -> r[n].isEmpty() || r[n].matches(Regex("[₹$]? ?-?[0-9][0-9,.]* ?%?")) } }
-            out += Piece.Table(TableCard(columns, rows, if (rows.any { r -> r.any { c -> c.any(Char::isDigit) } }) UNCHECKED else "", widths, figures))
+            out += Piece.Table(TableCard(columns, rows, if (rows.any { r -> r.any { c -> c.any(Char::isDigit) } }) UNCHECKED else "", widths, figures, words = !figures))
         }
         flush()
         return out

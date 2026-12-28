@@ -45,7 +45,7 @@ internal fun TableView(table: TableCard, modifier: Modifier = Modifier) {
                 @Composable fun line(cells: List<String>, head: Boolean, bold: Boolean = false) = Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     cells.forEachIndexed { i, cell ->
                         Text(cell, Modifier.weight(table.widths.getOrElse(i) { 1f }), style = if (head) type.labelMedium else type.bodySmall, fontWeight = if (bold) FontWeight.Bold else null,
-                            color = if (head) colors.onSurfaceVariant else colors.onSurface, textAlign = if (i > 0 && (table.figures || i == cells.lastIndex)) TextAlign.End else TextAlign.Start)
+                            color = if (head) colors.onSurfaceVariant else colors.onSurface, textAlign = if (i > 0 && (table.figures || i == cells.lastIndex && !table.words)) TextAlign.End else TextAlign.Start)
                     }
                 }
                 line(table.columns, true)

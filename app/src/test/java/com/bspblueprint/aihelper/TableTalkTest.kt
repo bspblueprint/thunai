@@ -104,7 +104,7 @@ class TableTalkTest {
 
     @Test fun showItInATable() {
         val shown = show("loan 600000 at 9% emi 25000")
-        listOf("show it in a table", "Table please", "in table format", "month wise", "can you put that in a table?").forEach { q -> assertNotNull(q, TableTalk.again(q, shown.loan, null)) }
+        listOf("show it in a table", "Table please", "in table format", "month wise", "can you put that in a table?", "show the schedule", "principal and interest every month till loan closure", "give me the break up").forEach { q -> assertNotNull(q, TableTalk.again(q, shown.loan, null)) }
         assertEquals("Year", (TableTalk.again("year wise", shown.loan, null) as Step.Show).table.columns[0])
         // without a loan that is remembered, the question before it is worked out again
         val again = TableTalk.again("show that in a table", null, "EMI for 5 lakh at 9% for 5 years") as Step.Show

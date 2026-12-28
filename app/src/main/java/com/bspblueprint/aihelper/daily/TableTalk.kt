@@ -401,7 +401,8 @@ object TableTalk {
     private val again = r(
         "^(?:(?:ok|okay|please|pls|can you|could you|now|and|also|then|same|thanks)[ ,;]+)*" +
             "(?:(?:show|give|make|put|draw|create|display|need|want|i want|i need)(?: me)?(?: (?:it|this|that|these|them|the (?:above|result|results|calculation|calculations|answer)))?(?: )?)?" +
-            "(?:(?:in|as|into)(?: a| the)? (?:table|tabular)(?: form| format)?|(?:a|the)? ?table(?: form| format| view)?|tabular(?: form| format)?|month[ -]?wise|month by month|year[ -]?wise|year by year)" +
+            "(?:(?:in|as|into)(?: a| the)? (?:table|tabular)(?: form| format)?|(?:a|the)? ?table(?: form| format| view)?|tabular(?: form| format)?|month[ -]?wise|month by month|year[ -]?wise|year by year|(?:the )?(?:(?:repayment|loan|payment|emi) )?(?:schedule|amorti[sz]ation(?: table| schedule)?|break[ -]?up|break ?down)|" +
+            "(?:the )?(?:principal (?:and|&) interest|interest (?:and|&) principal)(?: (?:in |for )?(?:every|each) month| month[ -]?wise)?(?: (?:till|until) (?:the )?(?:loan )?(?:closure|closes|is closed|end))?|(?:for )?(?:every|each) month)" +
             "(?: (?:please|pls|too|also|now|table|of (?:it|this|that)|for (?:it|this|that)))*[ .?!]*$|^(?:இதை |அதை |அதையே )?(?:ஒரு )?(?:அட்டவணை|டேபிள்)$W(?: $W){0,3}[ .?!]*$",
     )
 
