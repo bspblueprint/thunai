@@ -70,6 +70,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -78,6 +79,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
@@ -85,6 +90,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -101,7 +108,7 @@ import com.bspblueprint.aihelper.llm.Tensor
 import java.text.DateFormat
 import java.util.Date
 
-private enum class Page { Chat, Chats, Lists, Notes, Settings }
+private enum class Page { Chat, Chats, Lists, Notes, Help, Settings }
 
 @Composable
 fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit = {}, onCamera: () -> Unit = {}) {
@@ -111,6 +118,10 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
     val staysOn = hub.callOn || hub.trying || hub.measuring != null || hub.comparing || hub.testing
     LaunchedEffect(staysOn) { view.keepScreenOn = staysOn }
     AppTheme(hub.theme) {
+        // what is typed and not yet sent. It is kept here, so that it is still there after a look at another page
+        val typed = rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue()) }
+        // an example was picked: the box gets the cursor, and the keyboard comes up
+        val toBox = remember { mutableStateOf(false) }
         if (hub.comparing) { ComparisonScreen(hub); return@AppTheme }
         var page by rememberSaveable { mutableStateOf(Page.Chat) }
         if (hub.selfTest.open) { SelfTestScreen(hub); return@AppTheme }
@@ -133,15 +144,16 @@ fun AppScreen(hub: Hub, onPickNotes: () -> Unit, onMic: () -> Unit, onCall: () -
         ) {
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                    if (page == Page.Chat) ChatTopBar(hub, onMenu = { scope.launch { drawer.open() } })
-                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Lists -> "Lists"; Page.Notes -> "Notes"; else -> part?.title ?: "Settings" }, back)
+                    if (page == Page.Chat) ChatTopBar(hub, onMenu = { scope.launch { drawer.open() } }, onHelp = { page = Page.Help })
+                    else PageTopBar(when (page) { Page.Chats -> "Chats"; Page.Lists -> "Lists"; Page.Notes -> "Notes"; Page.Help -> "Help"; else -> part?.title ?: "Settings" }, back)
                     hub.batteryWarning.level?.let { LowBatteryBar(it, hub.batteryWarning::ok) { hub.batteryWarning.choose(false) } }
                     Box(Modifier.weight(1f)) {
                         when (page) {
-                            Page.Chat -> ChatPage(hub, onMic, onCall, onGallery, onCamera, openSettings = settings)
+                            Page.Chat -> ChatPage(hub, typed, toBox, onMic, onCall, onGallery, onCamera, openSettings = settings)
                             Page.Chats -> ChatsPage(hub) { page = Page.Chat }
                             Page.Lists -> ListsPage(hub.daily.lists)
                             Page.Notes -> NotesPage(hub, onPickNotes)
+                            Page.Help -> HelpPage { q -> typed.value = TextFieldValue(q, TextRange(q.length)); toBox.value = true; page = Page.Chat }
                             Page.Settings -> SettingsScreen(hub, part) { part = it }
                         }
                     }
@@ -192,12 +204,15 @@ private fun DrawerRow(text: String, icon: Int? = null, bold: Boolean = false, se
     }
 }
 
-/** A quiet header: the menu, the app's name, and a new chat. */
+/** A quiet header: the menu, the app's name, help with examples, and a new chat. */
 @Composable
-private fun ChatTopBar(hub: Hub, onMenu: () -> Unit) {
+private fun ChatTopBar(hub: Hub, onMenu: () -> Unit, onHelp: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         IconAction(R.drawable.ic_menu, "Menu", onClick = onMenu)
+        // as wide as the second button on the right, so that the name stays in the middle
+        Spacer(Modifier.width(48.dp))
         Text("Thunai", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        IconAction(R.drawable.ic_help, "Help", onClick = onHelp)
         IconAction(R.drawable.ic_new, "New chat", enabled = !hub.busy) { hub.newChat() }
     }
 }
@@ -218,7 +233,7 @@ private fun IconAction(icon: Int, description: String, enabled: Boolean = true, 
 // ---------------- chat ----------------
 
 @Composable
-private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, openSettings: (SettingsPart?) -> Unit) {
+private fun ChatPage(hub: Hub, typed: MutableState<TextFieldValue>, toBox: MutableState<Boolean>, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, openSettings: (SettingsPart?) -> Unit) {
     val list = rememberLazyListState()
     val last = hub.messages.lastOrNull()?.text?.length ?: 0
     LaunchedEffect(hub.messages.size, last) { 
@@ -249,7 +264,7 @@ private fun ChatPage(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
         AssistantOffer(hub) { openSettings(SettingsPart.Assistant) }
         hub.practice?.let { PracticeBar(it, enabled = !hub.busy && hub.waiting == null, onTopic = { t -> hub.send(t) }) { hub.send("Stop practice") } }
         VoiceLine(hub)
-        InputBar(hub, onMic, onCall, onGallery, onCamera, openSettings)
+        InputBar(hub, typed, toBox, onMic, onCall, onGallery, onCamera, openSettings)
     }
 }
 
@@ -439,8 +454,11 @@ private fun VoiceLine(hub: Hub) {
 
 /** A rounded box for the question: the model picker, the microphone, live chat and send live inside it. */
 @Composable
-private fun InputBar(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, openSettings: (SettingsPart?) -> Unit) {
-    var text by rememberSaveable { mutableStateOf("") }
+private fun InputBar(hub: Hub, typed: MutableState<TextFieldValue>, toBox: MutableState<Boolean>, onMic: () -> Unit, onCall: () -> Unit, onGallery: () -> Unit, onCamera: () -> Unit, openSettings: (SettingsPart?) -> Unit) {
+    val text = typed.value.text
+    val box = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(toBox.value) { if (toBox.value) { box.requestFocus(); keyboard?.show(); toBox.value = false } }
     val ready = hub.model == ModelState.Ready
     // what needs no model works at once; other questions wait until it has been loaded
     val canAsk = hub.waiting == null && !hub.checking
@@ -460,9 +478,9 @@ private fun InputBar(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
             Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp)) {
                 if (text.isEmpty()) Text(if (hub.photo != null) "Ask about the photo…" else "Ask anything…", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 BasicTextField(
-                    value = text, onValueChange = { text = it }, enabled = true, maxLines = 6,
+                    value = typed.value, onValueChange = { typed.value = it }, enabled = true, maxLines = 6,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = MaterialTheme.colorScheme.onSurface),
-                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth(),
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), modifier = Modifier.fillMaxWidth().focusRequester(box).testTag("question"),
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -475,7 +493,7 @@ private fun InputBar(hub: Hub, onMic: () -> Unit, onCall: () -> Unit, onGallery:
                 val busyVoice = hub.listening || hub.speaking
                 when {
                     hub.busy || busyVoice || hub.waiting != null -> RoundButton(R.drawable.ic_stop, "Stop") { if (hub.listening) hub.stopListening() else hub.stop() }
-                    text.isNotBlank() || hub.photo != null -> RoundButton(R.drawable.ic_send, "Send", enabled = canAsk) { hub.send(text); text = "" }
+                    text.isNotBlank() || hub.photo != null -> RoundButton(R.drawable.ic_send, "Send", enabled = canAsk) { hub.send(text); typed.value = TextFieldValue() }
                     else -> {
                         MicButton(enabled = canAsk && !hub.transcribing) { if (voiceReady) onMic() else openSettings(SettingsPart.Speech) }
                         Spacer(Modifier.width(4.dp))
