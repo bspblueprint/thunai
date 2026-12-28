@@ -117,7 +117,8 @@ class BubbleOnPhoneTest {
         until("the bubble is gone") { find(BACK) == null }
         otherApp(); tap(END)
         until("the end") { !hub.callOn && TalkService.now == null && find(BACK) == null && hears() == null }
-        assertFalse(shell("dumpsys activity services ${app.packageName}").contains("TalkService"))
+        // Android lists a service for a moment longer, while it is being closed
+        until("Android has closed the service") { "TalkService" !in shell("dumpsys activity services ${app.packageName}") }
         assertFalse("ending it doesn't bring Thunai to the front", hub.onScreen)
     }
 

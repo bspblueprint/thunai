@@ -13,7 +13,11 @@ object WebAnswers {
 
     fun wikipedia(words: String) = "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&generator=search&gsrsearch=${enc(words)}&gsrlimit=3&prop=extracts&exintro=1&explaintext=1&exlimit=3"
     fun news(words: String) = "https://news.google.com/rss/search?q=${enc(words)}&hl=en-IN&gl=IN&ceid=IN:en"
-    fun place(name: String) = "https://geocoding-api.open-meteo.com/v1/search?name=${enc(name)}&count=1&language=en"
+    fun place(name: String) = "https://geocoding-api.open-meteo.com/v1/search?name=${enc(called(name))}&count=10&language=en"
+    /** The service knows some Indian cities only by the name that they have now, and takes a small place elsewhere for "Bangalore". */
+    private val now = mapOf("bangalore" to "Bengaluru", "madras" to "Chennai", "bombay" to "Mumbai", "calcutta" to "Kolkata", "mysore" to "Mysuru", "mangalore" to "Mangaluru", "pondicherry" to "Puducherry", "pondy" to "Puducherry", "pondi" to "Puducherry", "trichy" to "Tiruchirappalli", "tiruchi" to "Tiruchirappalli",
+        "tuticorin" to "Thoothukudi", "tanjore" to "Thanjavur", "kovai" to "Coimbatore", "nellai" to "Tirunelveli", "ooty" to "Udhagamandalam", "trivandrum" to "Thiruvananthapuram", "cochin" to "Kochi", "calicut" to "Kozhikode", "vizag" to "Visakhapatnam", "baroda" to "Vadodara", "poona" to "Pune", "gurgaon" to "Gurugram", "allahabad" to "Prayagraj", "benares" to "Varanasi", "new delhi" to "New Delhi", "nyc" to "New York")
+    private fun called(name: String) = now[name.trim().lowercase()] ?: name
     fun weather(lat: Double, lon: Double) = "https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f".format(Locale.ENGLISH, lat, lon) +
         "&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2"
     fun rate(from: String, to: String) = "https://api.frankfurter.dev/v1/latest?base=$from&symbols=$to"
@@ -79,7 +83,10 @@ object WebAnswers {
 
     data class Place(val name: String, val lat: Double, val lon: Double)
 
-    fun readPlace(json: String): Place? = JSONObject(json).optJSONArray("results")?.optJSONObject(0)?.let { o ->
+    /** Of places with the same name, the largest one, and of those that only sound like it, an Indian one before others. [name] is what was asked for. */
+    fun readPlace(json: String, name: String = ""): Place? = JSONObject(json).optJSONArray("results")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) } }?.maxByOrNull { o ->
+        (o.optDouble("population", 0.0).takeIf { it > 0 } ?: 500.0) * (if (o.optString("name").equals(called(name), true)) 20 else 1) * (if (o.optString("country_code") == "IN") 5 else 1)
+    }?.let { o ->
         Place(listOf(o.getString("name"), o.optString("country")).filter { it.isNotEmpty() }.joinToString(", "), o.getDouble("latitude"), o.getDouble("longitude"))
     }
 

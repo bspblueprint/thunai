@@ -157,18 +157,24 @@ object Agent {
     private val gone = r("$B(?:over|finished|empty|out of|no more|ran out)$E|தீர்ந்|முடிஞ்|காலி")
     private val had = r("$B(?:bought|got (?:the|it|them|some)|picked|purchased|no longer|don't need|not needed)$E|வாங்கிட்ட|வாங்கியாச்சு")
 
+    /** "Turn on dark mode" isn't about the torch, "List the planets" asks for no list of one's own, and "Add me to the group" is for another app. */
+    private val light = r("$B(?:torch|flash ?light|flash|light|lamp|dark(?! (?:mode|theme))|(?:can't|cannot|can not) see|bright)|டார்ச்|லைட்|இருட்டு|வெளிச்ச")
+    private val ownList = r("$B(?:lists?|shopping|shop|groceries|grocery|buy|bought|need|store|market|supermarket)$E|லிஸ்ட்|வாங்க|கடை|பட்டியல்")
+    private val lists = r("^(?:(?:please|can you|could you)[ ,]+)*list$E|$B(?:list of|lines|files?|logs?|folders?|director(?:y|ies))$E")
+    private val elsewhere = r("$B(?:add|put|include) (?:me|him|her|them|us|this number)$E|$B(?:to|in|into) (?:the|my|a|our) (?:[\\p{L}]+ )?(?:group|team|class|contacts?|playlist|story|status|chat|channel|bill|sentence|code|file)$E")
+
     private fun job(what: String, of: String, q: String, alone: Boolean, tamil: Boolean, now: PhoneNow): Job? = when (what) {
         // two wishes in one line: one of them would be lost
         "alarm" -> if (';' in of) null else Job.Clock(ClockTalk.make(ClockTalk.Kind.Alarm, time(of, q, alone, now), "", tamil, now))
         "timer" -> Times.find(q, timer = true).let { h -> if (h.seconds != null && !h.several) h else Times.find(of, timer = true).takeIf { it.seconds != null && numbersOf(of).all { n -> n in numbersOf(q) } } }?.let { Job.Clock(ClockTalk.make(ClockTalk.Kind.Timer, it, "", tamil, now)) }
         "remind" -> { val (thing, at) = of.split(';', limit = 2).let { it[0].trim() to it.getOrElse(1) { "" }.trim() }; Job.Clock(ClockTalk.make(ClockTalk.Kind.Task, time(at, q, alone, now), title(thing, q), tamil, now)) }
         "calendar" -> calendar(of, q, alone, tamil, now)
-        "add" -> things(of, q).takeIf { it.isNotEmpty() }?.let { Job.Listed(ListTalk.Do.Add(null, it, tamil)) }
+        "add" -> things(of, q).takeIf { it.isNotEmpty() && !elsewhere.containsMatchIn(q) }?.let { Job.Listed(ListTalk.Do.Add(null, it, tamil)) }
         "off" -> things(of, q).takeIf { it.isNotEmpty() }?.let { Job.Listed(ListTalk.Do.Remove(null, it, tamil)) }
-        "list" -> Job.Listed(ListTalk.Do.Read(null, tamil))
+        "list" -> if (!ownList.containsMatchIn(q) || lists.containsMatchIn(q)) null else Job.Listed(ListTalk.Do.Read(null, tamil))
         "call" -> of.trim('"', ' ').takeIf { it.isNotEmpty() && it.split(' ').size <= 3 && said(it, q) }?.let { Job.Call(CallTalk.Wish(it, null, "", tamil)) }
         "open" -> of.trim('"', ' ').takeIf { it.isNotEmpty() && it.split(' ').size <= 3 && said(it, q) }?.let { Job.Open(it) }
-        "torch" -> Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
+        "torch" -> if (!light.containsMatchIn(q)) null else Job.Phone(PhoneTalk.Do.Torch(!of.startsWith("off", true), tamil))
         "volume" -> when (of.lowercase().substringBefore(' ')) { "up" -> Job.Phone(PhoneTalk.Do.Volume(true, null, tamil)); "down" -> Job.Phone(PhoneTalk.Do.Volume(false, null, tamil)); else -> null }
         "note" -> note(of, q)?.let { Job.Note(it, tamil) }
         "brief" -> if (!routine.containsMatchIn(q)) null else if (of.startsWith("off", true)) Job.Brief(false, null, tamil) else on(of.substringAfter(';', ""), q, tamil, now)
@@ -178,12 +184,13 @@ object Agent {
     /** "Our cat is called Mimi" is only told; "I'll need that later" asks for more. */
     private val keep = r("$B(?:later|again|afterwards|some ?day|one day|some ?where|(?:need|have|keep|store|save|lose|hold on to|hold of|find|remember|note|forget|track of) (?:it|this|that|them)|keep|track of|lose it|good to (?:know|have)|in mind|handy|for (?:me|the record))$E|அப்புறம்|பிறகு|தேவை|மறந்|மறக்க|ஞாபக|நினைவ")
     /** "I run every morning" isn't about the brief, and "a joke every morning" isn't either. */
+    private val briefAsked = r("$B(?:morning|daily) (?:brief(?:ing)?|summary)$E")
     private val routine = r("^(?=.*(?:$B(?:mornings?|daily|every ?day|each day|brief(?:ing)?)$E|காலை|தினம|தினசரி)).*(?:$B(?:(?:my|the|our) (?:day|plans?|schedule|agenda|calendar|meetings?|appointments?|diary)|what(?:'s| is| do i have) on|(?:morning|daily) (?:[a-z]+ )?(?:brief(?:ing)?|summary|updates?|messages?|notifications?|notice|reminder|thing)|brief(?:ing)?|(?:message|notification|update|summary)s? (?:each|every|in the) (?:morning|day))$E|அறிவிப்|சுருக்க|என் நாள|என் காலண்டர|என்ன (?:வேலை|பிளான்|மீட்டிங்|இருக்கு))")
     private fun on(of: String, q: String, tamil: Boolean, now: PhoneNow) = Job.Brief(true, time(of, q, true, now).clock?.let { (it.hour % 12 + if (it.half == Times.Half.PM || it.half == null && it.hour > 12) 12 else 0) * 60 + it.minute }, tamil)
     private val always = r("$B(?:(?:every|each) (?:morning|day)|every ?day|daily)$E|தினம|தினசரி")
     private val stops = r("$B(?:stop|no|not|don'?t|off|never|cancel|without)$E|வேண்டாம்|வேணாம்|நிறுத்")
     /** "Tell me my plans every morning at 7" needs no model: the calendar's rules know what it is about, but they only read one day or a week. */
-    fun eachMorning(question: String, now: PhoneNow): Job.Brief? = question.trim().replace('\u2019', '\'').let { q -> if (!always.containsMatchIn(q) || !routine.containsMatchIn(q) || stops.containsMatchIn(q) || other.containsMatchIn(q) && !eachDay.containsMatchIn(q)) null else on("", q, q.any { it in '\u0B80'..'\u0BFF' }, now) }
+    fun eachMorning(question: String, now: PhoneNow): Job.Brief? = question.trim().replace('\u2019', '\'').let { q -> if (!always.containsMatchIn(q) || !routine.containsMatchIn(q) || stops.containsMatchIn(q) || other.containsMatchIn(q) && !eachDay.containsMatchIn(q) && !briefAsked.containsMatchIn(q) || r("$B(?:news|weather|market)$E").containsMatchIn(q) && !eachDay.containsMatchIn(q)) null else on("", q, q.any { it in '\u0B80'..'\u0BFF' }, now) }
     /** What is kept has to be the user's own words: the piece that the model picked if it stands in the sentence like that, and else all of it. A left out "not" would turn it around. */
     private fun note(of: String, q: String): String? {
         if (words(of).size < 2 || !said(of, q) || !keep.containsMatchIn(q) || NoteTalk.isSecret(q)) return null

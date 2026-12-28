@@ -10,6 +10,12 @@ GitHub Actions builds the APK for each pull request and each change to `main` (`
 
 Thunai updates itself from this project's GitHub releases. Android asks before it installs. A downloaded version stays on the phone until it is installed: if Android's question is missed or cancelled, Settings › About installs it without a second download, also after a restart (`update/KeptUpdate.kt`). Its size, checksum and signature are checked before each try, and a newer version is offered in its place.
 
+## Everyday questions as a test
+
+`app/src/androidTest/assets/questions.tsv` holds 794 questions for every feature, as people type and say them: short and long, with slips and mistakes, in English, Tamil and both, follow-ups, and look-alikes that must not set a feature off. `EveryQuestionOnPhoneTest` sends all of them through the same steps as a question in the app, on both virtual phones. It checks what the app answers by itself, and that it leaves the rest to the model. Gemma's own answers aren't in it: they take a server half an hour, and a phone longer.
+
+When Thunai gets something wrong, add the question there first, with what must be in the answer. The columns are explained at the top of the file.
+
 ## Adding to it
 
 - **A command** for Linux, U-Boot or GDB: one line in `app/src/main/assets/commands.tsv`, see [The command list](models.md#the-command-list).

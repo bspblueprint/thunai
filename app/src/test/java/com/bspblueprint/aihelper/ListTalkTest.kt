@@ -8,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListTalkTest {
-    private fun told(d: Do?) = when (d) { null -> null; is Do.Add -> "add ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Remove -> "off ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Read -> "read ${d.list ?: "-"}"; is Do.Has -> "has ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Clear -> "clear ${d.list ?: "-"}" }
+    private fun told(d: Do?) = when (d) { null -> null; is Do.New -> "new ${d.list}"; is Do.Add -> "add ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Remove -> "off ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Read -> "read ${d.list ?: "-"}"; is Do.Has -> "has ${d.list ?: "-"}: ${d.items.joinToString("|")}"; is Do.Clear -> "clear ${d.list ?: "-"}" }
     private fun all(vararg l: Pair<String, String?>, names: List<String> = emptyList(), recent: Boolean = false, technical: Boolean = false) {
         val wrong = l.mapNotNull { (q, w) -> val g = told(ListTalk.wish(q, names, recent, technical)); if (g == w) null else "$q\n   wanted $w\n   got    $g" }
         assertTrue(wrong.joinToString("\n", "${wrong.size} wrong:\n"), wrong.isEmpty())

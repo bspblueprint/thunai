@@ -144,6 +144,8 @@ class NoteKeeper(val notes: Remembered) {
     private fun cover(terms: List<String>, k: Kept): Double { val has = NoteWords.every(k.text); return terms.count { t -> has.any { NoteWords.same(t, it) } } / terms.size.toDouble() }
 
     private val place = Regex("\\b(?:in|on|at|with|near|under|behind|inside|above|below|beside|next to|level|floor)\\b", RegexOption.IGNORE_CASE)
+    /** "Every Saturday" is no single day, and still says when. */
+    private val again = Regex("\\b(?:every|daily|weekly|monthly|(?:sun|mon|tues|wednes|thurs|fri|satur)days)\\b|ஒவ்வொரு|தோறும்|தினமும்", RegexOption.IGNORE_CASE)
     private val whose = listOf("birthday", "name", "blood", "address", "size", "age", "anniversary", "phone")
     private val possessor = Regex("([\\p{L}\\p{M}]+)['’]s\\b")
 
@@ -154,7 +156,7 @@ class NoteKeeper(val notes: Remembered) {
         val today = today(now); val ta = isTamil(q)
         var l = notes.all.filter { cover(a.terms, it) == 1.0 }
         // someone else's words, or an ordinary question that has one word in common with a note
-        if (a.theOne && !a.own) l = l.filter { k -> if (a.whereIs) isTamil(k.text) || place.containsMatchIn(NoteDates.without(k.text)) else k.days.isNotEmpty() }
+        if (a.theOne && !a.own) l = l.filter { k -> if (a.whereIs) isTamil(k.text) || place.containsMatchIn(NoteDates.without(k.text)) else k.days.isNotEmpty() || again.containsMatchIn(k.text) }
         if (!a.own && a.terms.size < 2 && !a.theOne) return null
         // "my birthday" isn't Ravi's
         if (a.own && !a.sure) l = l.filter { k -> a.terms.none { t -> whose.any { NoteWords.same(t, it) } } || possessor.findAll(k.text).all { m -> a.terms.any { NoteWords.same(m.groupValues[1].lowercase(), it) } } }

@@ -278,7 +278,12 @@ jobs:
           done
           adb shell run-as $p ls -l files/models
           adb logcat -G 8M; adb logcat -c
-          adb shell am instrument -w -e class $p.GoogleOnPhoneTest,$p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.EverydayOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          timeout 1800 adb shell am instrument -w -e class $p.GoogleOnPhoneTest,$p.ClockOnPhoneTest,$p.MorningOnPhoneTest,$p.EverydayOnPhoneTest,$p.EveryQuestionOnPhoneTest,$p.PixelOnPhoneTest,$p.ui.PixelPicturesTest $p.test/androidx.test.runner.AndroidJUnitRunner | tee result.txt
+          # it stopped somewhere: what the app was doing then
+          if ! grep -q "^OK (\|^FAILURES" result.txt; then
+            adb root; sleep 5; adb shell 'kill -3 $(pidof com.bspblueprint.aihelper)' || true; sleep 5
+            adb shell 'cat $(ls -t /data/anr/* | head -1)' | grep -A45 '^"main"\|^"Instr:' | cut -c1-200 || true
+          fi
           adb logcat -d -s AiHelperTest AiHelper TestRunner AndroidRuntime DEBUG | tail -160 | cut -c1-900
           grep -q "^OK (" result.txt
       - name: Pictures of the screens

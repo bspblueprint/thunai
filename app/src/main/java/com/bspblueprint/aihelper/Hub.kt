@@ -12,10 +12,13 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.bspblueprint.aihelper.commands.CommandList
+import com.bspblueprint.aihelper.commands.Terms
 import com.bspblueprint.aihelper.agent.Agent
 import com.bspblueprint.aihelper.agent.Claims
 import com.bspblueprint.aihelper.agent.Jobs
 import com.bspblueprint.aihelper.daily.Daily
+import com.bspblueprint.aihelper.daily.EventTalk
+import com.bspblueprint.aihelper.daily.Honest
 import com.bspblueprint.aihelper.daily.DailySums
 import com.bspblueprint.aihelper.daily.DayTalk
 import com.bspblueprint.aihelper.daily.ListTalk
@@ -46,6 +49,7 @@ import com.bspblueprint.aihelper.maths.MathCheck
 import com.bspblueprint.aihelper.maths.MathLines
 import com.bspblueprint.aihelper.maths.MathPrompt
 import com.bspblueprint.aihelper.maths.MathText
+import com.bspblueprint.aihelper.maths.Order
 import com.bspblueprint.aihelper.maths.Readings
 import com.bspblueprint.aihelper.maths.Sums
 import com.bspblueprint.aihelper.maths.Tutor
@@ -73,6 +77,7 @@ import com.bspblueprint.aihelper.phone.CpuTest
 import com.bspblueprint.aihelper.phone.ProcessorTalk
 import com.bspblueprint.aihelper.phone.TaskCalendar
 import com.bspblueprint.aihelper.phone.TamilTalk
+import com.bspblueprint.aihelper.phone.WorldTime
 import com.bspblueprint.aihelper.ui.Bubble
 import com.bspblueprint.aihelper.update.Updater
 import com.bspblueprint.aihelper.voice.Came
@@ -873,20 +878,30 @@ class Hub(private val app: Application) {
         Readings.of(q)?.let { reply(q, it.text, aloud, maths = true, says = it.aloud); return true }
         if (everyday(q, aloud)) return true
         // a sum whose numbers are all in the question
-        val sum = Sums.direct(q)
+        val sum = Sums.direct(q) ?: Order.answer(q)
         // a maths problem of a common kind, explained step by step
         if (sum == null || Tutor.wantsSteps(q)) withContext(Dispatchers.Default) { Tutor.solve(q) }?.let { reply(q, it.text(), aloud, maths = true, says = if (callOn) it.aloud() else null); return true }
         if (sum != null) { reply(q, sum, aloud); return true }
-        if (openApp(q, aloud)) return true
+        if (openApp(TamilTalk.app(q)?.let { "open $it app" } ?: q, aloud, said = q)) return true
         // before the notes: "Which of my stocks should I check?" asks for no note
         if (shares != null) { live(q, shares, aloud); return true }
         // before anything is looked up: what the user told Thunai stays on the phone, and so does a question about it
         if (recall(q, aloud)) return true
+        // "When is my eye test?" can stand in the calendar
+        if (tellEvent(q, aloud)) return true
+        // before the web: "Do you need the internet?" is about Thunai
+        Honest.answer(q)?.let { reply(q, it, aloud); return true }
+        // what a short form stands for, and the time in other cities: the model makes both up
+        Terms.answer(q)?.let { reply(q, it, aloud); return true }
+        WorldTime.answer(q, System.currentTimeMillis(), java.util.TimeZone.getDefault())?.let { reply(q, it, aloud); return true }
         val lookup = WebQuestion.of(q, asked()) ?: if (town && q.length < 40 && q.split(' ').size <= 3) Lookup.Weather(q.trimEnd('.', '?', '!')) else null
         // "Where did I keep the umbrella?" isn't about the weather
         if (lookup != null && noSuchNote(q, aloud)) return true
         if (lookup != null && lookup.live) { live(q, lookup, aloud); return true }
         Skills.answer(q)?.let { reply(q, it, aloud); return true }
+        // typed Tamil. A live chat has its own way, because an English answer can't be said in Tamil
+        if (!callOn && WhichTongue.isTamil(q)) TamilTalk.clock(q, withContext(Dispatchers.IO) { phone.now() })?.let { reply(q, it, aloud); return true }
+        if (!callOn && WhichTongue.isTamil(q) && TamilTalk.wantsLive(q)) { val l = TamilTalk.inEnglish(q)?.let { WebQuestion.of(it) }; if (l != null) live(q, l, aloud) else reply(q, TamilTalk.NOT_LIVE, aloud); return true }
         if (q.length > 100) return false
         if (PhoneFacts.asks(q)) { reply(q, PhoneFacts.answer(q, withContext(Dispatchers.IO) { phone.now() }), aloud); return true }
         if (askForNotes.containsMatchIn(q) && store.useNotes && docs.isEmpty() && noteWork == null) {
@@ -1054,6 +1069,8 @@ class Hub(private val app: Application) {
             Agent.read(out.toString(), q, now)
         } finally { checking = false; checkingWhat = "" }
         if (jobs.isEmpty()) return false
+        // "Should I open Facebook?" makes no sense where it isn't
+        jobs.firstNotNullOfOrNull { it as? Agent.Job.Open }?.let { j -> if (withContext(Dispatchers.IO) { AppNames.find(j.app, apps.all()) } == AppNames.Found.None) { tell(q, Daily.Said("I can't find an app called ${j.app} on this phone."), aloud); return true } }
         val said = jobs.filter { it.reads }.map { run(it) }.toMutableList()
         val (changes, there) = notThere(jobs.filter { !it.reads })
         said += there
@@ -1092,6 +1109,9 @@ class Hub(private val app: Application) {
 
     // ---------- a day of the calendar ----------
 
+    /** The last day that was read out. */
+    private var lastDay: LocalDate? = null
+
     /** Reads out the day of the phone's calendar that [q] asks for. The model has no part in it, and doesn't get to see it afterwards. */
     private suspend fun tellDay(q: String, aloud: Boolean): Boolean {
         val after = messages.lastOrNull()?.sent == CalendarTalk.UNSEEN
@@ -1099,16 +1119,37 @@ class Hub(private val app: Application) {
         val now = withContext(Dispatchers.IO) { phone.now() }
         // "every morning" is the brief
         Agent.eachMorning(q, now)?.let { offer(q, listOf(it), now, aloud); return true }
-        val more = DayTalk.asks(q, now, after, messages.lastOrNull()?.text)
-        val day = if (more != null) null else when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
+        // "And the day after?" counts from the day that was read out
+        val next = lastDay?.takeIf { after }?.let { DayTalk.dayAfter(q, it) }
+        val more = if (next != null) null else DayTalk.asks(q, now, after, messages.lastOrNull()?.text)
+        val day = next ?: if (more != null) null else when (val ask = CalendarTalk.asks(q, now, after) ?: return false) {
             // "When is my next meeting?" can stand in what the user asked to remember
             is CalendarTalk.Ask.NotOneDay -> { if (!recall(q, aloud)) reply(q, Skills.answer(q) ?: CalendarTalk.oneDay(ask.tamil), aloud); return true }
             is CalendarTalk.Ask.OnDay -> ask
         }
+        lastDay = more?.last ?: day!!.day
         val read = readDays(more?.first ?: day!!.day, more?.last ?: day!!.day, now)
         messages += Msg("user", q); messages += Msg("assistant", if (more != null) DayTalk.say(read, more, now) else DayBrief.say(read, day!!.day, now, day.tamil), sent = CalendarTalk.UNSEEN)
         keepChat()
         if (aloud) sayReply(messages.last().text, onPhone = true)
+        return true
+    }
+
+    /** "When is my eye test?", from the calendar. Android isn't asked for it here: the question may be about something else. */
+    private suspend fun tellEvent(q: String, aloud: Boolean): Boolean {
+        val ask = EventTalk.asks(q) ?: return false
+        if (locked || !testing && !days.allowed()) return false
+        val now = withContext(Dispatchers.IO) { phone.now() }; val today = DayBrief.today(now)
+        val said = DayTalk.named(readDays(today, today.plusDays(EventTalk.AHEAD), now), ask, now)
+        if (said == null) {
+            // both places were looked at
+            if (!ask.own || keeps.nothing(q, messages.map { it.text }) == null || store.useNotes && docs.isNotEmpty()) return false
+            reply(q, if (ask.tamil) "அதைப் பற்றி என் குறிப்புகளிலும் இல்லை, அடுத்த ${EventTalk.AHEAD} நாட்களுக்கான உங்கள் காலண்டரிலும் அந்தப் பெயரில் எதுவும் இல்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன்." else "I have no note about that, and nothing with that name is in your calendar for the next ${EventTalk.AHEAD} days, so I won't guess. Say \u201cremember that\u2026\u201d and I'll keep it for the next time.", aloud)
+            return true
+        }
+        messages += Msg("user", q); messages += Msg("assistant", said, sent = CalendarTalk.UNSEEN)
+        keepChat()
+        if (aloud) sayReply(said, onPhone = true)
         return true
     }
 
@@ -1179,6 +1220,7 @@ class Hub(private val app: Application) {
             // needs no numbers: such money shouldn't go into shares at all
             l is Lookup.Plan && PlanAnswers.tooSoon(l) -> PlanAnswers.soon(tamil)
             l is Lookup.Mine && l.typed == null && !Web.knowsShares -> if (tamil) ReviewAnswers.NOTHING_TAMIL else ReviewAnswers.NOTHING
+            l is Lookup.NoSource && tamil -> "இதன் விலையைச் சொல்லும் இலவச ஆதாரம் என்னிடம் இல்லை, அதனால் ஊகித்துச் சொல்ல மாட்டேன்."
             l is Lookup.NoSource -> "I have no free source for ${l.what} prices, so I can't tell you, and I won't guess."
             !store.useWeb -> if (tamil) "இதற்கு இணையம் தேவை. அமைப்புகளில், Internet பக்கத்தில், இணையத்தில் தேடுவது அணைக்கப்பட்டுள்ளது." else "Live numbers need the internet, and looking things up is switched off in Settings, under Internet."
             now.network == null -> if (tamil) "இப்போது இணையம் இல்லை. இணைத்த பிறகு மீண்டும் கேளுங்கள்." else "That is not available offline. Connect to the internet and ask me again."
@@ -1316,7 +1358,7 @@ class Hub(private val app: Application) {
             // "How should I prepare for my exam?" comes with the note about that exam
             val told = if (step != null || locked || rewording || toTamil || with != null || WebQuestion.isWriting(q) && !drafts.containsMatchIn(q)) null else withContext(Dispatchers.IO) { keeps.forModel(q, day()) }
             // what is added goes with the question, and stays with it: a changed earlier text would have to be read again
-            val added = if (rewording) "" else (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
+            val added = if (rewording) "" else (if (toTamil || WebQuestion.isWriting(q)) "" else withContext(Dispatchers.IO) { PhoneFacts.forQuestion(q, phone.now(), if (ProcessorTalk.concerns(q)) ProcessorTalk.fact(phone.processor) else null) }) + (if (toTamil || WebQuestion.isWriting(q)) "" else Terms.note(q)) + (if (tamil || inCall || toTamil || WebQuestion.isWriting(q)) "" else Prompt.typedIn(q, history.lastOrNull()?.text)) + if (tamil) Prompt.spokenTamil(q) else if (inCall) Prompt.spoken(q, lite = big == Models.GEMMA_LITE) else ""
             val listed = if (rewording || toTamil || with != null || step != null) emptyList() else withContext(Dispatchers.Default) { commands.find(q, asked(history).lastOrNull()) }
             // small things that the model can't know are looked up, when the phone is online; the notes come first
             val lookup = if (step != null || !store.useWeb || rewording || tamil || toTamil || with != null || told != null || hits.isNotEmpty() || listed.isNotEmpty()) null else WebQuestion.of(q, asked(history))?.takeIf { !it.live }
@@ -1498,7 +1540,7 @@ class Hub(private val app: Application) {
         val line = StringBuilder(); var enough = false
         val r = aside(start.map { (role, words) -> Turn(role, words) } + Turn("user", one), 40 + one.length / 2, 0f, { line.clear(); enough = false }) { line.append(it); enough = '\n' in line.trimStart(); !enough }
         if (!r.done || r.code == ChatResult.STOPPED && !enough || line.isBlank()) return null
-        return Check.settle(one, Practice.corrected(line.trimStart().lineSequence().first(), one), asked)
+        return Check.settle(one, Check.withoutThe(Practice.corrected(line.trimStart().lineSequence().first(), one)), asked)
     }
 
     /** "What was wrong in what I just said?" and "Correct my English: ...": the model corrects, and the app says what changed and why. */
@@ -1665,6 +1707,18 @@ class Hub(private val app: Application) {
     }
 
     fun stopSelfTest() { if (testing) { testJob?.cancel(); halt() } }
+
+    /** What the app's own rules answer to [said], or null when they leave it to the model. For the tests: nothing is done on the phone, and the calendar, lists and contacts are made up. */
+    internal suspend fun ownAnswer(said: String, newChat: Boolean, forget: Boolean = newChat): String? = withContext(Dispatchers.Main) {
+        testing = true
+        try {
+            if (newChat) messages.clear()
+            if (forget) testKeeper.notes.clear()
+            val had = messages.size
+            if (begin(said, aloud = false) { act(it, aloud = false) } == null) messages.drop(had).filter { it.role == "assistant" }.joinToString("\n") { it.text }
+            else { messages += Msg("user", said); messages += Msg("assistant", "\u2026"); null }
+        } finally { testing = false }
+    }
 
     /** For the tests on a phone: one question by itself. */
     internal suspend fun testOneNow(t: SelfTest.Question): SelfTest.Answer = withContext(Dispatchers.Main) { testing = true; try { testOne(t) } finally { testing = false } }

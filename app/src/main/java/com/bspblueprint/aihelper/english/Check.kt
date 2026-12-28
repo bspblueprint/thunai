@@ -26,6 +26,10 @@ data class Fix(val from: String, val to: String, val kind: Kind, val why: String
  * changed, and why, is found here: a small model gives a wrong reason easily, and also "corrects" capitals, casual words and Indian English.
  */
 object Check {
+    private val brand = Regex("\\b(?:the|The) (?=(?:YouTube|WhatsApp|Google|Facebook|Instagram|Gmail|Twitter|Netflix|Amazon|Flipkart|Android|Linux|Bluetooth|Wi-?Fi Direct|Google Maps|Google Pay)\\b(?! ?(?:app|application|website|site|page|channel|video|videos|link|logo|team|account|kernel|command|driver|device|headset|speaker|store|office|company|search|group|message|messages|chat|user|users|version|phone|system|community|icon|button|notification|order|server|foundation|pixel|play|home|cloud|drive|doc|docs|sheet|calendar)s?\\b))")
+    /** "Open the YouTube": the name of an app or a system has no "the", which a small model lets pass. */
+    fun withoutThe(s: String) = brand.replace(s, "").let { t -> if (t != s && s.firstOrNull()?.isUpperCase() == true) t.replaceFirstChar(Char::uppercase) else t }
+
     // ---- are they the same? ----
 
     private val fillers = setOf("um", "uh", "uhm", "hmm", "ah", "er", "oh")

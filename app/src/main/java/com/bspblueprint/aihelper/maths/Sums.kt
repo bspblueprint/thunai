@@ -72,7 +72,8 @@ object Sums {
 
     /** What to work out for [question] from the numbers in it, or in the texts that were [given] before. Null when it isn't a sum, or there are no numbers for one. */
     fun needed(question: String, given: List<String>): Kind? {
-        if (WebQuestion.isWriting(question)) return null
+        // money that grows over the years isn't one sum of the numbers in the question
+        if (WebQuestion.isWriting(question) || r("\\b(?:sip|fd|rd|deposit|interest|emi|loan|compound(?:ed)?|cagr|per annum|p\\.a)\\b|\\b(?:per|every|a|each) (?:month|year)\\b").containsMatchIn(question) && r("\\d ?(?:years?|yrs?|months?)\\b").containsMatchIn(question)) return null
         // in a pasted text with the question at its end, only the question tells what to do
         val asked = asked(question)
         val k = kind(asked) ?: return null

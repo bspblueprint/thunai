@@ -51,13 +51,24 @@ object CallTalk {
         val ta = isTamil(q)
         var who = (call.find(q) ?: give.find(q))?.groupValues?.get(1) ?: tamilCall.find(q)?.groupValues?.get(1)?.let(::undative) ?: return null
         who = who.replace(tail, "").trim(' ', ',', '"', '\u201c', '\u201d')
-        digits.find(Digits.of(who).takeIf { it.any(Char::isDigit) } ?: "")?.let { m -> val n = m.groupValues[1].filter { it.isDigit() || it == '+' }; return if (n.count(Char::isDigit) in 3..15) Wish("", n, "", ta) else null }
+        digits.find(dialled(who))?.let { m -> val n = m.groupValues[1].filter { it.isDigit() || it == '+' }; return if (n.count(Char::isDigit) in 3..15) Wish("", n, "", ta) else null }
         if (emergency.containsMatchIn(who)) return Wish(who, EMERGENCY, "", ta)
         var kind = ""
         kindAfter.find(who)?.let { m -> if (m.range.first > 0) { kind = kindOf(m.groupValues[1]); who = who.substring(0, m.range.first) } }
         who = who.replace(r("^(?:my|our|dear|என்|என்னோட) "), "").replace(r("(?:'s)?(?: (?:number|phone))?$"), "").trim()
         if (who.isEmpty() || who.split(' ').size > 4 || notWho.matches(who) || more.containsMatchIn(who) || who.none(Char::isLetter)) return null
         return Wish(who, null, kind, ta)
+    }
+    private val figures = "zero one two three four five six seven eight nine".split(' ').withIndex().associate { it.value to it.index.toString() } + mapOf("oh" to "0", "o" to "0")
+    /** A phone number as it was said. Every digit counts, also a 0 at the beginning, which a number to calculate with loses. */
+    private fun dialled(who: String): String {
+        if (r("[\\d+ -]*\\d[\\d -]*").matches(who.replace(r("^(?:the )?(?:number )?"), ""))) return who
+        val out = StringBuilder(); var times = 1
+        for (w in who.replace(r("^(?:the )?(?:number )?"), "").lowercase().split(' ', '-').filter { it.isNotEmpty() }) {
+            if (w == "double" || w == "triple") { times = if (w == "double") 2 else 3; continue }
+            out.append((figures[w] ?: w.takeIf { it.all(Char::isDigit) } ?: return Digits.of(who).takeIf { it.any(Char::isDigit) }.orEmpty()).repeat(times)); times = 1
+        }
+        return out.toString()
     }
     private fun kindOf(s: String) = when (s.lowercase()) { "mobile", "cell", "மொபைல்" -> "mobile"; "home", "house", "landline", "வீட்டு" -> "home"; else -> "work" }
 

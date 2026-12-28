@@ -71,14 +71,16 @@ object CalendarTalk {
             said.any(::loose) && day != null || "scheduled" in said && what && day != null ||
             r("\\bmy day\\b").containsMatchIn(q) || r("\\b(?:how|what) (?:is|does|will)\\b.*\\b(?:look(?:ing)?|like|planned|scheduled|lined up)\\b").containsMatchIn(q) && day != null ||
             r("\\b(?:morning|daily|day|my) brief(?:ing)?\\b").containsMatchIn(q) || r("\\bbrief(?:ing)?\\b").containsMatchIn(q) && (day != null || i) ||
-            r("\\b(?:do i have|have i got|i have)\\b").containsMatchIn(q) && what && day != null || r("^(?:what|is there anything|anything) (?:is )?on (?:for |my )?(?:today|tomorrow|this|the|on)\\b").containsMatchIn(q) && day != null ||
-            (i || "நான்" in said) && said.any { it in tamilFree } && day != null ||
+            r("\\b(?:do i have|have i got|i have)\\b").containsMatchIn(q) && what && day != null || r("^(?:what|is there anything|anything) (?:is )?on (?:for |my )?(?:today|tomorrow|this|the|on|next|(?:sun|mon|tues|wednes|thurs|fri|satur)day)\\b").containsMatchIn(q) && day != null ||
+            (i || said.any { it in AM_I }) && said.any { it in tamilFree } && day != null ||
             r("(?:என்|என்னோட|என்னுடைய|எனது|இன்று) நாள் .*எப்படி|எப்படி .*(?:என்|என்னோட|இன்று) நாள்").containsMatchIn(q) || said.any { it == "எனக்கு" || it == "enaku" || it == "enakku" } && what && day != null
         if (!about) return null
         // "this week", "next month": and "the next event" isn't a day either
         if (said.any { w -> long(w) } && day !is Day.Weekday) return Ask.NotOneDay(tamil)
         return on(day ?: Day.In(0), now)?.let { Ask.OnDay(it, tamil) } ?: Ask.NotOneDay(tamil)
     }
+    /** "Am I", which Tamil says with the ending alone. */
+    private val AM_I = words("நான் இருக்கேனா இருக்கிறேனா இருப்பேனா")
     private val OWN = words("my me i we our என் என்னோட என்னுடைய எனது எனக்கு எங்க எங்கள் நான் en ennoda enaku enakku")
     private val WHAT = words("what anything something என்ன என்னென்ன என்னவெல்லாம் ஏதாவது ஏதும் enna ennenna")
     private val AND = words("and what about how is on for the then also show me tell உம் என்ன எப்படி சொல்லு சொல்லுங்க சொல்லுங்கள் அப்போ")

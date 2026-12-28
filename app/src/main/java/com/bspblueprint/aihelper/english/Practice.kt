@@ -126,7 +126,7 @@ object Practice {
         if (s.equals(NAME, true)) return true
         val w = words(s)
         if (w.size > 18 || asks.containsMatchIn(s) || r("\\b(?:not|don't|stop|yesterday|was|did|every ?day|alarm|remind|timer|task|script|code|write|translate)\\b").containsMatchIn(s)) return false
-        val calls = r("^(?:ok(?:ay)?|so|hey|hi|hello|thunai|please|now|yes|[, ])*(?:let'?s|let us|can we|can you|could you|could we|shall we|i want|i'd like|i would like|i need|help me|start|begin|practi[sc]|teach|train|coach|english|spoken|have|do|we can|we should|be my)\\b").containsMatchIn(s)
+        val calls = r("^(?:ok(?:ay)?|so|hey|hi|hello|thunai|please|now|yes|[, ])*(?:let'?s|let us|can we|can you|could you|could we|shall we|i want|i'd like|i would like|i need|help me|start|begin|practi[sc]e?|teach|train|coach|english|spoken|have|do|we can|we should|be my)\\b").containsMatchIn(s)
         if (!calls) return false
         return practise.containsMatchIn(s) && (english.containsMatchIn(s) || r("\\b(?:interview|meeting|conversation|talking)\\b").containsMatchIn(s)) ||
             learn.containsMatchIn(s) && r("\\b(?:spoken )?english\\b").containsMatchIn(s)

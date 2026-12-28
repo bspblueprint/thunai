@@ -44,7 +44,7 @@ internal object Words {
     private val joined = listOf(
         "u[ -]?boot" to "uboot", "core[ -]?(?:dump|file)s?" to "coredump", "device[ -]?tree" to "devicetree", "break[ -]?point" to "breakpoint", "watch[ -]?point" to "watchpoint", "back[ -]?trace" to "backtrace",
         "call stack|stack trace" to "backtrace", "k[ -]gdb" to "kgdb", "gdb[ -]server" to "gdbserver", "i2c[ -]?tools" to "i2c", "file ?systems?" to "filesystem", "environment" to "env", "command[ -]?line" to "cmdline",
-        "boot ?loader" to "uboot", "e[ -]?mmc" to "emmc", "sd[ -]?card" to "sdcard", "wi-?fi" to "wifi", "real[ -]time" to "realtime", "open ?ocd" to "openocd", "root ?fs" to "rootfs", "dead ?lock" to "deadlock", "multi-?arch" to "multiarch", "multi[ -]?thread(?:ed|ing)?" to "threads",
+        "boot ?loader" to "uboot", "board[ -]?info(?:rmation)?" to "bdinfo", "e[ -]?mmc" to "emmc", "sd[ -]?card" to "sdcard", "wi-?fi" to "wifi", "real[ -]time" to "realtime", "open ?ocd" to "openocd", "root ?fs" to "rootfs", "dead ?lock" to "deadlock", "multi-?arch" to "multiarch", "multi[ -]?thread(?:ed|ing)?" to "threads",
     ).map { (a, b) -> Regex("\\b(?:$a)", RegexOption.IGNORE_CASE) to b }
 
     private val same = mapOf(
@@ -131,7 +131,9 @@ class CommandList(lines: Sequence<String>) {
             if (names.size <= 3) return names.map { k -> by.getValue(k).map { it to score(it) }.sortedWith(order).first().first }
         }
 
-        if (words.isEmpty() || !intent.containsMatchIn(plain) || group == null && !topic.containsMatchIn(plain)) return emptyList()
+        // "GDB step into a function" says what is wanted without asking how
+        val short = said != null && words.size in 2..5 && !asksWhat.containsMatchIn(plain)
+        if (words.isEmpty() || !short && !intent.containsMatchIn(plain) || group == null && !topic.containsMatchIn(plain)) return emptyList()
         val wanted = group ?: Command.Group.Linux
         // GDB joins a program on the same machine by itself, and one on a board through gdbserver: both at once made the model take the wrong one
         val far = elsewhere.containsMatchIn(plain) || said == null && before != null && elsewhere.containsMatchIn(Words.plain(before))
@@ -152,10 +154,11 @@ class CommandList(lines: Sequence<String>) {
         val linux = r("\\b(?:linux|bash|shell|terminal|ubuntu|debian|oops)\\b")
         /** What the list is about. Without one of these words a question has to name Linux, U-Boot or GDB, or the command itself. */
         val topic = r("\\b(?:i2c|spi|spidev|gpios?|pinctrl|pinmux|uart|serial|usb|pcie?|kernel|dmesg|modules?|drivers?|devicetree|dtbo?|dtso?|overlay|irqs?|interrupts?|mtd|nand|nor|mmc|emmc|sdcard|partitions?|mount|filesystem|rootfs|ext4|" +
-            "ftrace|perf|strace|syscalls?|system calls?|sysrq|oops|debugfs|sysfs|regulators?|ethernet|eth0|systemd|probe|boot|deferred|board|network|dynamic debug|threads?|process(?:es)?|pid|jtag|swd|tftp|yocto|cpu|cmdline|command)\\b")
+            "ftrace|perf|strace|syscalls?|system calls?|sysrq|oops|debugfs|sysfs|regulators?|ethernet|eth0|systemd|probe|boot|deferred|board|network|dynamic debug|threads?|process(?:es)?|pid|jtag|swd|tftp|yocto|cpu|cmdline|command|file permissions?|chmod|log files?|(?:a|the) logs?)\\b")
         /** Asks how something is done, and not what something is. */
         val intent = r("\\bcommands?\\b|\\bhow (?:do|can|to|should|would|could|will)\\b|\\bepp?ad[iy]\\b|\\bpann?(?:u|a)\\w*|\\bset ?up\\b|எப்படி|எவ்வாறு|கமாண்ட்|கட்டளை|காட்ட|பார்க்க|^(?:please |can you |could you )?(?:show|list|see|print|read|write|set|find|check|scan|dump|enable|disable|turn|load|unload|remove|mount|unmount|" +
             "erase|flash|copy|boot|start|stop|attach|connect|measure|trace|record|follow|decompile|compile|build|convert|apply|capture|open|get|give|which|save|delete|change|debug|step|reset|test|kill|run|ping)\\b")
+        val asksWhat = r("^(?:(?:please|hey|ok|so|and|thunai)[ ,]+)*(?:what|whats|why|who|when|where|is|are|does|do|did|can|explain|describe|define|tell|difference|compare|list|give|write|my|i)\\b|\\b(?:difference|meaning|vs|versus|history|best|book|course|learn)\\b")
         /** An ordinary word that is meant as a command: "the finish command", "what does step do", "break and tbreak". */
         fun asName(n: String): Regex { val e = Regex.escape(n); return r("\\b$e command\\b|\\bcommand $e\\b|`$e`|^$e\\b.{0,12}$|\\bwhat (?:is|does|are) (?:the )?$e\\b(?! \\w+ing)|\\b(?:between|difference of) $e\\b|\\b$e (?:and|or|vs) \\w+ in\\b|\\b(?:and|or|vs) $e(?: in\\b|\\W*$)") }
         /** Asks about words, or for something to be written: the list has nothing for that. */

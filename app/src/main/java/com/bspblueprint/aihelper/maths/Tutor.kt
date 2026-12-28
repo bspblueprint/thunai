@@ -23,7 +23,7 @@ object Tutor {
     // ---------- problems in signs ----------
 
     /** The words that may stand around a problem in signs. With any other word it is about something else. */
-    private val common = ("please can could you tell me show explain how to do i we find what is the are value values of a an and for solve this that these equation equations expression expressions following with steps step by using use in detail it answer sum problem maths math mathematics question " +
+    private val common = ("much whats please can could you tell me show explain how to do i we find what is the are value values of a an and for solve this that these equation equations expression expressions following with steps step by using use in detail it answer sum problem maths math mathematics question " +
         "calculate work out evaluate get let given if when where then s whats simplify simplest form its their now help understand want know give each both also result does have has number numbers explanation reason reasons why clearly simply simple way method check my " +
         "தீர்க்க தீர் தீர்க்கவும் தீர்வு காண்க கண்டுபிடி கண்டுபிடிக்க கண்டுபிடிக்கவும் மதிப்பு மதிப்பைக் மதிப்பை என்ன எவ்வளவு எனில் என்றால் சுருக்குக சுருக்கு சுருக்கவும் விளக்கு விளக்குக விளக்குங்கள் படிப்படியாக படி சமன்பாடு சமன்பாட்டை சமன்பாட்டைத் இன் ன் ஐ இல் மற்றும் ஆல் சொல்லு சொல்லுங்கள் இதை இந்த கணக்கு கணக்கிடுக ஆகியவற்றின் ஆகியவற்றைக் ஆகியவற்றை இவற்றைக் இவற்றை எப்படி").split(' ').toSet()
     private val known = "is of to by if and the for in at it an as or on be we do no so my me us up go km cm mm kg pm am rs how what find solve sum ans val".split(' ').toSet()
@@ -43,13 +43,16 @@ object Tutor {
             if (p.any { it.isLetterOrDigit() }) parts += p
             now.clear()
         }
-        for (raw in text.split(Regex("\\s+"))) {
+        val all = text.split(Regex("\\s+"))
+        for ((at, raw) in all.withIndex()) {
+            // "ab + bc": the sign behind it shows that "ab" is no word
+            val signed = Regex("[-+−–×÷=].*").matches(all.getOrNull(at + 1).orEmpty())
             var w = raw.trimEnd('?', '!', ';', ':', '"', '”').trimStart('"', '“')
             val stop = w.length < raw.length || w.endsWith(",") || w.endsWith(".")
             w = w.trimEnd(',', '.')
             if (w.isEmpty()) { end(); continue }
             val letters = Regex("[A-Za-z]+").findAll(w).map { it.value }.toList()
-            val signs = token.matches(w) && letters.all { l -> l.length == 1 || l.length <= 3 && l.lowercase() !in known && (l.length < w.length || l.length == 2 && now.isNotEmpty()) }
+            val signs = token.matches(w) && letters.all { l -> l.length == 1 || l.length <= 3 && l.lowercase() !in known && (l.length < w.length || l.length == 2 && (now.isNotEmpty() || signed)) }
             if (signs) { now += w; if (stop) end() } else { end(); words += Regex("[\\p{L}\\p{M}\\p{N}]+").findAll(w.lowercase()).map { it.value } }
         }
         end()
@@ -85,8 +88,8 @@ object Tutor {
 
         val read = s.parts.map { Ex.read(it) }
         // several numbers with commas between them are one part for each
-        if (take("hcf", "gcd", "lcm", "மீ", "சி", "பொ", "ம", "கா", "மீசிம", "மீபொகா")) {
-            val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?கா").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம").containsMatchIn(low)
+        if (take("hcf", "gcd", "lcm", "மீ", "சி", "பொ", "ம", "கா", "மீசிம", "மீபொகா", "மீபொவ", "வ", "மீப்பெரு", "மீச்சிறு", "பொது", "வகுத்தி", "காரணி", "மடங்கு")) {
+            val low = text.lowercase(); val hcf = r("\\b(?:hcf|gcd)\\b|மீ\\.? ?பொ\\.? ?(?:கா|வ)|மீப்பெரு").containsMatchIn(low); val lcm = r("\\blcm\\b|மீ\\.? ?சி\\.? ?ம|மீச்சிறு").containsMatchIn(low)
             take("prime", "factorisation", "factorization", "factors", "highest", "lowest")
             val n = s.parts.flatMap { it.split(',', ' ') }.filter { it.isNotBlank() }.map { Exact.read(it) ?: return null }
             return if (common.containsAll(words)) solver.hcfLcm(n, hcf, lcm) else null
@@ -110,6 +113,8 @@ object Tutor {
             if (!common.containsAll(words)) return null
             return when (one) { is Ex.Pow -> if (one.n == 2) one.a.value()?.let { solver.byIdentity(it, it) } else null; is Ex.Two -> if (one.op == '×') solver.byIdentity(one.a.value() ?: return null, one.b.value() ?: return null) else null; else -> null }
         }
+        // "Use an identity to find (x + 3)²"
+        if (one != null && !plain && (one is Ex.Pow || one is Ex.Two && one.op == '×') && take("identity", "identities", "முற்றொருமையைப்", "முற்றொருமை", "பயன்படுத்தி")) { take("suitable", "algebraic", "square", "product", "appropriate", "expand", "standard"); return if (common.containsAll(words)) solver.expand(one) else null }
         if (one != null && !plain && take("factor*", "காரணிப்படுத்துக", "காரணிப்படுத்து", "காரணிகளைக்", "காரணிகள்", "காரணிப்படுத்தவும்")) { take("completely", "fully", "splitting", "middle", "term"); return if (common.containsAll(words)) solver.factorise(one) else null }
         if (one != null && !plain && take("expand", "expansion", "multiply", "product", "open", "bracket", "brackets", "விரிவாக்குக", "விரிவாக்கு", "விரிவுபடுத்துக", "பெருக்குக")) { take("identity", "identities", "suitable"); return if (common.containsAll(words)) solver.expand(one) else null }
         if (e.size >= 2) {

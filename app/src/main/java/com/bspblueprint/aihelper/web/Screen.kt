@@ -194,7 +194,7 @@ internal object ScreenQuestion {
     private val stocks = r("\\b(?:stocks|shares|companies|scrips|holdings|portfolio|watch ?list|screen(?:er)?s?|nifty|banks|(?:large|mid|small)[- ]?caps?|blue[- ]?chips?)\\b")
     /** Only reading is done, and these ask for something else. */
     private val never = r("\\b(?:add|remove|delete|create|place|order|sell my|cancel|mutual funds? (?:with|by|sorted)|etfs?|us stocks?|american|crypto\\w*|bitcoin|kernel|driver|in stock|out of stock|news|headlines|remind|remember|alarm|timer)\\b|^(?:please )?(?:open|note|save|set|launch)\\b")
-    private val meaning = r("\\b(?:what (?:is|are|does) (?:a |an |the )?(?:pe|p/e|pb|roe|roce|eps|dividend|market ?cap|debt|beta|rsi|stock|share)\\b(?! of)|meaning|definition|define|difference between|how (?:is|are|do|does|to)\\b.*\\b(?:calculated?|work|mean))")
+    private val meaning = r("\\bwhat (?:does|do)\\b.*\\bmeans?\\b|\\bfull form\\b|\\bstands? for\\b|\\b(?:what (?:is|are|does) (?:a |an |the )?(?:pe|p/e|pb|roe|roce|eps|dividend|market ?cap|debt|beta|rsi|stock|share)\\b(?! of)|meaning|definition|define|difference between|how (?:is|are|do|does|to)\\b.*\\b(?:calculated?|work|mean))")
 
     private val mine = r("\\b(?:my|our) (?:(?!screen|saved|watch)[\\p{L}-]+ ){0,2}(?:stocks|shares|holdings|portfolio|gainers|losers)\\b|\\b(?:stocks|shares|companies) (?:that )?i (?:already )?(?:own|hold|have)\\b")
     private val watch = r("\\bwatch ?lists?\\b")

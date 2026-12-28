@@ -30,7 +30,7 @@ object Web {
     }
 
     private suspend fun look(l: Lookup, max: Int, zone: TimeZone, clock24: Boolean): Found? = when (l) {
-        is Lookup.Weather -> WebAnswers.readPlace(get(WebAnswers.place(l.place)))?.let { p ->
+        is Lookup.Weather -> WebAnswers.readPlace(get(WebAnswers.place(l.place)), l.place)?.let { p ->
             val t = WebAnswers.readWeather(get(WebAnswers.weather(p.lat, p.lon)), p.name)
             Found(t, listOf("Open-Meteo"), l.place, direct = t)
         }

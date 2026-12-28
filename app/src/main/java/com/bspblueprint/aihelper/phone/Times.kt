@@ -157,10 +157,12 @@ object Times {
             if (r("^[012]\\d[0-5]\\d ?(?:hours|hrs)$").matches(m.value)) return@let
             val after = s.substring(m.range.last + 1)
             if (!timer && (r("^\\s*(?:before|early|முன்)").containsMatchIn(after) || r("$B(?:for|at|to) $").containsMatchIn(lead) && r("^\\d{1,2} ?(?:hours?|hrs?)$").matches(m.value) && !r("^ *(?:from now|later)").containsMatchIn(after))) vague = true
+            // "5 minutes and 10 minutes" are two lengths, and no quarter of an hour
+            else if (timer && eachLength.findAll(m.value).map { r("\\d+$|[\\p{L}]+$").find(it.groupValues[3])?.value?.take(1)?.lowercase() }.toList().let { u -> u.size > 1 && u.distinct().size < u.size }) { seconds = Math.round(sum.first() ?: return@let).toInt(); spoken = m.value; cut(m); more = true }
             else if (null !in sum) { seconds = Math.round(sum.filterNotNull().sum()).toInt(); spoken = m.value; cut(m) }
         } else if (timer) clockWithMinutes.find(s)?.let { m -> seconds = ((number(m.groupValues[1]) ?: 0.0) * 3600 + (number(m.groupValues[2]) ?: 0.0) * 60).toInt(); spoken = m.value; cut(m) }
 
-        if (seconds != null && timer) more = length.containsMatchIn(s)
+        if (seconds != null && timer) more = more || length.containsMatchIn(s)
 
         // strong: it says itself that it is a time
         class Said(val hour: Int, val minute: Int, val half: Half?, val strong: Boolean, val range: IntRange, val exact: Boolean = false)
@@ -182,7 +184,9 @@ object Times {
             // "one" is mostly not a time
             val led = before.find(s.substring(0, m.range.first))?.groupValues?.get(1)?.lowercase()
             if (lone && !answer && led == null && !s.substring(m.range.last + 1).trimStart().let { t -> t.startsWith(CUT) || r("^(?:in the|at night)").containsMatchIn(t) || parts.any { p -> p.second.find(t)?.range?.first == 0 } } && !s.substring(0, m.range.first).trimEnd().let { t -> t.endsWith(CUT) || parts.any { p -> p.second.findAll(t).lastOrNull()?.range?.last == t.lastIndex } }) continue
-            if (title && lone && led != "at" && led != "by" && led != "@" && led != "around") continue
+            // "tomorrow evening 6 to buy vegetables", but not "every morning 2 tablets"
+            val partAndHour = title && lone && r("^\\s*(?:$|[$CUT,.]|(?:to|for|that|about|sharp|please)$E)").containsMatchIn(s.substring(m.range.last + 1)) && s.substring(0, m.range.first).trimEnd().let { t -> parts.any { p -> p.second.findAll(t).lastOrNull()?.range?.last == t.lastIndex } }
+            if (title && lone && !partAndHour && led != "at" && led != "by" && led != "@" && led != "around") continue
             if (n2.isNotEmpty() && oclock.isEmpty()) continue
             val n = n1.ifEmpty { n2 }.let { if (it.isEmpty()) 0 else minute(it) ?: continue }
             val hh = number(h)?.toInt() ?: continue

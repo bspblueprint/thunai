@@ -36,7 +36,7 @@ object NoteWords {
         teacher|ஆசிரிய டீச்சர
         office|அலுவலக ஆபீஸ ஆஃபீஸ ஆபிஸ
         house home|வீட்ட வீடு
-        car|கார்
+        car parked|கார்
         bike motorbike|பைக
         vehicle|வண்டி வாகன
         key keys|சாவி

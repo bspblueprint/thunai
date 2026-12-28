@@ -204,7 +204,7 @@ object NoteTalk {
         return Ask(terms, sure, own, r("\\bwhen\\b|\\bwhat (?:date|day|time)\\b|\\bdate\\b|\\bhow (?:many|long)\\b.*\\b(?:days?|weeks?|left|until|till|to go)\\b|எப்ப|எப்போ|தேதி|என்னைக்கு|என்னிக்கு").containsMatchIn(q), r("\\bwhere\\b|எங்க|எங்கே|எங்கு").containsMatchIn(q), (theOne.matches(q.replace(r("^$POLITE"), "")) || tamil && tamilTheOne.matches(q)) && terms.none { it in anybodys }, r("\\bnumber\\b|நம்பர்|எண்$E").containsMatchIn(q))
     }
 
-    private val theOne = r("^(?:when|where)(?:['’]s| is| are| was| were) the \\S+(?: \\S+)?$")
+    private val theOne = r("^(?:when|where)(?:['’]s| is| are| was| were) the \\S+(?: \\S+)?$|^when (?:does|do|will|is) the \\S+(?: \\S+){0,2} (?:come|coming|arrive|arriving|start|starting|begin|end|open|close|happen)s?$")
     private val tamilTheOne = r("^\\S+(?: \\S+)? (?:எப்போ|எப்போது|எப்ப|எங்கே|எங்க|எங்கு)(?: \\S+)?$")
     private val personal = r("^(?:tell me |and |do you know )*(?:(?:when|where)(?:['’]s| is| are| was| were) (?:my|our) .{2,60}|(?:when|where) did i .{2,60}|(?:what|who|which)(?:['’]s| is| are| was) (?:my|our) (?:.{1,40} )?(?:number|name|address|size|plate|group|id|seat|floor|room|date|place|birthday|anniversary|wife|husband|father|mother|doctor|teacher))$")
     private val tamilPersonal = r("^(?:என்|என்னோட|என்னுடைய|எங்கள்|எங்களோட) .{2,40} (?:எப்போ|எப்போது|எப்ப|எப்பொழுது|எங்கே|எங்க|என்னைக்கு|என்னிக்கு)(?: (?:இருக்கு|வருது|வரும்|நடக்கும்|உள்ளது))?$")

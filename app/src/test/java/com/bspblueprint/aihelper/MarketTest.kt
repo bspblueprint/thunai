@@ -82,7 +82,7 @@ class MarketTest {
         assertNull(after("Gold rate today", "Who are you?", q = "1 gram?")); assertNull(after(q = "1 gram?")); assertNull(after("Gold rate today", q = "What is a gram?"))
     }
 
-    /** Karuna's question on a phone: the 22 and the Chennai in it were passed over, and the world price was given. */
+    /** A question on a phone: the 22 and the Chennai in it were passed over, and the world price was given. */
     @Test fun goldByCaratAndCity() {
         fun p(vararg g: Double, carat: Int? = null, city: String? = null, gst: Boolean = false) = Lookup.Prices(listOf(Instrument.Gold), g.toList(), carat, city, gst)
         mapOf(
