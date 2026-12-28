@@ -805,7 +805,7 @@ table	show the repayment schedule for a loan of 5 lakh at 9% for 5 years	app	clo
 table	> show it year wise	app	closes in 60 months
 table	EMI for 10 lakh at 8.5% for 20 years	app	8,678 a month
 table	> show it in a table	app	closes in 240 months
-table	make a table for my loan of 6 lakh till closure	app	interest a year
+table	make a table for my loan of 6 lakh till closure	app	interest rate a year
 table	> 9	app	monthly EMI
 table	> 25000	app	closes in 27 months
 table	loan of 10 lakh at 12% with EMI 9000, make a table	app	never close
