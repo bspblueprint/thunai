@@ -4,7 +4,9 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.os.Bundle
+import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.speech.tts.Voice
@@ -40,6 +42,16 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     @Volatile private var answer = 0
     @Volatile private var fileCount = 0
     private val tts: TextToSpeech = TextToSpeech(app) { started.complete(it == TextToSpeech.SUCCESS) }
+    private val sound: AudioManager? = app.getSystemService(AudioManager::class.java)
+
+    /** When the voice last finished an answer, by [SystemClock.elapsedRealtime]. */
+    @Volatile var quietAt = 0L; private set
+
+    /**
+     * True when the volume button has the phone's media volume at zero, or it is muted. The voice plays on that volume, and then it says nothing:
+     * the answer stays on the screen.
+     */
+    fun silent(): Boolean = runCatching { val a = sound ?: return false; a.isStreamMute(AudioManager.STREAM_MUSIC) || a.getStreamVolume(AudioManager.STREAM_MUSIC) == 0 }.getOrDefault(false)
 
     /** The voice of each language that is on the phone. */
     @Volatile private var voices: Map<Tongue, Pick> = emptyMap()
@@ -74,7 +86,8 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     }
 
     private fun listen() {
-        tts.setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+        // the media volume, which the volume button sets. An assistant's sound has a volume of its own on many phones, which the button doesn't change
+        tts.setAudioAttributes(ATTRIBUTES)
         tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) { if (mine(id)) onFirst?.let { onFirst = null; it() } }
             override fun onDone(id: String?) = over(id, null)
@@ -159,6 +172,8 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
             for (s in sentences) {
                 if (stopped) break
                 tongue = Tongue.of(s) ?: tongue
+                // turned down to zero, also in the middle of an answer: the rest isn't said. Turned up again, the next sentence is
+                if (silent()) continue
                 val p = aloud(tongue, with, onPhone)
                 if (p != null) say(s, p)
                 else if (!told) { told = true; noTamil(); pick(Tongue.English)?.let { say(NO_TAMIL, it) } }
@@ -168,12 +183,13 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
             if (!stopped && lost.isNotEmpty()) {
                 if (with != null) throw VoiceFailed("This voice couldn't speak. It needs the internet.")
                 val p = pick(Tongue.Tamil) ?: throw VoiceFailed("The Tamil voice needs the internet.")
-                lost.entries.sortedBy { it.key.substringAfter('-').toInt() }.map { it.value }.also { lost.clear() }.forEach { say(it, p) }
+                lost.entries.sortedBy { it.key.substringAfter('-').toInt() }.map { it.value }.also { lost.clear() }.forEach { if (!silent()) say(it, p) }
                 finished.first { stopped || it >= asked }
             }
             problem?.let { if (!stopped) throw VoiceFailed("$it.") }
         } finally {
             if (!stopped && finished.value < asked) tts.stop()
+            quietAt = SystemClock.elapsedRealtime()
         }
     }
 
@@ -205,6 +221,9 @@ class PhoneVoice(context: Context, private val online: () -> Boolean = { false }
     }
 
     companion object {
+        /** How the voice plays: as speech, on the media volume that the volume button sets. */
+        val ATTRIBUTES: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
+
         const val NO_TAMIL = "This part is in Tamil, and the Tamil voice isn't on this phone yet."
 
         /** Every sentence of [answer], ready for [sayStream]. */

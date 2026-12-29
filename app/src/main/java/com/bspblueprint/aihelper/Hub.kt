@@ -1977,8 +1977,11 @@ class Hub(private val app: Application) {
         return object : Ears by l { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (l.live) both.hear(sound, pause, left) else l.hear(sound, pause, left) }
     }
 
-    /** Only behind another app: with Thunai on the screen it listens in any case. */
-    private fun othersAreHeard() = !onScreen && phone.othersAreHeard()
+    /**
+     * Only behind another app: with Thunai on the screen it listens in any case. Thunai's own voice plays on the media volume like a video, so for a
+     * moment after it spoke, the sound still playing is its own.
+     */
+    private fun othersAreHeard() = !onScreen && SystemClock.elapsedRealtime() - phoneVoice.quietAt > OWN_VOICE_MS && phone.othersAreHeard()
 
     // ---------- Tamil in the live chat ----------
 
@@ -2602,6 +2605,7 @@ class Hub(private val app: Application) {
         private const val FORGOTTEN_MS = 10 * 60_000L
         /** The same over the lock screen. */
         private const val POCKET_MS = 40_000L
+        private const val OWN_VOICE_MS = 1_500L
         /** After so many times without a word, about 15 seconds, Thunai's own speech to text waits for the next one, without a sound. */
         private const val MAX_SILENCES = 3
         /** So many names of apps are given to the engine on the phone. */
