@@ -77,6 +77,8 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 
 ## Your notes and documents
 
+You can ask on: after "What is the I2C address of the QX731?", "and what about its speed?" is searched for in the files together with "QX731" (`notes/FollowUp.kt`). This goes only for a question that points back ("it", "its", "that", "and…", "what about…") right after an answer from a file.
+
 Add text files, logs, code or PDFs (datasheets). The app splits them into parts and keeps a search index on the phone. For each question, the best matching parts are given to the model, and the answer says which file it used.
 
 ## Opening apps

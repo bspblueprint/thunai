@@ -63,22 +63,23 @@ class Notes(private val context: Context) : SQLiteOpenHelper(context, "notes.db"
         } finally { db.endTransaction() }
     }
 
-    /** The best matching pieces for a question, best first, at most [limit]. */
-    fun search(question: String, limit: Int = 3): List<Hit> {
-        val terms = Chunks.terms(question)
-        if (terms.isEmpty()) return emptyList()
+    /** The best matching pieces for a question, best first, at most [limit]. [carried]: words that the question leaves out, see [FollowUp]. They help to choose, but don't find anything by themselves. */
+    fun search(question: String, limit: Int = 3, carried: List<String> = emptyList()): List<Hit> {
+        val own = Chunks.terms(question)
+        if (own.isEmpty()) return emptyList()
+        val terms = own + (carried - own.toSet())
         val db = readableDatabase
         val total = db.rawQuery("SELECT count(*) FROM chunks", null).use { if (it.moveToFirst()) it.getInt(0) else 0 }
         if (total == 0) return emptyList()
         val df = terms.associateWith { t -> db.rawQuery("SELECT count(*) FROM chunks WHERE body MATCH ?", arrayOf(t)).use { if (it.moveToFirst()) it.getInt(0) else 0 } }
         val used = terms.filter { (df[it] ?: 0) > 0 }
-        if (used.isEmpty()) return emptyList()
+        if (used.none { it in own }) return emptyList()
         val names = docs().associate { it.id.toString() to it.name }
         val rows = db.rawQuery("SELECT doc_id, part, body FROM chunks WHERE body MATCH ? LIMIT 300", arrayOf(used.joinToString(" OR "))).use { c ->
             buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getInt(1), c.getString(2))) }
         }
         val avg = rows.map { it.third.length / 6.0 }.average().takeIf { !it.isNaN() } ?: 150.0
-        return rows.map { (doc, part, body) -> Hit(names[doc] ?: "note", part, body, Chunks.score(body, used, df, total, avg)) }
+        return rows.map { (doc, part, body) -> Hit(names[doc] ?: "note", part, body, Chunks.score(body, own.filter { it in used }, used - own.toSet(), df, total, avg)) }
             .filter { it.score > 0.5 }.sortedByDescending { it.score }.take(limit)
     }
 
