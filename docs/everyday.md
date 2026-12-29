@@ -79,6 +79,8 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 
 Add text files, logs, code or PDFs (datasheets). The app splits them into parts and keeps a search index on the phone. For each question, the best matching parts are given to the model, and the answer says which file it used.
 
+Of each part, the model gets only the sentences that go with the question (`notes/Excerpt.kt`), with their neighbours, so it has less to read. Sentences with "not", "only", "must" and the like stay too, and so do those with numbers when a number is asked for. Tables, code and logs stay whole, and so does everything when you ask for a summary or an explanation.
+
 ## Opening apps
 
 Say or type "open YouTube". This doesn't use the model. If the name could mean several apps, or was only half understood, Thunai asks. The list of your apps stays on the phone.
