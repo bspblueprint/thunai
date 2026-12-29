@@ -10,6 +10,9 @@ internal class ScreenRow(val symbol: String, val name: String, val id: String, v
 /** What one trade's filter gave: the companies that pass, or else the one that comes [nearest]. */
 internal class RuleResult(val trade: String, val condition: Condition, val passing: Screened, val nearest: ScreenRow?)
 
+/** When nothing passes: the companies that pass everything but [condition], and come closest to it. */
+internal class Near(val condition: Condition, val rows: List<ScreenRow>)
+
 /** Filters, sorts and words lists of shares. All sums are done here, so it can be tested without a network. */
 internal object ScreenAnswers {
     /** A table of the trades that rules were given for: who passes, and where nobody does, who comes nearest. */
@@ -60,6 +63,56 @@ internal object ScreenAnswers {
         return passing.sortedBy { r -> r.values.getValue(s.by).let { if (s.up) it else -it } }
     }
 
+    /** For each side of a condition on which a company can miss it: the condition that those meet, and whether the lowest of them is the closest. */
+    fun misses(c: Condition): List<Pair<Condition, Boolean>> = listOfNotNull(c.max?.let { Condition(c.metric, min = it) to true }, c.min?.let { Condition(c.metric, max = it) to false })
+
+    private const val CLOSEST = 3
+    private fun distance(c: Condition, v: Double) = maxOf((c.min ?: v) - v, v - (c.max ?: v), 0.0)
+    /** The closest [rows] to [c], from either side. */
+    fun nearest(c: Condition, rows: List<ScreenRow>): Near = Near(c, rows.filter { it.values[c.metric] != null }.distinctBy { it.symbol }.sortedBy { distance(c, it.values.getValue(c.metric)) }.take(CLOSEST))
+
+    /** The closest of [rows] when none passes [s]: first those that miss one filter only, else by the first filter alone. */
+    fun closest(s: Screen, rows: List<ScreenRow>): List<Near> {
+        fun near(c: Condition, others: List<Condition>): Near {
+            val pool = pick(s.copy(conditions = others, sort = c.metric, page = 0), rows)
+            return nearest(c, pool.filter { r -> r.values[c.metric]?.let { v -> (c.min != null && v <= c.min) || (c.max != null && v >= c.max) } == true })
+        }
+        return s.conditions.map { c -> near(c, s.conditions - c) }.filter { it.rows.isNotEmpty() }
+            .ifEmpty { listOfNotNull(s.conditions.firstOrNull()?.let { near(it, emptyList()) }?.takeIf { it.rows.isNotEmpty() }) }
+    }
+
+    /** The answer when nothing passes and there is something close. */
+    fun none(s: Screen, near: List<Near>): Pair<String, String> {
+        val of = if (s.source != Source.Market) "" else " in ${where(s)}"
+        val head = "${title(s)}: nothing$of passes."
+        var n = 0
+        val groups = near.flatMap { g ->
+            val only = if (near.size > 1) ", with the other filters met" else ""
+            listOf("Closest on ${g.condition.metric.title}$only:") + g.rows.map { r ->
+                val shown = listOf(g.condition.metric, Metric.Price).distinct()
+                "${++n}. ${r.name} (${r.symbol}): ${line(r, shown)}"
+            }
+        }
+        val wider = "\u201cfrom all stocks\u201d to look beyond the ${s.universe ?: Screen.USUAL}".takeIf { s.source == Source.Market && s.universe != "" }
+        val hint = "${if (wider != null) "Say $wider, or ease a number" else "Ease one of the numbers and ask again"}. These are Tickertape's figures, not advice."
+        val first = near.first().let { g -> "Closest is ${g.rows[0].name}, with ${g.condition.metric.title} ${g.condition.metric.write(g.rows[0].values.getValue(g.condition.metric))}." }
+        return (listOf(head) + groups + hint).joinToString("\n") to "$head $first"
+    }
+
+    private fun where(s: Screen) = if (s.universe == null) "the Nifty 500" else if (s.universe == "") "all listed companies above ₹500 crore" else s.universe
+
+    /** The same list as a table, when one was asked for. */
+    fun table(s: Screen, rows: List<ScreenRow>, also: List<Metric> = emptyList()): TableCard? {
+        if (!s.table || rows.isEmpty()) return null
+        val shown = shown(s, also)
+        val first = s.page * s.count + 1
+        return TableCard(
+            listOf("Company") + shown.map { it.title.replaceFirstChar(Char::uppercase) },
+            rows.mapIndexed { i, r -> listOf("${first + i}. ${r.name}") + shown.map { m -> r.values[m]?.let(m::write) ?: "–" } },
+            "From Tickertape", listOf(1.8f) + shown.map { 1f }, figures = true,
+        )
+    }
+
     private fun order(s: Screen): String {
         val words = when (s.by) { Metric.Cap -> if (s.up) "smallest" to "smallest first" else "biggest" to "biggest first"; else -> null }
         return words?.second ?: "by ${s.by.title}, ${if (s.up) "lowest" else "highest"} first"
@@ -80,7 +133,7 @@ internal object ScreenAnswers {
     /** The answer to a list, and the shorter words that are said aloud. [rows] are those of this page only, and [total] how many pass in all. */
     fun say(s: Screen, rows: List<ScreenRow>, total: Int, saved: String? = null, note: String? = null, also: List<Metric> = emptyList()): Pair<String, String> {
         val title = title(s, saved)
-        val of = when (s.source) { Source.Market -> " in ${if (s.universe == null) "the Nifty 500" else if (s.universe == "") "all listed companies above ₹500 crore" else s.universe}"; else -> "" }
+        val of = when (s.source) { Source.Market -> " in ${where(s)}"; else -> "" }
         if (rows.isEmpty()) {
             val none = if (total > 0) "That was all $total of them." else "$title: nothing$of passes. " + if (s.conditions.isNotEmpty()) "Ease one of the numbers and ask again." else "Ask for another trade or size."
             return listOfNotNull(none, note).joinToString("\n") to none
@@ -129,8 +182,11 @@ internal enum class Detail(val title: String) { Overview("overview"), Dividends(
 internal data class Look(val symbol: String, val name: String, val detail: Detail = Detail.Overview) : Lookup { override val words get() = name }
 
 /** Something that Tickertape knows about the owner's account. */
-internal enum class Account { Flags, Diversification, Sectors, Screens }
-internal data class Yours(val what: Account) : Lookup { override val words get() = "nothing but the request for your ${when (what) { Account.Flags -> "warnings"; Account.Diversification -> "diversification score"; Account.Sectors -> "industries"; Account.Screens -> "saved screens" }}" }
+internal enum class Account { Flags, Diversification, Sectors, Screens, Forecast, Lagging, Concentration }
+internal data class Yours(val what: Account) : Lookup {
+    override val words get() = if (what == Account.Lagging) "the request for your returns, and Tickertape's own names for your shares" else
+        "nothing but the request for your ${when (what) { Account.Flags -> "warnings"; Account.Diversification -> "diversification score"; Account.Sectors -> "industries"; Account.Screens -> "saved screens"; Account.Forecast -> "forecast"; else -> "shares and their sizes" }}"
+}
 
 /** Understands questions that only Tickertape answers: "scorecard of ITC", "peers of Infosys", "how diversified is my portfolio". */
 internal object TickertapeQuestion {
@@ -140,7 +196,10 @@ internal object TickertapeQuestion {
     private val filings = r("\\b(?:announcements?|filings?|corporate (?:actions?|news))\\b")
     private val overview = r("\\bscore ?card\\b|\\bred ?flags?\\b|\\bcheck ?list\\b|\\bwarning lists?\\b|\\b(?:asm|gsm)\\b|\\btickertape\\b")
 
-    private val mine = r("\\b(?:my|our) (?:[\\p{L}-]+ ){0,2}(?:stocks|shares|holdings|portfolio)\\b|\\b(?:stocks|shares) i (?:own|hold|have)\\b|\\bhow diversified am i\\b")
+    private val mine = r("\\b(?:my|our) (?:[\\p{L}-]+ ){0,2}(?:stocks|shares|holdings|portfolio)\\b|\\b(?:stocks|shares) i (?:own|hold|have)\\b|\\bhow (?:diversified|concentrated) am i\\b")
+    private val forecast = r("\\bforecast(?:ed)?\\b|\\b(?:expected|projected) (?:returns?|value)\\b")
+    private val lagging = r("\\bunder[- ]?perform\\w*|\\blagg?(?:ing|ards?)\\b")
+    private val concentrated = r("\\bconcentrat(?:ed|ion)\\b|\\btoo much (?:money )?in (?:one|a few)\\b")
     private val flags = r("\\bred ?flags?\\b|\\b(?:asm|gsm)\\b|\\bwarning lists?\\b|\\bsurveillance\\b")
     private val spread = r("\\bdiversification score\\b|\\bhow diversified\\b|\\bhow (?:well )?spread\\b")
     private val sectors = r("\\bsectors?(?:[- ]wise)? (?:split|exposure|allocation|break ?down|mix)\\b|\\b(?:split|exposure|allocation|break ?down)\\b.*\\bsectors?\\b|\\b(?:which|what) sectors?\\b")
@@ -156,7 +215,10 @@ internal object TickertapeQuestion {
         val named = Companies.inside(q).filter { m -> m.of.none { it.index } }
         if (named.isEmpty()) {
             if (!mine.containsMatchIn(q)) return null
-            return when { flags.containsMatchIn(q) -> Yours(Account.Flags); spread.containsMatchIn(q) -> Yours(Account.Diversification); sectors.containsMatchIn(q) -> Yours(Account.Sectors); else -> null }
+            return when {
+                flags.containsMatchIn(q) -> Yours(Account.Flags); forecast.containsMatchIn(q) -> Yours(Account.Forecast); lagging.containsMatchIn(q) -> Yours(Account.Lagging)
+                concentrated.containsMatchIn(q) -> Yours(Account.Concentration); spread.containsMatchIn(q) -> Yours(Account.Diversification); sectors.containsMatchIn(q) -> Yours(Account.Sectors); else -> null
+            }
         }
         // one company at a time; "Tata Motors" is two on the exchange, and the first is taken
         if (named.size != 1) return null

@@ -148,8 +148,26 @@ object Web {
         val match = filters(l).also { having(it, l.by) }
         val universe = if (l.universe == "") null else l.universe ?: Screen.USUAL
         val got = pages(t, l, match, universe, l.by.key, l.up, always + l.conditions.map { it.metric.key })
+        if (got.total == 0 && l.page == 0 && l.conditions.isNotEmpty()) {
+            val near = closest(t, l, universe)
+            if (near.isNotEmpty()) ScreenAnswers.none(l, near).let { (text, says) -> return answer(text, l.words, says) }
+        }
         val (text, says) = ScreenAnswers.say(l, got.rows, got.total)
-        return answer(text, l.words, says)
+        return answer(text, l.words, says).copy(table = ScreenAnswers.table(l, got.rows))
+    }
+
+    /** For each filter, the companies that pass the others and miss it by the least; if no company misses just one, the closest by the first filter alone. */
+    private suspend fun closest(t: Tickertape, l: Screen, universe: String?): List<Near> {
+        suspend fun near(c: Condition, others: List<Condition>): Near {
+            val show = always + l.conditions.map { it.metric.key }
+            val rows = ScreenAnswers.misses(c).flatMap { (missed, up) ->
+                val one = l.copy(conditions = others + missed, count = 3, page = 0)
+                pages(t, one, filters(one).also { having(it, c.metric) }, universe, c.metric.key, up, show).rows
+            }
+            return ScreenAnswers.nearest(c, rows)
+        }
+        return each(l.conditions, 3) { c -> near(c, l.conditions - c) }.filter { it.rows.isNotEmpty() }
+            .ifEmpty { listOf(near(l.conditions[0], emptyList())).filter { it.rows.isNotEmpty() } }
     }
 
     private suspend fun saved(t: Tickertape, l: Screen): Found? {
@@ -168,7 +186,7 @@ object Web {
         val got = pages(t, l, match, l.universe?.ifEmpty { null }, key, up, always + its.map { it.key })
         val shown = l.copy(sort = by ?: Metric.Cap, ascending = up)
         val (text, says) = ScreenAnswers.say(shown, got.rows, got.total, saved = one.title, also = its)
-        return answer(text, l.words, says)
+        return answer(text, l.words, says).copy(table = ScreenAnswers.table(shown, got.rows, its))
     }
 
     private fun savedList(all: List<SavedScreen>) = "Your saved screens on Tickertape:\n" + all.mapIndexed { i, s -> "${i + 1}. ${s.title}" }.joinToString("\n") + "\nSay \u201crun my ${all[0].title} screen\u201d, or words from another name."
@@ -192,9 +210,14 @@ object Web {
             rows = ScreenAnswers.own(rowsOf + held.filter { it.company.symbol !in known }.map { ScreenRow(it.company.symbol, it.company.name, it.id.orEmpty(), emptyMap()) }, held)
         }
         val passing = ScreenAnswers.pick(l, rows)
+        if (passing.isEmpty() && l.page == 0 && l.conditions.isNotEmpty()) {
+            val near = ScreenAnswers.closest(l, rows)
+            if (near.isNotEmpty()) ScreenAnswers.none(l, near).let { (text, says) -> return answer(text, l.words, says) }
+        }
         val without = if (l.conditions.isEmpty() && l.trades.isEmpty() && l.cap == null) rows.size - passing.size else 0
-        val (text, says) = ScreenAnswers.say(l, passing.drop(l.page * l.count).take(l.count), passing.size, note = if (without > 0) "$without without this figure aren't listed." else null)
-        return answer(text, l.words, says)
+        val page = passing.drop(l.page * l.count).take(l.count)
+        val (text, says) = ScreenAnswers.say(l, page, passing.size, note = if (without > 0) "$without without this figure aren't listed." else null)
+        return answer(text, l.words, says).copy(table = ScreenAnswers.table(l, page))
     }
 
     private val overview = Metric.entries.filter { !it.mine }.map { it.key }.let { all -> listOf("lastPrice", "mrktCapf", "ttmPe", "indpe", "pbr", "roe", "roce", "dbtEqt", "divDps", "5YrevChg", "epsGwth", "52wpct", "strown", "promShrPled", "upside", "breco").filter { it in all } } + "subindustry"
@@ -213,7 +236,11 @@ object Web {
                 listOfNotNull(f?.let { ScreenAnswers.figures(it, it.values[Metric.IndustryPe]) }) + analysis.await().orEmpty()
             }
             Detail.Dividends -> blocking { TickertapeReader.dividends(t.dividends(id)) }
-            Detail.Peers -> blocking { TickertapeReader.peers(t.peers(id)) }
+            Detail.Peers -> {
+                val (said, table) = blocking { Compare.peers(t.peers(id)) } ?: return answer("Tickertape has no peers for ${l.name} just now.", l.words)
+                val text = "${l.name} (${l.symbol}) and its peers, from Tickertape. $said These are figures, not advice."
+                return answer(text, l.words).copy(table = table)
+            }
             Detail.Filings -> blocking { TickertapeReader.filings(t.filings(id)) }
         }
         if (lines.isEmpty()) return answer("Tickertape has no ${l.detail.title} for ${l.name} just now.", l.words)
@@ -224,20 +251,30 @@ object Web {
     private suspend fun yours(l: Yours, max: Int, zone: TimeZone, clock24: Boolean): Found? {
         val t = tickertape?.takeIf { it.seesMine }
         if (t == null) return when {
-            l.what == Account.Screens -> told(CONNECT_MINE)
+            l.what == Account.Screens || l.what == Account.Forecast -> told(CONNECT_MINE)
             // the review says where the money is and what to watch, also from a typed list
             knowsShares -> review(Lookup.Mine(), max < 700, zone, clock24)
             else -> told(ReviewAnswers.NOTHING)
         }
-        val (text, refused) = theirs("that") {
+        // the market's own year, to hold each share against; without it a fall counts
+        val market = if (l.what != Account.Lagging) null else soon(8000) { Compare.year(StockReader.readHistory(get(StockReader.history("^NSEI", false))).prices) }
+        val (got, refused) = theirs("that") {
             when (l.what) {
-                Account.Flags -> TickertapeReader.flags(t.flags())
-                Account.Diversification -> TickertapeReader.diversification(t.diversification())
-                Account.Sectors -> TickertapeReader.sectors(t.sectorSplit())
-                Account.Screens -> TickertapeReader.saved(t.savedScreens()).let { if (it.isEmpty()) "You have no saved screens on Tickertape." else savedList(it) }
+                Account.Flags -> TickertapeReader.flags(t.flags()) to null
+                Account.Diversification -> TickertapeReader.diversification(t.diversification()) to null
+                Account.Sectors -> TickertapeReader.sectors(t.sectorSplit()) to null
+                Account.Screens -> TickertapeReader.saved(t.savedScreens()).let { if (it.isEmpty()) "You have no saved screens on Tickertape." else savedList(it) } to null
+                Account.Forecast -> Insights.forecast(t.forecast())
+                Account.Concentration -> Insights.concentration(t.composition())
+                Account.Lagging -> {
+                    val gains = Insights.gains(t.performance())
+                    val year = t.figures(gains.map { it.id }.filter { it.isNotEmpty() }, listOf("52wpct")).mapNotNull { r -> r.values[Metric.Return1Y]?.let { r.symbol to it } }.toMap()
+                    Insights.lagging(gains, year, market)
+                }
             }
         }
-        return if (text == null) refused else answer(text, l.words)
+        if (got == null) return refused
+        return answer(got.first, l.words).copy(table = got.second)
     }
 
     // ---------------- a plan for an investment ----------------
@@ -456,7 +493,10 @@ object Web {
         val two = if (l.others.isEmpty() && stocks.size == 2) "${l.name.replaceFirstChar { it.uppercase() }} is now two companies on the stock exchange. " else ""
         val text = two + stocks.joinToString("\n") { StockAnswers.say(it, l.facts, zone, clock24) }
         val tape = stocks.any { it.priceFrom == "Tickertape" || "Tickertape" in it.numbersFrom }
-        Found(text, listOfNotNull("Tickertape".takeIf { tape }, "Yahoo Finance".takeIf { stocks.any { it.quote != null && (it.priceFrom == "Yahoo Finance" || it.history!!.prices.size > 2) } }, "Screener.in".takeIf { stocks.any { it.numbers != null && "Screener.in" in it.numbersFrom } }), l.words, direct = text, cards = stocks.mapNotNull { StockAnswers.card(it, zone, clock24) })
+        // companies that are to be compared stand side by side, with their charts under the table
+        val compared = if (l.compare && stocks.size > 1) Compare.of(stocks, zone, clock24) else null
+        val said = compared?.let { two + it.first }
+        Found(said ?: text, listOfNotNull("Tickertape".takeIf { tape }, "Yahoo Finance".takeIf { stocks.any { it.quote != null && (it.priceFrom == "Yahoo Finance" || it.history!!.prices.size > 2) } }, "Screener.in".takeIf { stocks.any { it.numbers != null && "Screener.in" in it.numbersFrom } }), l.words, direct = said ?: text, cards = stocks.mapNotNull { StockAnswers.card(it, zone, clock24) }, table = compared?.second)
     }
 
     /** Each fund's price from Tickertape, if its account is connected, and from Yahoo Finance otherwise. */

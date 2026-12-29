@@ -14,7 +14,11 @@ sealed interface Lookup {
         override val words get() = (listOf(of.joinToString(", ") { it.label }) + listOfNotNull((city ?: GoldRate.HOME).takeIf { of.any { i -> i == Instrument.Gold || i == Instrument.Silver } })).joinToString(", ")
     }
     /** [others] are asked about in the same question: "Compare ITC and TCS". */
-    data class Share(val name: String, val facts: List<StockFact> = listOf(StockFact.Price), val others: List<String> = emptyList()) : Lookup { override val words get() = (listOf(name) + others).joinToString(", ") }
+    data class Share(val name: String, val facts: List<StockFact> = listOf(StockFact.Price), val others: List<String> = emptyList()) : Lookup {
+        override val words get() = (listOf(name) + others).joinToString(", ")
+        /** The companies are to be compared, so they are set side by side in a table. */
+        var compare = false; internal set
+    }
     /** The price of gold or silver funds that are bought like shares, not of the metal. */
     data class Etfs(val of: List<Etf>) : Lookup { override val words get() = of.joinToString(", ") { it.symbol } }
     /** The value of a mutual fund. */
@@ -114,7 +118,7 @@ object WebQuestion {
         if (l is Lookup.Plan && !l.other || l is Lookup.Mine || l is Screen || l is Look || l is Yours) return l
         if (!isWriting(q) && !work.containsMatchIn(q)) {
             // "sort by dividend" or "show more" after a list of shares
-            ScreenQuestion.followUp(q, ScreenQuestion.before(earlier))?.let { return it }
+            ScreenQuestion.followUp(q, ScreenQuestion.before(earlier))?.takeIf { !ScreenQuestion.onlyTable(q) || ScreenQuestion.justListed(earlier) }?.let { return it }
             val plan = InvestQuestion.before(earlier)
             InvestQuestion.others(q, plan, after = InvestQuestion.wasLast(earlier))?.let { return it }
             InvestQuestion.followUp(q, plan)?.let { return it }

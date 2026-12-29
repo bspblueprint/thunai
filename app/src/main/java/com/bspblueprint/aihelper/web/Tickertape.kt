@@ -87,6 +87,9 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
     internal fun flags(): String = read("pf_stocks_redflags_read", JSONObject())
     internal fun diversification(): String = read("pf_stocks_diversification_read", JSONObject())
     internal fun sectorSplit(): String = read("pf_portfolio_sector_exposure_read", JSONObject())
+    internal fun forecast(): String = read("pf_stocks_forecast_read", JSONObject())
+    internal fun performance(): String = read("pf_stocks_performance_detail_read", JSONObject())
+    internal fun composition(): String = read("pf_stocks_composition_detail_read", JSONObject())
 
     /** One company of a search. [id] is Tickertape's own name for it. */
     class Row(val id: String, val company: Company, val sector: Sector?, internal val m: JSONObject) {
@@ -102,7 +105,7 @@ class Tickertape(private val box: KeyBox, private val server: String = "https://
         val READS = setOf("in_screen_stocks_read", "in_stock_financials_read", "in_stock_analysis_read", "in_resolve_sid_read", "in_stock_corporate_read", "in_stock_ownership_read", "in_stock_overview_read", "in_etf_overview_read")
 
         /** The same, for what the owner has or saved. Only called when the owner allowed their stocks to be read at the sign-in. */
-        val MINE = setOf("pf_stocks_holdings_read", "pf_stocks_redflags_read", "pf_stocks_diversification_read", "pf_portfolio_sector_exposure_read", "wl_list_read", "screener_saved_read")
+        val MINE = setOf("pf_stocks_holdings_read", "pf_stocks_redflags_read", "pf_stocks_diversification_read", "pf_portfolio_sector_exposure_read", "pf_stocks_forecast_read", "pf_stocks_performance_detail_read", "pf_stocks_composition_detail_read", "wl_list_read", "screener_saved_read")
 
         /** What the sign-in asks for so that the owner's shares can be read. */
         const val PORTFOLIO = "portfolio"

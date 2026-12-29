@@ -69,7 +69,9 @@ object StockQuestion {
     /** "What does NIFTY 50 mean?" */
     fun asksMeaning(q: String) = r("\\b(?:meaning|means?|full form|stands? for|definition|define|explain|abbreviation)\\b").containsMatchIn(q)
 
-    fun of(question: String): Lookup.Share? {
+    fun of(question: String): Lookup.Share? = understand(question)?.also { it.compare = it.others.isNotEmpty() && compares.containsMatchIn(question) }
+
+    private fun understand(question: String): Lookup.Share? {
         val q = question.trim().trimEnd('?', '.', '!', ' ')
         if (q.length > 110) return null
         val x = read(q)

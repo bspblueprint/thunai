@@ -105,10 +105,11 @@ internal object TickertapeReader {
         "${TickertapeWords.day(a.text("broadcastTime"))}: $what. ${a.text("description").replace(Regex("\\s+"), " ").take(160)}"
     }
 
-    fun peers(json: String): List<String> = JSONObject(json).optJSONArray("peers").objects().take(6).mapNotNull { p ->
+    class Peer(val symbol: String, val name: String, val pe: Double?, val pb: Double?, val dividend: Double?)
+
+    fun peerRows(json: String): List<Peer> = JSONObject(json).optJSONArray("peers").objects().take(6).mapNotNull { p ->
         val symbol = p.text("ticker").ifEmpty { return@mapNotNull null }; val r = p.optJSONObject("ratios") ?: JSONObject()
-        val figures = listOfNotNull(r.number("ttmPe")?.let { "P/E ${Metric.Pe.write(it)}" }, r.number("pbr")?.let { "P/B ${Metric.Pb.write(it)}" }, r.number("divDps")?.let { "dividend yield ${Metric.Dividend.write(it)}" })
-        "${name(symbol, p.text("name"))} ($symbol): ${figures.joinToString(", ").ifEmpty { "no figures" }}"
+        Peer(symbol, name(symbol, p.text("name")), r.number("ttmPe"), r.number("pbr"), r.number("divDps"))
     }
 
     /** The warning lists, with the owner's companies that are on each. */
