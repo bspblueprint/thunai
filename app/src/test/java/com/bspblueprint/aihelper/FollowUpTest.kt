@@ -42,6 +42,17 @@ class FollowUpTest {
 
     @Test fun aPastedTextIsNoFollowUp() = assertEquals(emptyList<String>(), FollowUp.carried("It says:\nprobe failed", listOf(address)))
 
+    /** As it was on a phone: the motor's file says "speed" so often that it came first. */
+    @Test fun staysInTheFilesThatNameIt() {
+        val rows = listOf("motor" to "The ZR900 has a maximum speed. Speed, speed.", "sensor" to "The QX731 is a sensor.", "sensor" to "The bus speed is 400 kHz.")
+        fun of(own: List<String>, carried: List<String>) = FollowUp.sameFiles(rows, own, carried, { it.first }, { it.second }).map { it.first }
+        assertEquals(listOf("sensor", "sensor"), of(listOf("maximum", "speed"), listOf("qx731")))
+        assertEquals("both are compared", 3, of(listOf("faster", "zr900"), listOf("qx731")).size)
+        assertEquals("a question that stands alone looks everywhere", 3, of(listOf("qx731", "speed"), emptyList()).size)
+        assertEquals("no file has the name", 3, of(listOf("speed"), listOf("ab1234")).size)
+        assertEquals("only words were carried", 3, of(listOf("speed"), listOf("alert")).size)
+    }
+
     /** The files as the index has them: the speed of another chip must not win. */
     @Test fun findsTheRightPart() {
         val parts = listOf(

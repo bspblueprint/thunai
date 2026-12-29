@@ -75,9 +75,10 @@ class Notes(private val context: Context) : SQLiteOpenHelper(context, "notes.db"
         val used = terms.filter { (df[it] ?: 0) > 0 }
         if (used.none { it in own }) return emptyList()
         val names = docs().associate { it.id.toString() to it.name }
-        val rows = db.rawQuery("SELECT doc_id, part, body FROM chunks WHERE body MATCH ? LIMIT 300", arrayOf(used.joinToString(" OR "))).use { c ->
+        val found = db.rawQuery("SELECT doc_id, part, body FROM chunks WHERE body MATCH ? LIMIT 300", arrayOf(used.joinToString(" OR "))).use { c ->
             buildList { while (c.moveToNext()) add(Triple(c.getString(0), c.getInt(1), c.getString(2))) }
         }
+        val rows = FollowUp.sameFiles(found, own, carried, { it.first }, { it.third })
         val avg = rows.map { it.third.length / 6.0 }.average().takeIf { !it.isNaN() } ?: 150.0
         return rows.map { (doc, part, body) -> Hit(names[doc] ?: "note", part, body, Chunks.score(body, own.filter { it in used }, used - own.toSet(), df, total, avg)) }
             .filter { it.score > 0.5 }.sortedByDescending { it.score }.take(limit)

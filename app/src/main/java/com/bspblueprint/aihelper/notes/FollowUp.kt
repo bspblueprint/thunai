@@ -49,4 +49,15 @@ object FollowUp {
         else if (words.any { it in names }) words.retainAll(names)
         return (words - Chunks.terms(q).toSet()).take(MOST)
     }
+
+    /**
+     * Of the found [rows], those from files that name what is meant. A part of a data sheet often doesn't repeat the name of the chip, so the whole file counts. Without this,
+     * a motor's file that says "speed" five times came before the speed of the sensor that was asked about. All rows when no name was carried, or no file has it.
+     */
+    fun <T> sameFiles(rows: List<T>, own: List<String>, carried: List<String>, file: (T) -> String, text: (T) -> String): List<T> {
+        if (carried.none(name::matches)) return rows
+        val names = (own + carried).filter(name::matches).toSet()
+        val files = rows.filter { row -> Regex("[a-z0-9]+").findAll(text(row).lowercase()).any { it.value in names } }.map(file).toSet()
+        return if (files.isEmpty()) rows else rows.filter { file(it) in files }
+    }
 }
