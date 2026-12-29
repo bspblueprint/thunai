@@ -64,6 +64,8 @@ class VolumeOnPhoneTest {
 
     @Test fun atZeroItSaysNothing() {
         val p = phone()
+        // the sound of an earlier test may still be closing
+        assertTrue("no sound before the test", waitFor(10) { !voicePlays() && !audio.isMusicActive })
         volume(0)
         assertTrue(p.silent())
         val started = AtomicBoolean(); var heard = false
