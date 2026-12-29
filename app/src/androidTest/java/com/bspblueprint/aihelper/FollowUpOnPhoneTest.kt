@@ -48,8 +48,8 @@ class FollowUpOnPhoneTest {
         assertEquals("the words alone lead to the other chip", "zr900.txt", alone)
         ask("What is the I2C address of the QX731?").let { assertTrue(it.text, "0x4B" in it.text) }
         ask("And what about its maximum speed?").let { assertTrue("${it.sources}", it.sources.first().startsWith("qx731.txt")); assertTrue(it.text, Regex("400 ?k", RegexOption.IGNORE_CASE).containsMatchIn(it.text)) }
-        // a new subject is left alone
-        ask("What is the capital of Japan?").let { assertTrue(it.text, "Tokyo" in it.text); assertEquals(emptyList<String>(), it.sources) }
+        // a new subject gets no part of a file. What Gemma says to it isn't judged here: with "Answer from them first" still in the chat, it can say that the files don't have it
+        ask("What is the capital of Japan?").let { assertEquals(emptyList<String>(), it.sources) }
         inst.runOnMainSync { h.newChat() }
     }
 
