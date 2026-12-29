@@ -134,7 +134,8 @@ class BubbleOnPhoneTest {
         var spoke = false; var aloud = false; val began = SystemClock.elapsedRealtime()
         until("the answer", 240) {
             if (hub.callPhase == Hub.CallPhase.Speaking) { if (!spoke) picture("bubble-speaking"); spoke = true }
-            aloud = aloud || audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_ASSISTANT }
+            // Thunai's voice: speech on the media volume
+            aloud = aloud || audio.activePlaybackConfigurations.any { it.audioAttributes.usage == AudioAttributes.USAGE_MEDIA && it.audioAttributes.contentType == AudioAttributes.CONTENT_TYPE_SPEECH }
             hub.messages.size > n + 1 && !hub.busy && spoke && hub.callPhase == Hub.CallPhase.Listening
         }
         log("'${hub.callHeard}' behind $home -> ${hub.messages.last().text}, ${hub.messages.last().stats}, ${hub.messages.last().voice}, aloud $aloud, ${SystemClock.elapsedRealtime() - began} ms")

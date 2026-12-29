@@ -3,6 +3,7 @@ package com.bspblueprint.aihelper
 import android.Manifest
 import android.app.Application
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.os.Bundle
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -47,6 +48,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        // the volume button sets the volume of Thunai's voice, also while it is quiet
+        volumeControlStream = AudioManager.STREAM_MUSIC
         hub.askForCalendar = { then -> afterCalendar?.invoke(false); afterCalendar = then; askCalendar.launch(TaskCalendar.NEEDED) }
         hub.askForContacts = { then -> afterContacts?.invoke(false); afterContacts = then; askContacts.launch(Manifest.permission.READ_CONTACTS) }
         if (savedInstanceState == null) hub.opened()
