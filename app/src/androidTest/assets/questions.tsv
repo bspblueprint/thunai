@@ -799,3 +799,20 @@ alarm	stop the timer	app	can't stop a timer
 alarm	set an alarm for 6 AM and turn off the 7 AM alarm	app	Alarm set for 0?6:00[\s\S]*Turned off the 0?7:00
 notalarm	How do I turn off the fire alarm at home?	model
 notalarm	turn off the lights	model
+table	The current outstanding loan balance is 600,000 at an interest rate of 9%, with a monthly EMI of 25,000. please make pricipal and interest in every month till loan closure	app	closes in 27 months	tenure
+table	how long to close a loan of 6 lakh at 9% if EMI is 25000	app	27 months
+table	show the repayment schedule for a loan of 5 lakh at 9% for 5 years	app	closes in 60 months
+table	> show it year wise	app	closes in 60 months
+table	EMI for 10 lakh at 8.5% for 20 years	app	8,678 a month
+table	> show it in a table	app	closes in 240 months
+table	make a table for my loan of 6 lakh till closure	app	interest rate a year
+table	> 9	app	monthly EMI
+table	> 25000	app	closes in 27 months
+table	loan of 10 lakh at 12% with EMI 9000, make a table	app	never close
+table	6 லட்சம் கடன் 9% வட்டி 25000 EMI அட்டவணை	app	27 மாதத்தில்
+table	SIP of 5000 a month for 10 years at 12%, show in a table	app	11,61,695
+table	multiplication table of 17	app	17 times table
+table	make a table with total: rent 12000, food 8500, travel 3000	app	23,500
+nottable	make a table of Linux commands to read a register	model
+nottable	Compare I2C and SPI in a table	model
+nottable	What is a loan amortization table?	model

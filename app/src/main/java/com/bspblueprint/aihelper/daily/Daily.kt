@@ -33,6 +33,10 @@ class Daily(private val app: Context) {
     private var which: Pair<String, List<DailyList.Item>>? = null
     private var clearing: String? = null
     private var lastList: String? = null
+    private var worked: Pair<String, DailySums.Loan>? = null
+
+    /** The loan that [answer] was worked out for, when it is the last thing that was said. */
+    fun loanBehind(answer: String?) = worked?.takeIf { it.first == answer }?.second
 
     /** Does what [q] asks for, or gives null when it is something else. */
     suspend fun answer(q: String, here: Here): Said? {
@@ -45,7 +49,7 @@ class Daily(private val app: Context) {
         if (call != null) when (val a = CallTalk.answer(q, call)) { CallTalk.Answer.No -> return Said(okay(tamil), CONTACTS); is CallTalk.Answer.Who -> return dial(a.who.name, a.who.number, tamil || call.wish.tamil, here); null -> Unit }
         if (which != null) which.second.filter { ListTalk.matches(q.trim().trimEnd('.', '!', '?'), DailyList("", listOf(it))).isNotEmpty() }.singleOrNull()?.let { lists.remove(which.first, listOf(it)); return list(ListTalk.removed(which.first, listOf(it.text), emptyList(), tamil)) }
         if (clearing != null) { if (YES.matches(q.trim())) { lists.clear(clearing); return list(ListTalk.cleared(clearing, tamil)) }; if (NO.matches(q.trim())) return list(okay(tamil)) }
-        if (loan != null || SUM.containsMatchIn(q) && !Tutor.wantsSteps(q)) when (val s = DailySums.step(q, here.now(), loan)) { is DailySums.Step.Say -> return Said(s.text); is DailySums.Step.Ask -> { this.loan = s.loan; asked = s.text; return Said(s.text) }; null -> Unit }
+        if (loan != null || SUM.containsMatchIn(q) && !Tutor.wantsSteps(q)) when (val s = DailySums.step(q, here.now(), loan)) { is DailySums.Step.Say -> { s.loan?.let { worked = s.text to it }; return Said(s.text) }; is DailySums.Step.Ask -> { this.loan = s.loan; asked = s.text; return Said(s.text) }; null -> Unit }
         ListTalk.wish(q, lists.names(), recent = here.sent == LISTS, technical = here.earlier.takeLast(3).any { CODE.containsMatchIn(it) })?.let { return list(it, lists, here) }
         CallTalk.wish(q)?.let { return call(it, here) }
         return PhoneTalk.wish(q)?.let { control(it, here) }

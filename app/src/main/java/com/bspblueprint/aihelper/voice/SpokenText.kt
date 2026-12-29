@@ -41,14 +41,20 @@ object SpokenText {
     /** Spaces that are only for the look, as between a number and its unit, and the two signs for micro. */
     private fun plain(s: String) = s.replace(Regex("[\\u00A0\\u2000-\\u200A\\u202F\\u205F\\u3000]"), " ").replace(Regex("[\\u200B\\uFEFF\\u00AD]"), "").replace('\u03BC', 'µ').replace('\u2126', 'Ω').replace("℃", "°C")
 
-    /** Sentences to speak, in order. Code is not read out. */
+    private val tableRule = Regex("(?m)^[ \\t]*\\|?[ \\t]*:?-{3,}:?[ \\t]*(?:\\|[ \\t]*:?-{3,}:?[ \\t]*)+\\|?[ \\t]*$")
+    private val tableRow = Regex("(?m)^[ \\t]*\\|.*\\|[ \\t]*$")
+
+    /** A table is looked at, not listened to: its rule line is said as where it is, and its rows aren't read. */
+    private fun untabled(s: String) = if ('|' !in s) s else s.replace(tableRule, if (Tongue.of(s) == Tongue.Tamil) "அட்டவணை திரையில் உள்ளது." else TABLE_ON_SCREEN).replace(tableRow, "")
+
+    /** Sentences to speak, in order. Code and tables are not read out. */
     fun sentences(answer: String): List<String> {
         var codeSaid = false
         val parts = mutableListOf<String>()
         plain(answer).split("```").forEachIndexed { i, block ->
             if (i % 2 == 1) {
                 if (!codeSaid) { parts += ON_SCREEN; codeSaid = true }
-            } else parts += block
+            } else parts += untabled(block)
         }
         val text = variables.fold(parts.joinToString("\n")) { s, v -> s.replace(v) { it.groupValues.getOrElse(1) { "" } } }
             .replace(Regex("`([^`]*)`")) { it.groupValues[1] }
@@ -94,6 +100,7 @@ object SpokenText {
 
     private val MARKS = setOf(CharCategory.NON_SPACING_MARK, CharCategory.COMBINING_SPACING_MARK, CharCategory.ENCLOSING_MARK)
     internal const val ON_SCREEN = "I've put the command on the screen."
+    internal const val TABLE_ON_SCREEN = "The table is on the screen."
 }
 
 /**

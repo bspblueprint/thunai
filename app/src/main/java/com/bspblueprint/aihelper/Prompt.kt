@@ -19,6 +19,8 @@ object Prompt {
 
     /** For a percentage, total, difference or average whose calculation couldn't be taken over by the app. */
     const val SUM = "\n\n(Give the calculated result itself first, as a number, and then the calculation in one line. If a number is missing in the text, say which.)"
+    /** For an answer that is wanted as a table: the chat draws what is written like this. */
+    const val TABLE = "\n\n(Give one short line, then a Markdown table. Start each line of the table with |.)"
 
     // ---- into Tamil ----
     // Told to answer in English by [SYSTEM], the model now and then repeated the English sentence that it should translate.

@@ -36,6 +36,7 @@ Type it, tap the microphone, or tap the robot and just talk. In the live chat yo
 
 - "Solve x/3 + (x + 2)/4 = 5", explained step by step, each step with its reason
 - "EMI for 5 lakh at 9% for 5 years"
+- "Loan balance 6 lakh, 9%, EMI 25,000: principal and interest every month till it closes", shown as a table
 - "Which Linux command lists the I2C buses?" (265 checked commands for Linux, U-Boot and GDB are built in)
 - Questions about your own files: add text files, code or PDFs under **Notes** in the side menu
 

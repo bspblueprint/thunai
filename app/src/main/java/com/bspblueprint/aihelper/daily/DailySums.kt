@@ -22,7 +22,8 @@ object DailySums {
     /** What is known of a loan. [rate] is per year. */
     data class Loan(val amount: Double? = null, val rate: Double? = null, val months: Int? = null)
     sealed interface Step {
-        data class Say(val text: String) : Step
+        /** [loan] is the loan that [text] is the answer for, so that it can be shown month by month. */
+        data class Say(val text: String, val loan: Loan? = null) : Step
         data class Ask(val text: String, val loan: Loan, val tamil: Boolean) : Step
     }
 
@@ -114,6 +115,7 @@ object DailySums {
         return Step.Say(
             if (ta) "மாதம் ${rupees(pay)}, $time. மொத்தம் ${rupees(all)} கட்டுவீர்கள், அதில் வட்டி ${rupees(all - l.amount)}. (${rupees(l.amount)}, வருட வட்டி $percentText.)"
             else "${rupees(pay)} a month for $time. That is for ${rupees(l.amount)} at $percentText a year: you pay ${rupees(all)} in all, and ${rupees(all - l.amount)} of it is interest. The bank's own figure can differ a little.",
+            l,
         )
     }
     private fun ask(l: Loan, ta: Boolean) = Step.Ask(

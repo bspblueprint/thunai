@@ -62,6 +62,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.OutlinedButton
+import com.bspblueprint.aihelper.daily.MarkdownTables
 import com.bspblueprint.aihelper.llm.Models
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -301,7 +302,7 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?) {
             Text("  " + (m.model.ifEmpty { "Thunai" }), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (m.text.isEmpty() && writing) TypingDots()
-        else if (m.maths) MathView(m.text)
+        else if (m.maths && !MarkdownTables.has(m.text)) MathView(m.text)
         else Rich(m.text)
         m.cards.forEach { StockView(it) }
         m.plan?.let { PlanView(it) }
@@ -314,8 +315,10 @@ private fun AnswerMessage(m: Msg, writing: Boolean, onSpeak: (() -> Unit)?) {
         if (m.web.isNotEmpty()) Text("Looked up online: " + m.web, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
         if (!writing && m.text.isNotBlank()) {
             FlowRow(verticalArrangement = Arrangement.Center) {
-                SmallAction("Copy") { copy(context, m.text) }
-                SmallAction("Share") { share(context, m.text) }
+                // a table of figures goes along with its words
+                val whole = m.text + m.table?.takeIf { it.figures }?.let { "\n\n" + it.asText() }.orEmpty()
+                SmallAction("Copy") { copy(context, whole) }
+                SmallAction("Share") { share(context, whole) }
                 if (onSpeak != null) SmallAction("Listen", onSpeak)
             }
             val stats = listOf(m.stats, m.voice).filter { it.isNotEmpty() }.joinToString(" · ")
@@ -330,9 +333,9 @@ private fun SmallAction(label: String, onClick: () -> Unit) {
         modifier = Modifier.clip(MaterialTheme.shapes.small).clickable(onClick = onClick).padding(horizontal = 10.dp, vertical = 10.dp))
 }
 
-/** Text with ``` code blocks shown in a box with a Copy button, and **bold**. */
+/** Text with ``` code blocks shown in a box with a Copy button, tables drawn as tables, and **bold**. */
 @Composable
-private fun Rich(text: String) {
+internal fun Rich(text: String) {
     val context = LocalContext.current
     val parts = text.split("```")
     SelectionContainer {
@@ -349,7 +352,12 @@ private fun Rich(text: String) {
                             Text(code, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
                         }
                     }
-                } else if (part.isNotBlank()) Text(bold(part.trim('\n')), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
+                } else if (part.isNotBlank()) MarkdownTables.split(part).forEach { piece ->
+                    when (piece) {
+                        is MarkdownTables.Piece.Words -> Text(bold(piece.text), style = MaterialTheme.typography.bodyLarge.copy(lineHeight = 24.sp))
+                        is MarkdownTables.Piece.Table -> TableView(piece.card)
+                    }
+                }
             }
         }
     }
