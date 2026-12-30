@@ -1837,7 +1837,7 @@ class Hub(private val app: Application) {
             return withContext(Dispatchers.Default) {
                 val sound = Recording.read(file)
                 val began = SystemClock.elapsedRealtime()
-                val heard = TwoTongues({ Speaks.Auto }, tongues, l::transcribe) { tamil::transcribe }.hear(sound, pause = true).orEmpty()
+                val heard = TwoTongues({ Speaks.Auto }, tongueRule, l::transcribe) { tamil::transcribe }.hear(sound, pause = true).orEmpty()
                 SelfTest.Answer(heard, if (WhichTongue.isTamil(heard)) "Tamil speech to text" else "English speech to text", firstWord = (SystemClock.elapsedRealtime() - began) / 1000.0, note = "%.1f seconds of speech. Tamil was loaded $tamilHow".format(sound.size / 16000f))
             }
         } finally { leaveTamil() }
@@ -2011,7 +2011,7 @@ class Hub(private val app: Application) {
 
     /** Thunai's own speech to text for the live chat, which tells Tamil from English. */
     private fun ownEars(l: Listener, speaks: () -> Speaks): Ears {
-        val both = TwoTongues(speaks, tongues, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
+        val both = TwoTongues(speaks, tongueRule, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
         return object : Ears by l { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (l.live) both.hear(sound, pause, left) else l.hear(sound, pause, left) }
     }
 
@@ -2035,7 +2035,7 @@ class Hub(private val app: Application) {
         }
     }
 
-    private val tongues by lazy { app.assets.open("tongue.tsv").bufferedReader().let(::TongueRule) }
+    private val tongueRule by lazy { app.assets.open("tongue.tsv").bufferedReader().let(::TongueRule) }
     private val tamilDir get() = File(voiceDir, TamilFiles.KEY).apply { mkdirs() }
     /** Whether its files are on the phone. */
     var tamilReady by mutableStateOf(false); private set
