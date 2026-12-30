@@ -119,7 +119,7 @@ class TamilTest {
 
     @Test fun theTamilModelIsOneKnownVersion() {
         assertTrue("much lighter than the 500 MB it was", TamilFiles.bytes in 100_000_000..150_000_000); assertTrue(TamilFiles.files.values.all { it > 0 })
-        assertTrue("one fixed version: ${TamilFiles.url("tokens.txt")}", Regex("/resolve/[0-9a-f]{40}/tokens.txt$").containsMatchIn(TamilFiles.url("tokens.txt")))
+        assertTrue("one fixed version: ${TamilFiles.url("tokens.txt")}", Regex("/resolve/[0-9a-f]{40}/([\\w.-]+/)*tokens.txt$").containsMatchIn(TamilFiles.url("tokens.txt")))
     }
 
     /** What asks for Tamil gets told so; everything else, other languages above all, stays as it was. */
