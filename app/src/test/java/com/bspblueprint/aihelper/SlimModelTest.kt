@@ -1,11 +1,9 @@
 package com.bspblueprint.aihelper
 
 import com.bspblueprint.aihelper.voice.SlimModel
-import com.bspblueprint.aihelper.voice.TamilRoom
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
@@ -39,13 +37,5 @@ class SlimModelTest {
         val f = tmp.newFile("a.onnx").apply { writeText("<html>This page isn't a model at all</html>") }
         assertThrows(Exception::class.java) { SlimModel.write(f, File(tmp.root, "b.onnx")) }
         assertFalse(File(tmp.root, "b.onnx").exists())
-    }
-
-    @Test fun tamilTakesTheRoomThereIs() {
-        val low = 226_000_000L; val plenty = 1_200_000_000L
-        assertEquals(TamilRoom.Quick, TamilRoom.of(2_000_000_000, low, plenty)); assertEquals(TamilRoom.Quick, TamilRoom.of(1_200_000_000, low, plenty))
-        // where it was turned down before
-        assertEquals(TamilRoom.Small, TamilRoom.of(1_199_000_000, low, plenty)); assertEquals(TamilRoom.Small, TamilRoom.of(700_000_000, low, plenty))
-        assertNull(TamilRoom.of(500_000_000, low, plenty)); assertNull("Android is short of memory itself", TamilRoom.of(700_000_000, 450_000_000, plenty))
     }
 }

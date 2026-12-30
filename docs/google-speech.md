@@ -2,7 +2,7 @@
 
 [Back to the README](../README.md)
 
-Thunai's own speech to text (Parakeet, and SraVaani for Tamil) works on every phone without internet, but it gets names and short commands wrong more often than Google's does. So **Google's hears English** first where the phone has one that suits, with Thunai's own as the backup, and **Thunai's own hears Tamil**. This goes for the microphone in the chat, the live chat, its bubble over other apps, the assistant button and English practice. **Settings › Speech to text › Who hears you** says which one it is, and can switch Google's off.
+Thunai's own speech to text (Parakeet, and IndicConformer for Tamil) works on every phone without internet, but it gets names and short commands wrong more often than Google's does. So **Google's hears English** first where the phone has one that suits, with Thunai's own as the backup, and **Thunai's own hears Tamil**. This goes for the microphone in the chat, the live chat, its bubble over other apps, the assistant button and English practice. **Settings › Speech to text › Who hears you** says which one it is, and can switch Google's off.
 
 | Phone | Who hears | Where your voice goes |
 |---|---|---|

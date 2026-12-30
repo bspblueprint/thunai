@@ -77,7 +77,7 @@ These are the middle values of the app's own self-test on 26 December 2026: vers
 1. On the phone, open the [newest version](https://github.com/bspblueprint/thunai/releases/latest) and tap **Thunai-1.0.….apk** (40 MB).
 2. Open the downloaded file. Android may ask you to allow your browser to install apps.
 3. Open Thunai and tap **Download**. The AI model is 2.6 GB, so Wi-Fi is best. The download goes on when you leave the app.
-4. To speak, open **Settings › Speech to text** and download English (108 MB). Tamil for the live chat is a second download there (502 MB).
+4. To speak, open **Settings › Speech to text** and download English (108 MB). Tamil for the live chat is a second download there (138 MB).
 
 Thunai looks for new versions by itself; you find them in **Settings › About**. Your chats, notes and downloads stay. Don't uninstall Thunai to update it, because that deletes them.
 
@@ -135,6 +135,6 @@ The APK is then in `app/build/outputs/apk/release/`. It has another key than the
 
 Thunai is made with:
 
-- **Models:** Gemma 4 E2B by Google (Apache-2.0), Parakeet 110M by NVIDIA and Suno (CC-BY-4.0), SraVaani 1.5 by ARTPARK at IISc (MIT), Silero VAD (MIT), Whisper (MIT)
+- **Models:** Gemma 4 E2B by Google (Apache-2.0), Parakeet 110M by NVIDIA and Suno (CC-BY-4.0), IndicConformer Tamil by AI4Bharat (MIT), Silero VAD (MIT), Whisper (MIT)
 - **Libraries:** llama.cpp (MIT), LiteRT-LM by Google (Apache-2.0), KleidiAI by Arm (Apache-2.0, BSD-3-Clause), sherpa-onnx (Apache-2.0), PdfBox-Android (Apache-2.0), Apache Commons Compress (Apache-2.0)
 - **Only in test builds:** Shaderc, glslang and SPIRV-Tools (Apache-2.0, BSD and others), and a recording from FLEURS by Google (CC-BY-4.0)

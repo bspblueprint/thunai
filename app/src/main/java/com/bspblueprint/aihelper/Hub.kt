@@ -108,8 +108,8 @@ import com.bspblueprint.aihelper.voice.SpokenMaths
 import com.bspblueprint.aihelper.voice.SpokenText
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.voice.TamilListener
-import com.bspblueprint.aihelper.voice.TamilRoom
 import com.bspblueprint.aihelper.voice.Tongue
+import com.bspblueprint.aihelper.voice.TongueRule
 import com.bspblueprint.aihelper.voice.TwoTongues
 import com.bspblueprint.aihelper.voice.VoiceFailed
 import com.bspblueprint.aihelper.voice.VoiceFiles
@@ -1837,7 +1837,7 @@ class Hub(private val app: Application) {
             return withContext(Dispatchers.Default) {
                 val sound = Recording.read(file)
                 val began = SystemClock.elapsedRealtime()
-                val heard = TwoTongues({ Speaks.Auto }, l::transcribe) { tamil::transcribe }.hear(sound, pause = true).orEmpty()
+                val heard = TwoTongues({ Speaks.Auto }, tongues, l::transcribe) { tamil::transcribe }.hear(sound, pause = true).orEmpty()
                 SelfTest.Answer(heard, if (WhichTongue.isTamil(heard)) "Tamil speech to text" else "English speech to text", firstWord = (SystemClock.elapsedRealtime() - began) / 1000.0, note = "%.1f seconds of speech. Tamil was loaded $tamilHow".format(sound.size / 16000f))
             }
         } finally { leaveTamil() }
@@ -2011,7 +2011,7 @@ class Hub(private val app: Application) {
 
     /** Thunai's own speech to text for the live chat, which tells Tamil from English. */
     private fun ownEars(l: Listener, speaks: () -> Speaks): Ears {
-        val both = TwoTongues(speaks, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
+        val both = TwoTongues(speaks, tongues, l::transcribe) { wait -> tamilEars?.let { if (wait || it.isCompleted) it.await()?.let { t -> t::transcribe } else null } }
         return object : Ears by l { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean): String? = if (l.live) both.hear(sound, pause, left) else l.hear(sound, pause, left) }
     }
 
@@ -2035,6 +2035,7 @@ class Hub(private val app: Application) {
         }
     }
 
+    private val tongues by lazy { app.assets.open("tongue.tsv").bufferedReader().let(::TongueRule) }
     private val tamilDir get() = File(voiceDir, TamilFiles.KEY).apply { mkdirs() }
     /** Whether its files are on the phone. */
     var tamilReady by mutableStateOf(false); private set
@@ -2053,15 +2054,14 @@ class Hub(private val app: Application) {
         tamilLeaves?.cancel()
         if (!tamilReady || tamilEars != null) return
         tamilProblem = null
-        val memory = phone.memory(); val free = "${memory.availMem / 1_000_000} MB"
-        val room = TamilRoom.of(memory.availMem, memory.threshold, TAMIL_MEMORY)
-        Log.i("AiHelper", "Tamil: $free free, low at ${memory.threshold / 1_000_000} MB: $room")
-        tamilHow = "with $free of memory free" + if (room == TamilRoom.Small) ", in the small form" else ""
-        if (room == null) { tamilProblem = "There isn't enough free memory for Tamil just now: Android has $free left. Close other apps and start the live chat again. English works."; return }
+        val available = phone.memory().availMem; val free = "${available / 1_000_000} MB"
+        Log.i("AiHelper", "Tamil: $free free")
+        tamilHow = "with $free of memory free"
+        if (available < TamilListener.NEEDS) { tamilProblem = "There isn't enough free memory for Tamil just now: Android has $free left. Close other apps and start the live chat again. English works."; return }
         val dir = tamilDir
         tamilEars = scope.async(Dispatchers.Default) {
             val began = SystemClock.elapsedRealtime()
-            try { TamilListener(dir, cores.count, room).also { Log.i("AiHelper", "Tamil loaded in ${SystemClock.elapsedRealtime() - began} ms") } } catch (e: Throwable) {
+            try { TamilListener(dir, cores.count).also { Log.i("AiHelper", "Tamil loaded in ${SystemClock.elapsedRealtime() - began} ms") } } catch (e: Throwable) {
                 Log.w("AiHelper", "Tamil", e); main.post { tamilProblem = "Tamil couldn't be started: ${e.message ?: "unknown reason"}" }; null
             }
         }
@@ -2607,7 +2607,11 @@ class Hub(private val app: Application) {
         // a download in parts goes on where it was when the app was closed
         Models.all.filter { it.id !in haveModels && downloads[it.id] == null && SplitDownload.begun(splitFile(it)) }.forEach { m -> downloads[m.id] = Fetching(0, m.bytes, false, null, false); split(m) }
         tamilReady = TamilFiles.ready(tamilDir)
-        if (!tamilReady && TamilFiles.files.keys.any { SplitDownload.begun(File(tamilDir, "$it.split")) }) downloadTamil()
+        // who had the Tamil of earlier versions, or began to download it, gets the new one in its place
+        val old = File(voiceDir, TamilFiles.OLD)
+        val hadOld = old.list().orEmpty().any { it.startsWith("encoder.") }
+        if (old.exists()) old.deleteRecursively()
+        if (!tamilReady && (hadOld || TamilFiles.files.keys.any { SplitDownload.begun(File(tamilDir, "$it.split")) })) downloadTamil()
         scope.launch {
             if (model == ModelState.Loading) startModels()
             lookForOldModels()
@@ -2648,8 +2652,6 @@ class Hub(private val app: Application) {
         private const val MAX_SILENCES = 3
         /** So many names of apps are given to the engine on the phone. */
         private const val MAX_HINTS = 150
-        /** Free memory from which the Tamil model is loaded in its quick form, see [TamilRoom]: that takes about 460 MB, and 700 MB during a sentence of 28 seconds. */
-        private const val TAMIL_MEMORY = 1_200_000_000L
         const val TRY_TAMIL = "வணக்கம். உங்கள் பதில்களை நான் இப்படித்தான் படிப்பேன்."
         private const val NO_PHONE_VOICE = "The phone has no English voice that works offline. Add one with the button in Settings, under Voice."
     }

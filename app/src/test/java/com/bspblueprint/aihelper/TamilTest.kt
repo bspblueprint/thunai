@@ -19,55 +19,61 @@ import java.util.TimeZone
 class TamilTest {
     private fun seconds(s: Double) = FloatArray((s * 16000).toInt())
 
+    private val english = "how do i load a kernel module"
+    /** What the Tamil model writes when it hears that. */
+    private val englishInTamilLetters = "ஹவ் டூ ஐ லோட் அ கர்னல் மாட்யூல்"
+
     /** Both models, with what they would hear, and how often each was asked. */
-    private class Both(var speaks: Speaks, val byTamil: (Double) -> String, loaded: Boolean = true) {
+    private inner class Both(var speaks: Speaks, val byTamil: (Double) -> String, loaded: Boolean = true) {
         val log = mutableListOf<String>()
-        val ears = TwoTongues({ speaks }, { log += "en"; "english words" }) { wait -> if (loaded || wait) { s -> log += "ta"; byTamil(s.size / 16000.0) } else null }
+        val ears = TwoTongues({ speaks }, TongueRuleTest.rule, { log += "en"; english }) { wait -> if (loaded || wait) { s -> log += "ta"; byTamil(s.size / 16000.0) } else null }
     }
 
     @Test fun anEnglishQuestionStaysWithTheEnglishModel() = runBlocking {
-        val b = Both(Speaks.Auto, { "how do i load a kernel module" })
+        val b = Both(Speaks.Auto, { englishInTamilLetters })
         assertEquals("nothing before the language is known", "", b.ears.hear(seconds(0.9), false)); assertEquals(0, b.log.size)
-        assertEquals("english words", b.ears.hear(seconds(1.3), false))
-        for (t in listOf(1.6, 1.9, 2.2)) assertEquals("english words", b.ears.hear(seconds(t), false))
-        assertEquals("english words", b.ears.hear(seconds(2.3), true))
-        assertEquals("the slow one looked at the beginning and at the end", 2, b.log.count { it == "ta" })
-        // a long one: three times in the first 3 seconds, and only at the last 4 seconds when it ends
+        assertEquals(english, b.ears.hear(seconds(1.3), false))
+        assertEquals("the English model is asked once for the same sound", listOf("ta", "en"), b.log)
+        for (t in listOf(1.6, 1.9, 2.2)) assertEquals(english, b.ears.hear(seconds(t), false))
+        assertEquals(english, b.ears.hear(seconds(2.6), true))
+        assertEquals("the Tamil model looked at the beginning, once more, and at the end", 3, b.log.count { it == "ta" })
+        // a long one: three times in the first 3 seconds, and all of it when it ends
         val looked = mutableListOf<Double>()
-        val long = Both(Speaks.Auto, { looked += it; "how do i load it" })
+        val long = Both(Speaks.Auto, { looked += it; englishInTamilLetters })
         for (n in 1..40) long.ears.hear(seconds(n * 0.3), false)
-        assertEquals("english words", long.ears.hear(seconds(12.2), true))
-        assertEquals(listOf(1.2, 2.1, 3.0, 4.0), looked)
+        assertEquals(english, long.ears.hear(seconds(12.2), true))
+        assertEquals(listOf(1.2, 2.1, 3.0, 12.2), looked)
     }
 
     @Test fun aTamilQuestionIsWrittenByTheTamilModel() = runBlocking {
-        val b = Both(Speaks.Auto, { "kernel module என்றால் என்ன" })
-        assertEquals("kernel module என்றால் என்ன", b.ears.hear(seconds(1.3), false))
-        assertEquals("kernel module என்றால் என்ன", b.ears.hear(seconds(1.8), true))
-        assertEquals(0, b.log.count { it == "en" })
+        val b = Both(Speaks.Auto, { "கர்னல் மாட்யூல் என்றால் என்ன" })
+        assertEquals("கர்னல் மாட்யூல் என்றால் என்ன", b.ears.hear(seconds(1.3), false))
+        assertEquals("கர்னல் மாட்யூல் என்றால் என்ன", b.ears.hear(seconds(1.8), true))
         // the next sentence is looked at afresh
-        val next = Both(Speaks.Auto, { if (it > 2) "நன்றி" else "thanks" })
-        next.ears.hear(seconds(3.0), true); next.ears.hear(seconds(0.6), true)
-        assertEquals(listOf("ta", "ta", "en"), next.log)
+        val next = Both(Speaks.Auto, { if (it > 2) "நன்றி" else englishInTamilLetters })
+        assertEquals("நன்றி", next.ears.hear(seconds(3.0), true)); assertEquals(english, next.ears.hear(seconds(0.6), true))
     }
 
-    /** "Kernel panic" and then Tamil: the beginning sounds English. */
-    @Test fun aSentenceThatTurnsTamilIsFoundAtItsEnd() = runBlocking {
-        val b = Both(Speaks.Auto, { if (it < 1.5) "kernel panic" else "kernel panic வந்தா என்ன பண்ணனும்" })
-        assertEquals("english words", b.ears.hear(seconds(1.3), false))
-        assertEquals("kernel panic வந்தா என்ன பண்ணனும்", b.ears.hear(seconds(3.0), true))
+    /** The first second can sound like English, or like Tamil when it isn't: more of the sentence decides. */
+    @Test fun aSentenceIsFoundOutAsMoreOfItComes() = runBlocking {
+        val b = Both(Speaks.Auto, { if (it < 1.5) englishInTamilLetters else "கர்னல் பேனிக் வந்தா என்ன பண்ணனும்" })
+        assertEquals(english, b.ears.hear(seconds(1.3), false))
+        assertEquals("கர்னல் பேனிக் வந்தா என்ன பண்ணனும்", b.ears.hear(seconds(3.0), true))
+        val back = Both(Speaks.Auto, { if (it < 1.5) "என்ன" else englishInTamilLetters })
+        assertEquals("என்ன", back.ears.hear(seconds(1.3), false))
+        assertEquals(english, back.ears.hear(seconds(2.5), true))
         // a short answer, too short for the first look
         assertEquals("ஆமா", Both(Speaks.Auto, { "ஆமா" }).ears.hear(seconds(0.5), true))
     }
 
     @Test fun theButtonDecides() = runBlocking {
         val b = Both(Speaks.English, { "ஆமா" })
-        assertEquals("english words", b.ears.hear(seconds(3.0), true)); assertEquals(listOf("en"), b.log)
+        assertEquals(english, b.ears.hear(seconds(3.0), true)); assertEquals(listOf("en"), b.log)
         b.speaks = Speaks.Tamil
         assertEquals("ஆமா", b.ears.hear(seconds(0.5), false))
         // still being loaded: English shows meanwhile, and the end of the question waits for it
         val slow = Both(Speaks.Auto, { "ஆமா" }, loaded = false)
-        assertEquals("english words", slow.ears.hear(seconds(2.0), false)); assertEquals("ஆமா", slow.ears.hear(seconds(2.0), true))
+        assertEquals(english, slow.ears.hear(seconds(2.0), false)); assertEquals("ஆமா", slow.ears.hear(seconds(2.0), true))
         assertEquals(listOf(Speaks.Tamil, Speaks.English, Speaks.Auto), generateSequence(Speaks.Auto.next) { it.next }.take(3).toList())
         assertEquals(Speaks.Auto, Speaks.of(null)); assertEquals(Speaks.Tamil, Speaks.of("ta"))
     }
@@ -112,7 +118,7 @@ class TamilTest {
     }
 
     @Test fun theTamilModelIsOneKnownVersion() {
-        assertTrue(TamilFiles.bytes > 400_000_000); assertTrue(TamilFiles.files.values.all { it > 0 })
+        assertTrue("much lighter than the 500 MB it was", TamilFiles.bytes in 100_000_000..150_000_000); assertTrue(TamilFiles.files.values.all { it > 0 })
         assertTrue("one fixed version: ${TamilFiles.url("tokens.txt")}", Regex("/resolve/[0-9a-f]{40}/tokens.txt$").containsMatchIn(TamilFiles.url("tokens.txt")))
     }
 
