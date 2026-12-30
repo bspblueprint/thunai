@@ -38,6 +38,10 @@ object Chunks {
     fun terms(question: String): List<String> =
         Regex("[a-z0-9]+").findAll(question.lowercase()).map { it.value }.filter { (it.length >= 2 || it.any(Char::isDigit)) && it !in stop }.distinct().take(12).toList()
 
+    /** The same with the words that were [carried] over from the question before: they count half, so that the new question decides, but for the name of a part, such as "tmp102". */
+    fun score(text: String, own: List<String>, carried: List<String>, docFreq: Map<String, Int>, totalChunks: Int, avgLen: Double): Double =
+        carried.partition { it.any(Char::isDigit) }.let { (names, words) -> score(text, own + names, docFreq, totalChunks, avgLen) + score(text, words, docFreq, totalChunks, avgLen) / 2 }
+
     /** Scores a piece of text for the terms: words that are rare across the notes count more. */
     fun score(text: String, terms: List<String>, docFreq: Map<String, Int>, totalChunks: Int, avgLen: Double): Double {
         val words = Regex("[a-z0-9]+").findAll(text.lowercase()).map { it.value }.toList()

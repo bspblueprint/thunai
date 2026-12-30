@@ -57,6 +57,7 @@ import com.bspblueprint.aihelper.maths.Order
 import com.bspblueprint.aihelper.maths.Readings
 import com.bspblueprint.aihelper.maths.Sums
 import com.bspblueprint.aihelper.maths.Tutor
+import com.bspblueprint.aihelper.notes.FollowUp
 import com.bspblueprint.aihelper.notes.Hit
 import com.bspblueprint.aihelper.notes.NoteDoc
 import com.bspblueprint.aihelper.notes.NoteKeeper
@@ -1244,6 +1245,11 @@ class Hub(private val app: Application) {
         return false
     }
 
+    /** The questions of a chat with their answers, and whether these came from the user's files. */
+    private fun askedOfFiles(history: List<Msg>) = history.zipWithNext().filter { (a, b) -> a.role == "user" && b.role == "assistant" && !Daily.isPrivate(b.sent) }
+        .map { (a, b) -> FollowUp.Asked(a.text, b.text, b.sources.any(ofFile::containsMatchIn)) }
+    private val ofFile = Regex(", part \\d+$")
+
     /** What the user wrote in this chat, up to now, without what was about the calendar, lists and contacts: parts of it can go into a search. */
     private fun asked(history: List<Msg> = messages.toList()) = history.filterIndexed { i, m -> m.role == "user" && !Daily.isPrivate(history.getOrNull(i + 1)?.sent) }.map { it.text }
 
@@ -1409,7 +1415,7 @@ class Hub(private val app: Application) {
             if (!rewording && !toTamil && !asTable && with == null && !WebQuestion.isWriting(q) && Tutor.askedStep(q) == null && (Tutor.isProblem(q) || before != null && Tutor.changes(q))) return explain(q, reply, inCall, asked, before, onPiece)
             // "why step 2?"
             val step = if (rewording || with != null) null else history.lastOrNull { it.maths }?.let { m -> Tutor.askedStep(q)?.let { n -> Tutor.stepOf(m.text, n)?.let { MathPrompt.aboutStep(q, n, it) } } }
-            val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !rewording && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q) }.getOrDefault(emptyList()) } else emptyList()
+            val found: List<Hit> = if (step == null && store.useNotes && !testing && !locked && !rewording && !toTamil && with == null && !WebQuestion.isWriting(q)) withContext(Dispatchers.IO) { runCatching { notes.search(q, carried = FollowUp.carried(q, askedOfFiles(history))) }.getOrDefault(emptyList()) } else emptyList()
             // someone who is waiting in a live chat gets the best part of the notes; reading three takes the model three times as long
             val hits = if (inCall) found.take(1) else found
             // "How should I prepare for my exam?" comes with the note about that exam

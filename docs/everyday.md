@@ -77,6 +77,8 @@ The menu's page Notes lists them, to change, add or delete. The self-test asks s
 
 ## Your notes and documents
 
+You can ask on: after "What is the I2C address of the QX731?", "and what about its speed?" is searched for together with "QX731", and only in files that name it (`notes/FollowUp.kt`). This goes only for a question that points back ("it", "its", "that", "and…", "what about…") right after an answer from a file.
+
 Add text files, logs, code or PDFs (datasheets). The app splits them into parts and keeps a search index on the phone. For each question, the best matching parts are given to the model, and the answer says which file it used.
 
 Of each part, the model gets only the sentences that go with the question (`notes/Excerpt.kt`), with their neighbours, so it has less to read. Sentences with "not", "only", "must" and the like stay too, and so do those with numbers when a number is asked for. Tables, code and logs stay whole, and so does everything when you ask for a summary or an explanation.
