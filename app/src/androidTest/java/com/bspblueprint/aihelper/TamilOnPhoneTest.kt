@@ -17,7 +17,7 @@ import com.bspblueprint.aihelper.voice.Sound
 import com.bspblueprint.aihelper.voice.Speaks
 import com.bspblueprint.aihelper.voice.TamilFiles
 import com.bspblueprint.aihelper.voice.TamilListener
-import com.bspblueprint.aihelper.voice.TamilRoom
+import com.bspblueprint.aihelper.voice.TongueRule
 import com.bspblueprint.aihelper.voice.TwoTongues
 import com.bspblueprint.aihelper.voice.WhichTongue
 import kotlinx.coroutines.runBlocking
@@ -57,22 +57,20 @@ class TamilOnPhoneTest {
     /** What only this app holds, in MB. Android can't take that back, unlike pages of a file. */
     private fun own() = File("/proc/self/status").readLines().first { it.startsWith("RssAnon") }.filter(Char::isDigit).toInt() / 1024
 
-    /** Beside Gemma on the graphics chip there may be little memory left. Then the weights stay in their file, and the words must be the same. */
-    @Test fun needsLittleMemoryAndHearsTheSame() {
+    /** Beside Gemma there may be little memory left: the weights stay in their file, and a long sentence needs more only while it is heard. */
+    @Test fun needsLittleMemory() {
         val clip = File(app.cacheDir, "tamil.wav").apply { inst.context.assets.open("tamil.wav").use { a -> outputStream().use { a.copyTo(it) } } }
         val tape = Recording.read(clip); val long = FloatArray(16000 * 25) { tape[it % tape.size] }
-        val heard = mutableMapOf<TamilRoom, String>(); val took = mutableMapOf<TamilRoom, Int>()
-        for (room in listOf(TamilRoom.Small, TamilRoom.Quick)) {
-            val before = own(); val began = SystemClock.elapsedRealtime()
-            val t = TamilListener(given, 4, room); val loaded = SystemClock.elapsedRealtime() - began; val then = own() - before
-            val times = (1..3).map { val b = SystemClock.elapsedRealtime(); heard[room] = t.transcribe(tape); SystemClock.elapsedRealtime() - b }
-            var most = 0; val watch = kotlin.concurrent.thread { try { while (true) { most = maxOf(most, own()); Thread.sleep(5) } } catch (e: InterruptedException) { } }
-            t.transcribe(long); watch.interrupt(); watch.join(); took[room] = most - before
-            log("tamil: $room loaded in $loaded ms, took $then MB of its own, ${own() - before} MB after use and ${most - before} MB at most in a sentence of 25 s; $times ms for ${tape.size / 16} ms of speech: ${heard[room]}")
-            t.release()
-        }
-        assertEquals(heard[TamilRoom.Quick], heard[TamilRoom.Small]); assertTrue("$heard", TAMIL_WORDS.count { it in heard.getValue(TamilRoom.Small) } >= TAMIL_WORDS.size - 1)
-        assertTrue("$took", took.getValue(TamilRoom.Small) < TamilRoom.SMALL / 1_000_000 + 100)
+        val before = own(); val began = SystemClock.elapsedRealtime()
+        val t = TamilListener(given, 4); val loaded = SystemClock.elapsedRealtime() - began; val then = own() - before
+        var heard = ""
+        val times = (1..3).map { val b = SystemClock.elapsedRealtime(); heard = t.transcribe(tape); SystemClock.elapsedRealtime() - b }
+        var most = 0; val watch = kotlin.concurrent.thread { try { while (true) { most = maxOf(most, own()); Thread.sleep(5) } } catch (e: InterruptedException) { } }
+        t.transcribe(long); watch.interrupt(); watch.join()
+        log("tamil: loaded in $loaded ms, took $then MB of its own, ${own() - before} MB after use and ${most - before} MB at most in a sentence of 25 s; $times ms for ${tape.size / 16} ms of speech: $heard")
+        t.release()
+        assertTrue(heard, TAMIL_WORDS.count { it in heard } >= TAMIL_WORDS.size - 1)
+        assertTrue("$then MB loaded, ${most - before} MB at most", then < 200 && most - before < TamilListener.NEEDS / 1_000_000 * 2)
     }
 
     @Test fun hearsTamilAndEnglishAndTellsWhich() = runBlocking {
@@ -83,19 +81,20 @@ class TamilOnPhoneTest {
         val wav = File(app.cacheDir, "english.wav"); assertNull(voice.toFile("How do I load a kernel module on my board?", wav))
         val englishTape = Recording.read(wav)
 
+        val rule = TongueRule(app.assets.open("tongue.tsv").bufferedReader())
         val before = Debug.getPss() / 1000
         val began = SystemClock.elapsedRealtime()
-        val tamil = TamilListener(given, 2, TamilRoom.Quick)
+        val tamil = TamilListener(given, 2)
         val loaded = SystemClock.elapsedRealtime() - began
         val listener = Listener(File(app.filesDir, "models/parakeet"), 2, app.assets)
         for ((name, tape) in listOf("Tamil" to tamilTape, "English" to englishTape)) for (how in listOf(Speaks.Auto, if (name == "Tamil") Speaks.Tamil else Speaks.English)) {
-            val both = TwoTongues({ how }, listener::transcribe) { tamil::transcribe }
+            val both = TwoTongues({ how }, rule, listener::transcribe) { tamil::transcribe }
             val ears = object : Ears by listener { override suspend fun hear(sound: FloatArray, pause: Boolean, left: Boolean) = both.hear(sound, pause) }
             val h = Hearing(ears, Tape(tape)); val start = SystemClock.elapsedRealtime(); val shown = mutableListOf<String>()
             val text = h.run(onText = { shown += it })
             log("tamil: $name spoken, button on ${how.label}: ${SystemClock.elapsedRealtime() - start - tape.size / 16} ms after the last word, first words ${h.firstWordsAt} ms into ${tape.size / 16} ms, waited ${h.waitedMs} ms: $text")
             assertEquals(text, name == "Tamil", WhichTongue.isTamil(text))
-            if (name == "English") { assertTrue(text, "kernel module" in text.lowercase()); assertFalse("no Tamil on the way: $shown", shown.any(WhichTongue::isTamil)) }
+            if (name == "English") { assertTrue(text, "kernel module" in text.lowercase()); assertFalse("Tamil letters for English at the end: $shown", shown.takeLast(1).any(WhichTongue::isTamil)) }
             else assertTrue(text, TAMIL_WORDS.count { it in text } >= TAMIL_WORDS.size - 1)
         }
         val b = SystemClock.elapsedRealtime(); tamil.transcribe(tamilTape)

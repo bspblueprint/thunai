@@ -14,7 +14,7 @@ Tap the robot next to the microphone and just talk. It listens, answers aloud wh
 
 ## Tamil in the live chat
 
-Speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (502 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English (what to buy with an amount, and a review of your shares, work in Tamil too), and Thunai says so instead of making a number up.
+Speak Tamil, English or both, and Thunai answers in the same language. It hears which one you speak; the button next to End goes round Auto, தமிழ் and English. The Tamil part is a download of its own (138 MB), offered there and in Settings › Speech to text. The time, the date and opening an app work in Tamil without the model. Live prices, weather and news can so far only be asked for in English (what to buy with an amount, and a review of your shares, work in Tamil too), and Thunai says so instead of making a number up.
 
 ## The live chat in other apps
 
@@ -46,23 +46,26 @@ Answers are read by the phone's own text-to-speech, in English and Tamil, with v
 
 ### Tamil
 
-[SraVaani 1.5](https://huggingface.co/ARTPARK-IISc/SraVaani-1.5) by ARTPARK at IISc (MIT), in an [8-bit form for sherpa-onnx](https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8), hears the Tamil in the live chat (`voice/Tamil.kt`). It writes Tamil in Tamil letters and the English words in between in English letters, so its text also tells the language. Measured on an ARM server with two threads, on 420 Tamil recordings: read sentences ([FLEURS](https://huggingface.co/datasets/google/fleurs)) and spoken questions, some of them with noise ([SVQ](https://huggingface.co/datasets/google/mseb_svq)):
+[IndicConformer Tamil](https://github.com/AI4Bharat/IndicConformerASR) by AI4Bharat (MIT), in an [8-bit form for sherpa-onnx](https://huggingface.co/vimora/voice-models), hears the Tamil in the live chat (`voice/Tamil.kt`). It takes the place of SraVaani 1.5, which is nearly four times as big and needed much more memory: with Gemma loaded, a Pixel 9a often didn't have enough left.
 
-| | read, words / letters wrong | questions | noisy questions | work for 1 s of speech | size |
-|---|---|---|---|---|---|
-| **SraVaani 1.5, blank penalty 2** | 27.2 / 11.5% | 28.6 / 10.7% | 28.5 / 7.5% | 0.08 s | 502 MB |
-| SraVaani 1.5 as it comes | 32.9 / 16.3% | 27.4 / 11.5% | 29.2 / 10.2% | 0.08 s | 502 MB |
-| IndicConformer (Tamil letters only, also for English words) | 29.3 / 11.8% | 25.7 / 9.5% | 33.8 / 13.5% | 0.11 s | 138 MB |
-| Whisper small | 72 to 83% of the words wrong | | | 0.4 s | |
+Measured on an ARM server with four threads, on 420 Tamil recordings (read sentences from [FLEURS](https://huggingface.co/datasets/google/fleurs), spoken questions from [SVQ](https://huggingface.co/datasets/google/mseb_svq), some with noise). Memory is what the process grew by; "own" is the part Android can't take back.
 
-Many of the "wrong" words are only written differently: Tamil joins words, and an English word can stand in either letters. What it really gets wrong most are years and long numbers. As the app uses it, with the first seconds and the end, it told the language right in 268 of 270 Tamil questions and in all 270 English ones; more than a third of the Tamil ones showed English words for about a second first. English still goes to Parakeet, which gets more of it right (15 to 18% of the words wrong, against 22 to 23%) and is four times as fast; that is why both are used.
+| | read, words / letters wrong | questions | noisy questions | memory, 5 s sentence (own) | 25 s sentence (own) | download |
+|---|---|---|---|---|---|---|
+| **IndicConformer 8-bit** | 29.3 / 11.8% | 25.7 / 9.5% | 33.8 / 13.5% | 199 MB (81) | 358 MB (239) | 138 MB |
+| SraVaani 1.5, used before | 27.2 / 11.5% | 28.6 / 10.7% | 28.5 / 7.5% | 530 MB (133) | 733 MB (307) | 502 MB |
+| Shruti | 40.4 / 15.1% | 46.7 / 24.0% | 47.7 / 21.6% | 124 MB (112) | 172 MB (161) | 54 MB |
+| Gemma 4 itself, given the sound (130 of the recordings) | 76% of words | 70% of words | 94% of words | | | none |
 
-Memory: as it comes, ONNX Runtime copies the model's 475 MB of weights and lays them out anew. `voice/SlimModel.kt` therefore writes a small file next to the model (3.4 MB, once) that only says where the weights stand in it, and they are read from there. Next to Gemma on the graphics chip there may be little memory left, so there are two ways to load it (`TamilRoom`), by what Android has free. Own memory of the process on an ARM server, with four threads:
+So it hears read sentences and noisy questions a little worse than before, and quiet questions a little better. One thing is worse in another way: **it writes English words in Tamil letters** ("கர்னல் மாட்யூல்"). The model that answers understands them, but the command list and other rules that look for English words don't find them.
 
-| | loaded | during 5 s of speech | during 28 s | work for 5 s |
-|---|---|---|---|---|
-| as it comes, used until 1.0.127 | 710 MB | 811 MB | 1,301 MB, and kept | 0.27 s |
-| **Quick**, with 1.2 GB or more free | 433 MB | 503 MB | about 700 MB | 0.27 s |
-| **Small**, with less | 72 MB | 163 MB | 337 MB | 0.36 s |
+**Which language it was.** The old model wrote English words in English letters, so its text told the language. This one can't, so `voice/Tongues.kt` looks at what it and the English model both wrote of the same sound: the runs of three letters (`assets/tongue.tsv`), and some words that only Tamil has. The weights were counted from other recordings than the ones it was tested with. Told right at the end of a sentence:
 
-Small leaves the weights in the file, where Android can take their pages back and read them again; that costs time when it happens. Its words were the same as before in all of 150 Tamil and 50 English recordings. How much is free on a phone next to Gemma differs; the self-test's report says it.
+| | Tamil | English |
+|---|---|---|
+| 790 recordings (FLEURS, SVQ, [NPTEL](https://github.com/AI4Bharat/NPTEL2020-Indian-English-Speech-Dataset)) | 420 of 420 | 366 of 370 |
+| 120 everyday and technical sentences, said by a computer voice | 54 of 60 | 53 of 60 |
+
+The misses were mostly very short ("torch on") or badly said by the computer voice. Before the end it is less sure (after 1.2 s of speech it takes about a third of the Tamil for English), so the first words can show in English and then change. The button next to End fixes the language.
+
+With less than 200 MB free, Thunai says that there isn't enough memory for Tamil. `voice/SlimModel.kt` writes a small file next to the model that only says where the weights stand in it, so that they are read from there.

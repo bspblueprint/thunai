@@ -53,11 +53,11 @@ class GoogleSpeechTest {
 
     /** Tamil stays with Thunai's own model, and English is left to Google's. */
     @Test fun onlyEnglishIsLeft() = runBlocking {
-        fun ears(speaks: Speaks, heard: String) = TwoTongues({ speaks }, { "own English" }) { { heard } }
+        fun ears(speaks: Speaks, heard: String) = TwoTongues({ speaks }, TongueRuleTest.rule, { "own English" }) { { heard } }
         val s = FloatArray(16000 * 2)
-        assertNull(ears(Speaks.Auto, "how do i load it").hear(s, true, left = true)); assertNull(ears(Speaks.English, "").hear(s, true, left = true))
+        assertNull(ears(Speaks.Auto, "ஹவ் டூ ஐ லோட் இட்").hear(s, true, left = true)); assertNull(ears(Speaks.English, "").hear(s, true, left = true))
         assertEquals("நன்றி", ears(Speaks.Auto, "நன்றி").hear(s, true, left = true)); assertEquals("நன்றி", ears(Speaks.Tamil, "நன்றி").hear(s, true, left = true))
-        assertEquals("own English", ears(Speaks.Auto, "how do i load it").hear(s, true))
+        assertEquals("own English", ears(Speaks.Auto, "ஹவ் டூ ஐ லோட் இட்").hear(s, true))
     }
 
     @Test fun theLoudnessFitsThePictures() { assertTrue(GoogleSpeech.level(-2f) < 0.01f); assertTrue(GoogleSpeech.level(10f) in 0.09f..0.12f) }

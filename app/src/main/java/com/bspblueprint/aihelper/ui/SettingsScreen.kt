@@ -372,6 +372,6 @@ internal fun UpdateSection(state: UpdateState, allowed: Boolean, check: () -> Un
 
 private val MADE_WITH = listOf(
     "llama.cpp" to "MIT", "LiteRT-LM, by Google, on Pixel 9 phones" to "Apache-2.0", "KleidiAI" to "Apache-2.0, BSD-3-Clause", "Gemma 4 E2B, by Google" to "Apache-2.0",
-    "sherpa-onnx" to "Apache-2.0", "Parakeet 110M, by NVIDIA and Suno" to "CC-BY-4.0", "SraVaani 1.5, by ARTPARK at IISc" to "MIT", "Silero VAD" to "MIT", "Whisper" to "MIT",
+    "sherpa-onnx" to "Apache-2.0", "Parakeet 110M, by NVIDIA and Suno" to "CC-BY-4.0", "IndicConformer Tamil, by AI4Bharat" to "MIT", "Silero VAD" to "MIT", "Whisper" to "MIT",
     "PdfBox-Android" to "Apache-2.0", "Apache Commons Compress" to "Apache-2.0",
 )

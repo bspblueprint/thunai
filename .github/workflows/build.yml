@@ -131,8 +131,8 @@ jobs:
           mkdir -p models/parakeet
           curl -fsSL --retry 3 -o models/packs/parakeet.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8.tar.bz2
           tar xjf models/packs/parakeet.tar.bz2 -C models/parakeet --strip-components=2 --wildcards '*/*.onnx' '*/tokens.txt'
-          mkdir -p models/tamil
-          for f in encoder.int8.onnx decoder.int8.onnx joiner.int8.onnx tokens.txt; do curl -fsSL --retry 3 -o models/tamil/$f https://huggingface.co/SumanthBolle/SraVaani-1.5-sherpa-onnx-int8/resolve/871128932345eabad1e0510a98e61f3cc154f896/$f; done
+          mkdir -p models/tamil-ctc
+          for f in model.int8.onnx tokens.txt; do curl -fsSL --retry 3 -o models/tamil-ctc/$f https://huggingface.co/vimora/voice-models/resolve/90aa3160c2509c0c550d1105f95ddbf95a2a8ceb/sherpa-onnx-indicconformer-ta-ctc-int8/$f; done
           # whisper: what older versions of the app used
           rm models/packs/whisper.tar.bz2
           find models -type f | xargs ls -l

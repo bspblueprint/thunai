@@ -10,7 +10,7 @@ import java.nio.channels.FileChannel
 /**
  * Writes a small file next to a big ONNX model that has everything but the big weights, and says where those stand in the big file ("external data" in
  * ONNX). ONNX Runtime then reads them straight from there, without a copy in the app's own memory: Android can take such pages back at any time and read
- * them again, as it does with any file. The Tamil model so needs about 150 MB while it listens in place of 810 MB, see "Tamil" in the README.
+ * them again, as it does with any file.
  *
  * An ONNX file is a protobuf message. Only three of its levels are looked at: model > graph (7) > initializer (5) > raw_data (9).
  */
