@@ -3,6 +3,7 @@ package com.bspblueprint.aihelper
 import com.bspblueprint.aihelper.commands.Command
 import com.bspblueprint.aihelper.daily.Daily
 import com.bspblueprint.aihelper.llm.Turn
+import com.bspblueprint.aihelper.notes.Excerpt
 import com.bspblueprint.aihelper.notes.Hit
 
 /** What the model is told before each chat, and how notes and earlier messages are put in front of it. */
@@ -91,10 +92,10 @@ object Prompt {
     /** About how many characters of earlier messages the model can keep in view next to a new question. */
     const val HISTORY_CHARS = 6000
 
-    /** The new question with matching notes in front of it, as the model reads it. */
+    /** The new question with matching notes in front of it, as the model reads it. Of each note only the sentences that go with the question, see [Excerpt]. */
     fun withNotes(question: String, hits: List<Hit>): String {
         if (hits.isEmpty()) return question
-        val notes = hits.mapIndexed { i, h -> "[${i + 1}] ${h.doc}, part ${h.part}:\n${h.text.take(900)}" }.joinToString("\n\n")
+        val notes = hits.mapIndexed { i, h -> "[${i + 1}] ${h.doc}, part ${h.part}:\n${Excerpt.of(h.text.take(900), question)}" }.joinToString("\n\n")
         return "Notes from my files. Answer from them first and name the file:\n$notes\n\nMy question: $question"
     }
 
